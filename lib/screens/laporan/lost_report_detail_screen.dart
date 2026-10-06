@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../api/api_client.dart';
 import '../../models/lost_report.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
@@ -16,8 +15,6 @@ class LostReportDetailScreen extends StatefulWidget {
 }
 
 class _LostReportDetailScreenState extends State<LostReportDetailScreen> {
-  final ApiClient _apiClient = ApiClient();
-  bool _isLoading = false;
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +173,7 @@ class _LostReportDetailScreenState extends State<LostReportDetailScreen> {
                           // Open WhatsApp chat
                           final phone = report.reporter!.whatsapp!;
                           final message = 'Halo, saya melihat laporan "${report.title}" ';
-                          final link = WhatsAppService.generateChatLink(phone, message);
+                          WhatsAppService.generateChatLink(phone, message);
                           // Use url_launcher to open
                         }
                       : null,

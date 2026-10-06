@@ -176,7 +176,7 @@ class _FoundReportDetailScreenState extends State<FoundReportDetailScreen> {
                           final phone = report.reporter!.whatsapp!;
                           final message =
                               'Halo, saya menemukan barang yang mirip dengan "${report.title}". ';
-                          final link = WhatsAppService.generateChatLink(phone, message);
+                          WhatsAppService.generateChatLink(phone, message);
                           // Open url_launcher
                         }
                       : null,
