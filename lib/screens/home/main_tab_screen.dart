@@ -16,7 +16,6 @@ import '../laporan/lost_report_form_screen.dart';
 import '../laporan/found_report_form_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 import '../laporan/found_report_detail_screen.dart';
-import '../claim/claim_screen.dart';
 import '../profil/profil_screen.dart';
 
 class MainTabScreen extends StatefulWidget {

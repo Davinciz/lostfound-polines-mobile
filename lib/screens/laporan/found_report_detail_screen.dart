@@ -5,6 +5,7 @@ import '../../models/found_report.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../claim/claim_screen.dart';
 
 class FoundReportDetailScreen extends StatefulWidget {
   final FoundReport report;
@@ -186,8 +187,23 @@ class _FoundReportDetailScreenState extends State<FoundReportDetailScreen> {
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: report.status == FoundStatus.pending
-                      ? () {
-                          // Navigate to claim
+                      ? () async {
+                          final result = await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ClaimScreen(foundReport: report),
+                            ),
+                          );
+                          if (result == true && mounted) {
+                            // Refresh data laporan temuan setelah claim sukses
+                            try {
+                              await _apiClient.getFoundReport(report.id);
+                              if (mounted) {
+                                setState(() {});
+                                if (!context.mounted) return;
+                                AppSnackBar.success(context, 'Data diperbarui');
+                              }
+                            } catch (_) {}
+                          }
                         }
                       : null,
                   icon: const Icon(Icons.assignment_ind),
