@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../auth/auth_provider.dart';
 import '../claim/claim_screen.dart';
 
 class FoundReportDetailScreen extends StatefulWidget {
@@ -18,7 +20,6 @@ class FoundReportDetailScreen extends StatefulWidget {
 
 class _FoundReportDetailScreenState extends State<FoundReportDetailScreen> {
   final ApiClient _apiClient = ApiClient();
-  bool _isClaiming = false;
 
   @override
   Widget build(BuildContext context) {
@@ -185,35 +186,78 @@ class _FoundReportDetailScreenState extends State<FoundReportDetailScreen> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: report.status == FoundStatus.pending
-                      ? () async {
-                          final result = await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ClaimScreen(foundReport: report),
-                            ),
-                          );
-                          if (result == true && mounted) {
-                            // Refresh data laporan temuan setelah claim sukses
-                            try {
-                              await _apiClient.getFoundReport(report.id);
-                              if (mounted) {
-                                setState(() {});
-                                if (!context.mounted) return;
-                                AppSnackBar.success(context, 'Data diperbarui');
-                              }
-                            } catch (_) {}
-                          }
-                        }
-                      : null,
-                  icon: const Icon(Icons.assignment_ind),
-                  label: const Text('Ini Barang Saya'),
-                ),
+                child: _buildClaimButton(context, report),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildClaimButton(BuildContext context, FoundReport report) {
+    final userId = context.read<AuthProvider>().user?.id ?? '';
+    final isOwnReport = report.reporterId == userId && userId.isNotEmpty;
+    final isPending = report.status == FoundStatus.pending;
+
+    // Jika user adalah penemunya: tampilkan teks, bukan tombol claim.
+    if (isOwnReport) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.textSecondary.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.textSecondary.withOpacity(0.3)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.verified_user, size: 18, color: AppColors.textSecondary),
+            SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'Ini laporan Anda',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Bukan pemilik: tombol Ajukan Claim aktif hanya jika status pending.
+    return ElevatedButton.icon(
+      onPressed: isPending
+          ? () async {
+              final result = await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ClaimScreen(foundReport: report),
+                ),
+              );
+              if (result == true && mounted) {
+                // Refresh data laporan temuan setelah claim sukses.
+                try {
+                  await _apiClient.getFoundReport(report.id);
+                  if (mounted) {
+                    setState(() {});
+                    if (!context.mounted) return;
+                    AppSnackBar.success(context, 'Data diperbarui');
+                  }
+                } catch (_) {}
+              }
+            }
+          : () {
+              AppSnackBar.info(
+                context,
+                'Claim hanya bisa diajukan untuk laporan berstatus pending',
+              );
+            },
+      icon: const Icon(Icons.assignment_ind),
+      label: const Text('Ajukan Claim'),
     );
   }
 
