@@ -18,7 +18,6 @@ class LostReportDetailScreen extends StatefulWidget {
 class _LostReportDetailScreenState extends State<LostReportDetailScreen> {
   final ApiClient _apiClient = ApiClient();
   bool _isLoading = false;
-  bool _isClaiming = false;
 
   @override
   Widget build(BuildContext context) {
@@ -183,18 +182,6 @@ class _LostReportDetailScreenState extends State<LostReportDetailScreen> {
                       : null,
                   icon: const Icon(Icons.chat),
                   label: const Text('Chat WhatsApp'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: report.status == ReportStatus.pending
-                      ? () {
-                          // Navigate to claim screen
-                        }
-                      : null,
-                  icon: const Icon(Icons.assignment),
-                  label: const Text('Ajukan Claim'),
                 ),
               ),
             ],
