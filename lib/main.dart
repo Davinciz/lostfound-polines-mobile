@@ -1,0 +1,55 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'api/api_client.dart';
+import 'screens/auth/auth_provider.dart';
+import 'screens/auth/auth_wrapper.dart';
+import 'utils/app_theme.dart';
+import 'services/fcm_service.dart';
+
+// Top-level function untuk background FCM handler
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  print('Background FCM: ${message.notification?.title}');
+}
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase only on mobile platforms
+  if (Platform.isAndroid || Platform.isIOS) {
+    await Firebase.initializeApp();
+    // Setup background handler HARUS sebelum runApp
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  }
+
+  final apiClient = ApiClient();
+  runApp(CampusLostFoundApp(apiClient: apiClient));
+}
+
+class CampusLostFoundApp extends StatelessWidget {
+  final ApiClient apiClient;
+  
+  const CampusLostFoundApp({super.key, required this.apiClient});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: apiClient),
+        ChangeNotifierProvider<AuthProvider>(
+          create: (_) => AuthProvider(apiClient),
+        ),
+      ],
+      child: MaterialApp(
+        title: 'Campus Lost & Found',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        home: const AuthWrapper(),
+      ),
+    );
+  }
+}

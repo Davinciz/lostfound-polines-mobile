@@ -1,0 +1,253 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../models/auth_response.dart';
+import '../models/lost_report.dart';
+import '../models/found_report.dart';
+import '../models/claim.dart';
+import '../models/user.dart';
+import '../utils/json_utils.dart';
+
+class ApiClient {
+  static const String baseUrl = 'https://campus.example.invalid/api';
+
+  final Dio _dio;
+  final FlutterSecureStorage _storage;
+
+  // Expose dio for services that need it (e.g., UploadService)
+  Dio get dio => _dio;
+
+  ApiClient()
+    : _storage = const FlutterSecureStorage(),
+      _dio = Dio(
+        BaseOptions(
+          baseUrl: baseUrl,
+          connectTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 30),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+        ),
+      ) {
+    _dio.interceptors.add(AuthInterceptor(_storage));
+    _dio.interceptors.add(
+      LogInterceptor(requestBody: true, responseBody: true, error: true),
+    );
+  }
+
+  // Auth
+  Future<AuthResponse> login(String nim, String password) async {
+    final response = await _dio.post(
+      '/auth/login',
+      data: {'nim': nim, 'password': password},
+    );
+    final data = AuthResponse.fromJson(response.data);
+    await _storage.write(key: 'auth_token', value: data.token);
+    await _storage.write(key: 'user', value: jsonEncode(data.user.toJson()));
+    return data;
+  }
+
+  Future<AuthResponse> register({
+    required String nim,
+    required String name,
+    required String password,
+    String? email,
+  }) async {
+    final response = await _dio.post(
+      '/auth/register',
+      data: {'nim': nim, 'name': name, 'password': password, 'email': email},
+    );
+    final data = AuthResponse.fromJson(response.data);
+    await _storage.write(key: 'auth_token', value: data.token);
+    await _storage.write(key: 'user', value: jsonEncode(data.user.toJson()));
+    return data;
+  }
+
+  Future<User> me() async {
+    final response = await _dio.get('/users/me');
+    return User.fromJson(response.data);
+  }
+
+  Future<void> updateFcmToken(String fcmToken) async {
+    await _dio.put('/users/me/fcm-token', data: {'fcm_token': fcmToken});
+  }
+
+  Future<void> updateWaVisibility(bool visible) async {
+    await _dio.put('/users/me/wa-visibility', data: {'wa_visible': visible});
+  }
+
+  // Lost Reports
+  Future<PaginatedResponse<LostReport>> getLostReports({
+    String? category,
+    String? status,
+    String? search,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    final params = <String, dynamic>{'page': page, 'per_page': perPage};
+    if (category != null) params['category'] = category;
+    if (status != null) params['status'] = status;
+    if (search != null) params['search'] = search;
+
+    final response = await _dio.get('/lost-reports', queryParameters: params);
+    return PaginatedResponse<LostReport>(
+      data: (response.data['data'] as List)
+          .map((e) => LostReport.fromJson(e))
+          .toList(),
+      currentPage: parseInt(response.data['current_page']) ?? 1,
+      lastPage: parseInt(response.data['last_page']) ?? 1,
+      total: parseInt(response.data['total']) ?? 0,
+    );
+  }
+
+  Future<LostReport> getLostReport(String id) async {
+    final response = await _dio.get('/lost-reports/$id');
+    return LostReport.fromJson(response.data);
+  }
+
+  Future<LostReport> createLostReport(LostReport data) async {
+    final response = await _dio.post('/lost-reports', data: data.toJson());
+    return LostReport.fromJson(response.data);
+  }
+
+  // Found Reports
+  Future<PaginatedResponse<FoundReport>> getFoundReports({
+    String? category,
+    String? status,
+    String? search,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    final params = <String, dynamic>{'page': page, 'per_page': perPage};
+    if (category != null) params['category'] = category;
+    if (status != null) params['status'] = status;
+    if (search != null) params['search'] = search;
+
+    final response = await _dio.get('/found-reports', queryParameters: params);
+    return PaginatedResponse<FoundReport>(
+      data: (response.data['data'] as List)
+          .map((e) => FoundReport.fromJson(e))
+          .toList(),
+      currentPage: parseInt(response.data['current_page']) ?? 1,
+      lastPage: parseInt(response.data['last_page']) ?? 1,
+      total: parseInt(response.data['total']) ?? 0,
+    );
+  }
+
+  Future<FoundReport> getFoundReport(String id) async {
+    final response = await _dio.get('/found-reports/$id');
+    return FoundReport.fromJson(response.data);
+  }
+
+  Future<FoundReport> createFoundReport(FoundReport data) async {
+    final response = await _dio.post('/found-reports', data: data.toJson());
+    return FoundReport.fromJson(response.data);
+  }
+
+  // Claims
+  Future<PaginatedResponse<Claim>> getClaims({
+    String? status,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    final params = <String, dynamic>{'page': page, 'per_page': perPage};
+    if (status != null) params['status'] = status;
+
+    final response = await _dio.get('/claims', queryParameters: params);
+    return PaginatedResponse<Claim>(
+      data: (response.data['data'] as List)
+          .map((e) => Claim.fromJson(e))
+          .toList(),
+      currentPage: parseInt(response.data['current_page']) ?? 1,
+      lastPage: parseInt(response.data['last_page']) ?? 1,
+      total: parseInt(response.data['total']) ?? 0,
+    );
+  }
+
+  Future<Claim> getClaim(String id) async {
+    final response = await _dio.get('/claims/$id');
+    return Claim.fromJson(response.data);
+  }
+
+  Future<Claim> createClaim(Claim data) async {
+    final response = await _dio.post('/claims', data: data.toJson());
+    return Claim.fromJson(response.data);
+  }
+
+  // Search
+  Future<SearchResponse> search(String query) async {
+    final response = await _dio.get('/search', queryParameters: {'q': query});
+    return SearchResponse.fromJson(response.data);
+  }
+
+  // Logout
+  Future<void> logout() async {
+    await _storage.delete(key: 'auth_token');
+    await _storage.delete(key: 'user');
+  }
+
+  // Check auth
+  Future<bool> isAuthenticated() async {
+    final token = await _storage.read(key: 'auth_token');
+    return token != null && token.isNotEmpty;
+  }
+
+  Future<User?> getCachedUser() async {
+    final userJson = await _storage.read(key: 'user');
+    if (userJson == null) return null;
+    return User.fromJson(jsonDecode(userJson));
+  }
+}
+
+class AuthInterceptor extends Interceptor {
+  final FlutterSecureStorage _storage;
+
+  AuthInterceptor(this._storage);
+
+  @override
+  void onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
+    final token = await _storage.read(key: 'auth_token');
+    if (token != null) {
+      options.headers['Authorization'] = 'Bearer $token';
+    }
+    handler.next(options);
+  }
+}
+
+class PaginatedResponse<T> {
+  final List<T> data;
+  final int currentPage;
+  final int lastPage;
+  final int total;
+
+  PaginatedResponse({
+    required this.data,
+    required this.currentPage,
+    required this.lastPage,
+    required this.total,
+  });
+}
+
+class SearchResponse {
+  final List<LostReport> lostReports;
+  final List<FoundReport> foundReports;
+
+  SearchResponse({required this.lostReports, required this.foundReports});
+
+  factory SearchResponse.fromJson(Map<String, dynamic> json) {
+    return SearchResponse(
+      lostReports: (json['lost_reports'] as List)
+          .map((e) => LostReport.fromJson(e))
+          .toList(),
+      foundReports: (json['found_reports'] as List)
+          .map((e) => FoundReport.fromJson(e))
+          .toList(),
+    );
+  }
+}
