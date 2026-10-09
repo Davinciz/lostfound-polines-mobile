@@ -1,13 +1,13 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/lost_report.dart' as lr;
-import '../../services/location_service.dart';
 import '../../services/upload_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../utils/photo_picker_helper.dart';
-import '../laporan/create_report_base.dart';
+import '../../widgets/location_picker_section.dart';
 
 class LostReportFormScreen extends StatefulWidget {
   const LostReportFormScreen({super.key});
@@ -18,22 +18,20 @@ class LostReportFormScreen extends StatefulWidget {
 
 class _LostReportFormScreenState extends State<LostReportFormScreen> {
   final ApiClient _apiClient = ApiClient();
-  final LocationService _locationService = LocationService();
   late final UploadService _uploadService;
 
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _locationPickerKey = GlobalKey<LocationPickerSectionState>();
 
   String _selectedCategory = 'lainnya';
   DateTime _lostDate = DateTime.now();
   List<File> _photos = [];
-  List<String> _photoUrls = [];
   double? _latitude;
   double? _longitude;
   String? _locationName;
   bool _isLoading = false;
-  bool _hasLocation = false;
 
   final List<String> _categories = [
     'buku',
@@ -55,7 +53,6 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
-    _locationService.dispose();
     super.dispose();
   }
 
@@ -71,7 +68,6 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
     if (pickedPhotos.isNotEmpty) {
       setState(() {
         _photos.addAll(pickedPhotos);
-        _photoUrls = _photos.map((f) => f.path).toList();
       });
     }
   }
@@ -90,45 +86,23 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
     }
   }
 
-  Future<void> _getLocation() async {
-    try {
-      final locationData = await _locationService.getCurrentLocation();
-      if (locationData != null && locationData.latitude != null) {
-        setState(() {
-          _latitude = locationData.latitude;
-          _longitude = locationData.longitude;
-          _locationName = 'Lokasi saat ini';
-          _hasLocation = true;
-        });
-        AppSnackBar.success(context, 'Lokasi berhasil ditangkap');
-      } else {
-        AppSnackBar.info(context, 'Lokasi tidak tersedia');
-      }
-    } catch (e) {
-      _showLocationPermissionDialog();
-    }
-  }
-
-  void _showLocationPermissionDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Izin Lokasi'),
-        content: const Text(
-          'Aplikasi perlu izin akses lokasi. Minta izin di pengaturan aplikasi.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
+  void _onLocationChanged(double? lat, double? lng, String? locName) {
+    setState(() {
+      _latitude = lat;
+      _longitude = lng;
+      _locationName = locName;
+    });
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+
+    final locationError = _locationPickerKey.currentState?.validateLocation();
+    if (locationError != null) {
+      AppSnackBar.error(context, locationError);
+      return;
+    }
+
     if (_photos.isEmpty) {
       AppSnackBar.error(context, 'Minimal 1 foto wajib dilampirkan');
       return;
@@ -137,19 +111,17 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Upload photos to Laravel Storage
       AppSnackBar.info(context, 'Mengupload foto...');
       final uploadedUrls = await _uploadService.uploadPhotos(_photos);
 
-      // Create report with uploaded URLs
       final report = lr.LostReport(
-        reporterId: '', // Server will set from auth token
+        reporterId: '',
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
         category: _selectedCategory,
         lostDate: _lostDate,
-        latitude: _latitude ?? 0,
-        longitude: _longitude ?? 0,
+        latitude: _latitude!,
+        longitude: _longitude!,
         locationName: _locationName,
         photoUrls: uploadedUrls,
         status: lr.ReportStatus.pending,
@@ -176,8 +148,6 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isPhotoEmpty = _photoUrls.isEmpty;
-
     return Scaffold(
       appBar: AppBar(title: const Text('Lapor Barang Hilang')),
       body: Form(
@@ -261,52 +231,18 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            Text(
-              'Lokasi',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: _getLocation,
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: _hasLocation
-                      ? AppColors.primary.withOpacity(0.1)
-                      : Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: _hasLocation ? AppColors.primary : Colors.grey.shade300,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.location_on,
-                      color: _hasLocation ? AppColors.primary : Colors.grey,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _locationName ?? 'Pilih lokasi',
-                        style: TextStyle(
-                          color: _hasLocation ? AppColors.primary : Colors.grey,
-                        ),
-                      ),
-                    ),
-                    if (_hasLocation)
-                      const Icon(Icons.check_circle, color: AppColors.returned),
-                  ],
-                ),
-              ),
+            LocationPickerSection(
+              key: _locationPickerKey,
+              reportType: 'lost',
+              onLocationChanged: _onLocationChanged,
             ),
             const SizedBox(height: 24),
             Text(
-              'Foto (${ _photos.length } / 3)',
+              'Foto (${_photos.length} / 3)',
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 8),
-            if (isPhotoEmpty)
+            if (_photos.isEmpty)
               Container(
                 height: 120,
                 decoration: BoxDecoration(
@@ -350,7 +286,6 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
                           onPressed: () {
                             setState(() {
                               _photos.removeAt(i);
-                              _photoUrls.removeAt(i);
                             });
                           },
                         ),
