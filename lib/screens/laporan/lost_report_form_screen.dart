@@ -31,6 +31,7 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
   double? _latitude;
   double? _longitude;
   String? _locationName;
+  String? _buildingId;
   bool _isLoading = false;
 
   final List<String> _categories = [
@@ -86,11 +87,12 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
     }
   }
 
-  void _onLocationChanged(double? lat, double? lng, String? locName) {
+  void _onLocationChanged(double? lat, double? lng, String? locName, String? bldgId) {
     setState(() {
       _latitude = lat;
       _longitude = lng;
       _locationName = locName;
+      _buildingId = bldgId;
     });
   }
 
@@ -123,6 +125,7 @@ class _LostReportFormScreenState extends State<LostReportFormScreen> {
         latitude: _latitude!,
         longitude: _longitude!,
         locationName: _locationName,
+        buildingId: _buildingId,
         photoUrls: uploadedUrls,
         status: lr.ReportStatus.pending,
         createdAt: DateTime.now(),

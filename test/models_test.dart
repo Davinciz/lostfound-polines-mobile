@@ -99,4 +99,97 @@ void main() {
       expect(report.longitude, equals(0.0));
     });
   });
+
+  group('LostReport.toJson building_id serialization', () {
+    test('dengan building_id, payload menyertakan building_id', () {
+      final report = LostReport(
+        reporterId: 'user-1',
+        title: 'Jaket hilang',
+        description: 'Hilang di Gedung A',
+        category: 'jaket_kemeja',
+        lostDate: DateTime(2024, 1, 2, 10, 0),
+        latitude: -7.05,
+        longitude: 110.43,
+        locationName: 'Gedung A, Lantai 2',
+        buildingId: 'bldg-uuid-123',
+        photoUrls: ['http://example.com/photo.jpg'],
+        status: ReportStatus.pending,
+        createdAt: DateTime(2024, 1, 2, 10, 0),
+        updatedAt: DateTime(2024, 1, 2, 10, 0),
+      );
+
+      final json = report.toJson();
+
+      expect(json['building_id'], equals('bldg-uuid-123'));
+      expect(json.containsKey('building_id'), isTrue);
+    });
+
+    test('tanpa building_id, payload tidak menyertakan building_id', () {
+      final report = LostReport(
+        reporterId: 'user-1',
+        title: 'Jaket hilang',
+        description: 'Hilang di lapangan',
+        category: 'jaket_kemeja',
+        lostDate: DateTime(2024, 1, 2, 10, 0),
+        latitude: -7.05,
+        longitude: 110.43,
+        locationName: 'Lapangan parkir',
+        photoUrls: ['http://example.com/photo.jpg'],
+        status: ReportStatus.pending,
+        createdAt: DateTime(2024, 1, 2, 10, 0),
+        updatedAt: DateTime(2024, 1, 2, 10, 0),
+      );
+
+      final json = report.toJson();
+
+      expect(json.containsKey('building_id'), isFalse);
+    });
+  });
+
+  group('FoundReport.toJson building_id serialization', () {
+    test('dengan building_id, payload menyertakan building_id', () {
+      final report = FoundReport(
+        reporterId: 'user-1',
+        title: 'Dompet ditemukan',
+        description: 'Ditemukan di Gedung B',
+        category: 'dompet',
+        foundDate: DateTime(2024, 1, 2, 10, 0),
+        latitude: -7.05,
+        longitude: 110.43,
+        locationName: 'Gedung B, Ruang 201',
+        buildingId: 'bldg-uuid-456',
+        photoUrls: ['http://example.com/photo.jpg'],
+        status: FoundStatus.pending,
+        createdAt: DateTime(2024, 1, 2, 10, 0),
+        updatedAt: DateTime(2024, 1, 2, 10, 0),
+      );
+
+      final json = report.toJson();
+
+      expect(json['building_id'], equals('bldg-uuid-456'));
+      expect(json.containsKey('building_id'), isTrue);
+    });
+
+    test('tanpa building_id, payload tidak menyertakan building_id', () {
+      final report = FoundReport(
+        reporterId: 'user-1',
+        title: 'Dompet ditemukan',
+        description: 'Ditemukan di koridor',
+        category: 'dompet',
+        foundDate: DateTime(2024, 1, 2, 10, 0),
+        latitude: -7.05,
+        longitude: 110.43,
+        locationName: 'Koridor utara',
+        photoUrls: ['http://example.com/photo.jpg'],
+        status: FoundStatus.pending,
+        createdAt: DateTime(2024, 1, 2, 10, 0),
+        updatedAt: DateTime(2024, 1, 2, 10, 0),
+      );
+
+      final json = report.toJson();
+
+      expect(json.containsKey('building_id'), isFalse);
+    });
+  });
 }
+

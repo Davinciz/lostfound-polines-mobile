@@ -10,7 +10,7 @@ import '../utils/widgets.dart';
 
 class LocationPickerSection extends StatefulWidget {
   final String reportType;
-  final Function(double?, double?, String?) onLocationChanged;
+  final Function(double?, double?, String?, String?) onLocationChanged;
 
   const LocationPickerSection({
     super.key,
@@ -173,7 +173,12 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
       locationName = detail;
     }
 
-    widget.onLocationChanged(_latitude, _longitude, locationName);
+    widget.onLocationChanged(
+      _latitude,
+      _longitude,
+      locationName,
+      _selectedBuilding?.id,
+    );
   }
 
   String? validateLocation() {

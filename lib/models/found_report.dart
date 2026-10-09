@@ -46,6 +46,7 @@ class FoundReport {
   final double latitude;
   final double longitude;
   final String? locationName;
+  final String? buildingId;
   final List<String> photoUrls;
   final FoundStatus status;
   final User? reporter;
@@ -62,6 +63,7 @@ class FoundReport {
     required this.latitude,
     required this.longitude,
     this.locationName,
+    this.buildingId,
     required this.photoUrls,
     required this.status,
     this.reporter,
@@ -82,6 +84,7 @@ class FoundReport {
       latitude: parseDouble(json['latitude']) ?? 0.0,
       longitude: parseDouble(json['longitude']) ?? 0.0,
       locationName: json['location_name'] as String?,
+      buildingId: json['building_id'] as String?,
       photoUrls: (json['photo_urls'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toList() ??
@@ -100,7 +103,7 @@ class FoundReport {
   }
 
   Map<String, dynamic> toJson() {
-    return {
+    final json = {
       'id': id,
       'reporter_id': reporterId,
       'title': title,
@@ -113,5 +116,9 @@ class FoundReport {
       'photo_urls': photoUrls,
       'status': status.toJson(),
     };
+    if (buildingId != null) {
+      json['building_id'] = buildingId;
+    }
+    return json;
   }
 }
