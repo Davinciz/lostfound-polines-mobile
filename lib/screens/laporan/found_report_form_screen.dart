@@ -2,11 +2,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../api/api_client.dart';
 import '../../models/found_report.dart' as fr;
-import '../../services/camera_service.dart';
 import '../../services/location_service.dart';
 import '../../services/upload_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../utils/photo_picker_helper.dart';
 import '../laporan/create_report_base.dart';
 
 class FoundReportFormScreen extends StatefulWidget {
@@ -18,7 +18,6 @@ class FoundReportFormScreen extends StatefulWidget {
 
 class _FoundReportFormScreenState extends State<FoundReportFormScreen> {
   final ApiClient _apiClient = ApiClient();
-  final CameraService _cameraService = CameraService();
   final LocationService _locationService = LocationService();
   late final UploadService _uploadService;
 
@@ -61,15 +60,20 @@ class _FoundReportFormScreenState extends State<FoundReportFormScreen> {
   }
 
   Future<void> _pickPhotos() async {
-    final photos = await _cameraService.pickPhotos(
-      useCamera: true,
-      useGallery: true,
-      maxPhotos: 3 - _photos.length,
+    final remainingSlots = 3 - _photos.length;
+    if (remainingSlots <= 0) return;
+
+    final pickedPhotos = await PhotoPickerHelper.showPickerBottomSheet(
+      context: context,
+      remainingSlots: remainingSlots,
     );
-    setState(() {
-      _photos.addAll(photos);
-      _photoUrls = _photos.map((f) => f.path).toList();
-    });
+
+    if (pickedPhotos.isNotEmpty) {
+      setState(() {
+        _photos.addAll(pickedPhotos);
+        _photoUrls = _photos.map((f) => f.path).toList();
+      });
+    }
   }
 
   Future<void> _selectDate() async {
@@ -356,11 +360,12 @@ class _FoundReportFormScreenState extends State<FoundReportFormScreen> {
                 }),
               ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _pickPhotos,
-              icon: const Icon(Icons.photo_camera),
-              label: const Text('Ambil Foto'),
-            ),
+            if (_photos.length < 3)
+              OutlinedButton.icon(
+                onPressed: _pickPhotos,
+                icon: const Icon(Icons.photo_camera),
+                label: const Text('Ambil Foto'),
+              ),
             const SizedBox(height: 32),
             LoadingButton(
               text: 'Kirim Laporan',
