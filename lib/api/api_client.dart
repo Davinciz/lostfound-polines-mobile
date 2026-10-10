@@ -34,31 +34,15 @@ class ApiClient {
       ) {
     _dio.interceptors.add(AuthInterceptor(_storage));
     _dio.interceptors.add(
-      LogInterceptor(requestBody: true, responseBody: true, error: true),
+      LogInterceptor(requestBody: false, responseBody: true, error: true),
     );
   }
 
   // Auth
-  Future<AuthResponse> login(String nim, String password) async {
+  Future<AuthResponse> googleLogin(String idToken) async {
     final response = await _dio.post(
-      '/auth/login',
-      data: {'nim': nim, 'password': password},
-    );
-    final data = AuthResponse.fromJson(response.data);
-    await _storage.write(key: 'auth_token', value: data.token);
-    await _storage.write(key: 'user', value: jsonEncode(data.user.toJson()));
-    return data;
-  }
-
-  Future<AuthResponse> register({
-    required String nim,
-    required String name,
-    required String password,
-    String? email,
-  }) async {
-    final response = await _dio.post(
-      '/auth/register',
-      data: {'nim': nim, 'name': name, 'password': password, 'email': email},
+      '/auth/google',
+      data: {'id_token': idToken},
     );
     final data = AuthResponse.fromJson(response.data);
     await _storage.write(key: 'auth_token', value: data.token);

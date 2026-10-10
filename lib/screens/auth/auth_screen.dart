@@ -4,7 +4,6 @@ import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
 import 'login_screen.dart';
-import 'register_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -14,8 +13,6 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  bool _showLogin = true;
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -45,26 +42,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                 ),
                 const SizedBox(height: 48),
-                _showLogin
-                    ? const LoginScreen()
-                    : const RegisterScreen(),
-                const SizedBox(height: 24),
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _showLogin = !_showLogin;
-                    });
-                  },
-                  child: Text(
-                    _showLogin
-                        ? 'Belum punya akun? Daftar'
-                        : 'Sudah punya akun? Login',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+                const LoginScreen(),
               ],
             ),
           ),
