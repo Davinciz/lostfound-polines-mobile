@@ -34,7 +34,7 @@ class ApiClient {
       ) {
     _dio.interceptors.add(AuthInterceptor(_storage));
     _dio.interceptors.add(
-      LogInterceptor(requestBody: true, responseBody: true, error: true),
+      LogInterceptor(requestBody: false, responseBody: true, error: true),
     );
   }
 

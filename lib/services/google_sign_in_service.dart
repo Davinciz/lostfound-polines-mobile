@@ -16,7 +16,7 @@ class GoogleSignInService {
     try {
       await GoogleSignIn.instance.initialize(serverClientId: serverClientId);
       final account = await GoogleSignIn.instance.authenticate();
-      final auth = await account.authentication;
+      final auth = account.authentication;
       return auth.idToken;
     } catch (e) {
       rethrow;
