@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter/services.dart';
+import 'package:dio/dio.dart';
 import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
 import '../home/main_tab_screen.dart';
+import '../../services/google_sign_in_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,107 +16,97 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nimController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
+  bool _isLoading = false;
+  late final GoogleSignInService _googleSignInService;
 
   @override
-  void dispose() {
-    _nimController.dispose();
-    _passwordController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+    _googleSignInService = GoogleSignInService(serverClientId);
   }
 
-  Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) return;
-
+  Future<void> _signInWithGoogle() async {
+    setState(() => _isLoading = true);
     final authProvider = context.read<AuthProvider>();
 
     try {
-      await authProvider.login(
-        _nimController.text.trim(),
-        _passwordController.text,
-      );
+      final idToken = await _googleSignInService.signIn();
+      if (idToken == null) {
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      await authProvider.googleLogin(idToken);
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const MainTabScreen()),
         );
       }
-    } catch (e) {
-      if (mounted) {
+    } on DioException catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      
+      final statusCode = e.response?.statusCode;
+      final data = e.response?.data;
+      
+      if (statusCode == 422) {
+        AppSnackBar.error(
+          context,
+          'Gunakan akun Google @mhs.polines.ac.id, @dsn.polines.ac.id, atau @polines.ac.id',
+        );
+      } else if (statusCode == 403 && data is Map && data['blocked_reason'] != null) {
+        AppSnackBar.error(context, 'Akun diblokir: ${data['blocked_reason']}');
+      } else if (statusCode == 429) {
+        AppSnackBar.error(context, 'Terlalu banyak percobaan. Coba lagi nanti.');
+      } else if (e.type == DioExceptionType.connectionTimeout ||
+                 e.type == DioExceptionType.receiveTimeout) {
+        AppSnackBar.error(context, 'Koneksi timeout. Periksa jaringan Anda.');
+      } else if (e.type == DioExceptionType.connectionError) {
+        AppSnackBar.error(context, 'Tidak dapat terhubung ke server.');
+      } else {
         AppSnackBar.error(context, authProvider.error ?? 'Login gagal');
       }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      AppSnackBar.error(context, 'Login gagal: ${e.toString()}');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<AuthProvider>(
-      builder: (context, authProvider, _) {
-        return Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                controller: _nimController,
-                decoration: const InputDecoration(
-                  labelText: 'NIM',
-                  hintText: 'Masukkan NIM Anda',
-                  prefixIcon: Icon(Icons.school, color: AppColors.primary),
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'NIM wajib diisi';
-                  }
-                  if (value.length < 6) {
-                    return 'NIM minimal 6 karakter';
-                  }
-                  return null;
-                },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Gunakan akun Google Polines',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
               ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _passwordController,
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  hintText: 'Masukkan password',
-                  prefixIcon: const Icon(Icons.lock, color: AppColors.primary),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                      color: AppColors.textSecondary,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _obscurePassword = !_obscurePassword;
-                      });
-                    },
-                  ),
-                ),
-                obscureText: _obscurePassword,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Password wajib diisi';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-              LoadingButton(
-                text: 'Login',
-                onPressed: _login,
-                isLoading: authProvider.isLoading,
-              ),
-            ],
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton.icon(
+          onPressed: _isLoading ? null : _signInWithGoogle,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.login, color: Colors.white),
+          label: Text(_isLoading ? 'Memproses...' : 'Masuk dengan Google'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }

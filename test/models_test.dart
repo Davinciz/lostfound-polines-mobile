@@ -2,8 +2,44 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:campus_lostfound_mobile/models/lost_report.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
+import 'package:campus_lostfound_mobile/models/user.dart';
 
 void main() {
+  group('User.fromJson parsing', () {
+    test('nim null, role user', () {
+      final json = {
+        'id': 'u-1',
+        'name': 'Budi',
+        'email': 'demo1@example.test',
+        'role': 'user',
+      };
+
+      final user = User.fromJson(json);
+
+      expect(user.nim, isNull);
+      expect(user.role, equals('user'));
+      expect(user.isUser, isTrue);
+      expect(user.isAdmin, isFalse);
+    });
+
+    test('nim ada, role admin', () {
+      final json = {
+        'id': 'u-2',
+        'name': 'Admin',
+        'email': 'demo2@example.test',
+        'role': 'admin',
+        'nim': '0000000000',
+      };
+
+      final user = User.fromJson(json);
+
+      expect(user.nim, equals('0000000000'));
+      expect(user.role, equals('admin'));
+      expect(user.isAdmin, isTrue);
+      expect(user.isUser, isFalse);
+    });
+  });
+
   group('LostReport.fromJson numeric parsing', () {
     final base = <String, dynamic>{
       'id': 'lr-1',

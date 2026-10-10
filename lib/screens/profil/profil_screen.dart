@@ -6,6 +6,7 @@ import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_screen.dart';
+import '../../services/google_sign_in_service.dart';
 
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({super.key});
@@ -79,12 +80,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          user.nim != null ? 'NIM: ${user.nim}' : 'NIM: Tidak ada',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                        ),
+                        if (user.nim != null)
+                          Text(
+                            'NIM: ${user.nim}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                          ),
                         const SizedBox(height: 12),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -95,7 +97,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            user.isAdmin ? 'Admin' : 'Mahasiswa',
+                            user.isAdmin ? 'Admin' : 'User',
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               color: user.isAdmin ? AppColors.rejected : AppColors.primary,
@@ -170,14 +172,18 @@ class _ProfilScreenState extends State<ProfilScreen> {
                             child: const Text('Batal'),
                           ),
                           ElevatedButton(
-                            onPressed: () {
+                            onPressed: () async {
                               Navigator.pop(context);
-                              authProvider.logout();
-                              Navigator.of(context).pushReplacement(
-                                MaterialPageRoute(
-                                  builder: (_) => AuthScreen(),
-                                ),
-                              );
+                              const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+                              final googleService = GoogleSignInService(serverClientId);
+                              await authProvider.logoutWithGoogle(googleService);
+                              if (context.mounted) {
+                                Navigator.of(context).pushReplacement(
+                                  MaterialPageRoute(
+                                    builder: (_) => const AuthScreen(),
+                                  ),
+                                );
+                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.rejected,

@@ -7,6 +7,7 @@ import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../home/main_tab_screen.dart';
 import '../profil/profil_screen.dart';
+import '../../services/google_sign_in_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final ApiClient _apiClient;
@@ -38,42 +39,13 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<AuthResponse> login(String nim, String password) async {
+  Future<AuthResponse> googleLogin(String idToken) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      final response = await _apiClient.login(nim, password);
-      _user = response.user;
-      _isLoading = false;
-      notifyListeners();
-      return response;
-    } catch (e) {
-      _isLoading = false;
-      _error = _getErrorMessage(e);
-      notifyListeners();
-      rethrow;
-    }
-  }
-
-  Future<AuthResponse> register({
-    required String nim,
-    required String name,
-    required String password,
-    String? email,
-  }) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      final response = await _apiClient.register(
-        nim: nim,
-        name: name,
-        password: password,
-        email: email,
-      );
+      final response = await _apiClient.googleLogin(idToken);
       _user = response.user;
       _isLoading = false;
       notifyListeners();
@@ -87,6 +59,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await _apiClient.logout();
+    _user = null;
+    notifyListeners();
+  }
+
+  Future<void> logoutWithGoogle(GoogleSignInService googleService) async {
+    await googleService.signOut();
     await _apiClient.logout();
     _user = null;
     notifyListeners();
