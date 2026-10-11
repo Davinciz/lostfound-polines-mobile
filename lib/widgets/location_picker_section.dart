@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:location/location.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../models/building.dart';
@@ -7,6 +8,7 @@ import '../services/building_service.dart';
 import '../services/location_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/widgets.dart';
+import '../utils/geo_utils.dart';
 
 class LocationPickerSection extends StatefulWidget {
   final String reportType;
@@ -25,14 +27,13 @@ class LocationPickerSection extends StatefulWidget {
 class LocationPickerSectionState extends State<LocationPickerSection> {
   final LocationService _locationService = LocationService();
   final TextEditingController _detailController = TextEditingController();
+  final MapController _mapController = MapController();
 
   List<Building>? _buildings;
   Building? _selectedBuilding;
-  double? _latitude;
-  double? _longitude;
-  double? _accuracy;
-  String _locationSource = '';
-  bool _isLoadingGps = false;
+  double? _pinLatitude;
+  double? _pinLongitude;
+  List<BuildingSuggestion> _suggestions = [];
   bool _isLoadingBuildings = false;
   String? _buildingError;
 
@@ -48,6 +49,7 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
   void dispose() {
     _detailController.dispose();
     _locationService.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -75,24 +77,14 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
     }
   }
 
-  Future<void> _getCurrentLocation() async {
-    setState(() {
-      _isLoadingGps = true;
-    });
-
+  Future<void> _moveToCurrentLocation() async {
     try {
       final locationData = await _locationService.getCurrentLocation();
       if (locationData != null && locationData.latitude != null) {
-        setState(() {
-          _latitude = locationData.latitude;
-          _longitude = locationData.longitude;
-          _accuracy = locationData.accuracy;
-          _locationSource = 'gps';
-        });
-        _notifyChange();
-        if (mounted) {
-          AppSnackBar.success(context, 'Lokasi berhasil ditangkap');
-        }
+        _mapController.move(
+          LatLng(locationData.latitude!, locationData.longitude!),
+          17,
+        );
       } else {
         if (mounted) {
           AppSnackBar.error(context, 'Lokasi tidak tersedia');
@@ -100,93 +92,75 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
       }
     } catch (e) {
       if (mounted) {
-        _showLocationPermissionDialog();
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoadingGps = false;
-        });
+        AppSnackBar.error(context, 'Izin lokasi ditolak atau GPS mati');
       }
     }
   }
 
-  void _showLocationPermissionDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Izin Lokasi'),
-        content: const Text(
-          'Aplikasi perlu izin akses lokasi. Izinkan di pengaturan aplikasi.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _getCurrentLocation();
-            },
-            child: const Text('Coba Lagi'),
-          ),
-        ],
-      ),
-    );
+  void _onMapTap(TapPosition tapPosition, LatLng latlng) {
+    setState(() {
+      _pinLatitude = latlng.latitude;
+      _pinLongitude = latlng.longitude;
+      _updateSuggestions();
+    });
+    _notifyChange();
   }
 
-  void _onBuildingChanged(Building? building) {
+  void _onBuildingMarkerTap(Building building) {
     setState(() {
       _selectedBuilding = building;
-      if (building != null) {
-        _latitude = building.latitude;
-        _longitude = building.longitude;
-        _locationSource = 'building';
-        _accuracy = null;
+      _pinLatitude = building.latitude;
+      _pinLongitude = building.longitude;
+      _updateSuggestions();
+    });
+    _notifyChange();
+  }
+
+  void _onSuggestionTap(BuildingSuggestion suggestion) {
+    setState(() {
+      if (_selectedBuilding?.id == suggestion.building.id) {
+        _selectedBuilding = null;
+      } else {
+        _selectedBuilding = suggestion.building;
       }
     });
     _notifyChange();
   }
 
-  void _clearBuilding() {
+  void _clearSelectedBuilding() {
     setState(() {
       _selectedBuilding = null;
-      if (_locationSource == 'building') {
-        _latitude = null;
-        _longitude = null;
-        _locationSource = '';
-      }
     });
     _notifyChange();
+  }
+
+  void _updateSuggestions() {
+    if (_pinLatitude != null && _pinLongitude != null && _buildings != null) {
+      _suggestions = getNearestBuildings(
+        _pinLatitude!,
+        _pinLongitude!,
+        _buildings!,
+      );
+    } else {
+      _suggestions = [];
+    }
   }
 
   void _notifyChange() {
     final detail = _detailController.text.trim();
-    String? locationName;
-
-    if (_selectedBuilding != null) {
-      locationName = detail.isNotEmpty
-          ? '${_selectedBuilding!.name}, $detail'
-          : _selectedBuilding!.name;
-    } else if (detail.isNotEmpty) {
-      locationName = detail;
-    }
+    final locationName = buildLocationName(_selectedBuilding?.name, detail);
 
     widget.onLocationChanged(
-      _latitude,
-      _longitude,
+      _pinLatitude,
+      _pinLongitude,
       locationName,
       _selectedBuilding?.id,
     );
   }
 
   String? validateLocation() {
-    if (_latitude == null || _longitude == null || _latitude == 0 && _longitude == 0) {
-      return 'Lokasi wajib dipilih. Gunakan GPS atau pilih gedung.';
-    }
-    if (_selectedBuilding == null && _detailController.text.trim().isEmpty) {
-      return 'Detail lokasi wajib diisi jika tidak memilih gedung.';
+    if (_pinLatitude == null || _pinLongitude == null) {
+      return 'Tentukan lokasi di peta';
     }
     return null;
   }
@@ -210,154 +184,161 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
               ),
         ),
         const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: _isLoadingGps ? null : _getCurrentLocation,
-          icon: _isLoadingGps
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.my_location),
-          label: Text(_isLoadingGps ? 'Mengambil lokasi...' : 'Lokasi Saat Ini'),
-        ),
-        if (_locationSource == 'gps' && _latitude != null) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.green.shade50,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.green.shade200),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.check_circle, color: Colors.green, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'GPS: ${_latitude!.toStringAsFixed(6)}, ${_longitude!.toStringAsFixed(6)}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      if (_accuracy != null)
-                        Text(
-                          'Akurasi: ${_accuracy!.toStringAsFixed(0)} meter',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                    ],
-                  ),
+        Container(
+          height: 300,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: const LatLng(-7.0527, 110.4345),
+                  initialZoom: 17,
+                  onTap: _onMapTap,
                 ),
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
-        const Divider(),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Pilih Gedung (opsional)',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-            ),
-            if (_isLoadingBuildings)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            if (_buildingError != null && !_isLoadingBuildings)
-              TextButton.icon(
-                onPressed: _loadBuildings,
-                icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('Coba Lagi'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (_buildingError != null)
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.orange.shade50,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.orange.shade200),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.warning, color: Colors.orange, size: 20),
-                const SizedBox(width: 8),
-                Expanded(child: Text(_buildingError!, style: const TextStyle(fontSize: 12))),
-              ],
-            ),
-          )
-        else if (_buildings != null) ...[
-          DropdownButtonFormField<Building>(
-            value: _selectedBuilding,
-            decoration: const InputDecoration(
-              hintText: 'Pilih gedung...',
-              prefixIcon: Icon(Icons.apartment),
-            ),
-            items: _buildings!.map((building) {
-              return DropdownMenuItem(
-                value: building,
-                child: Text('${building.name} (${building.code})'),
-              );
-            }).toList(),
-            onChanged: _onBuildingChanged,
-          ),
-          if (_selectedBuilding != null) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blue.shade200),
-              ),
-              child: Row(
                 children: [
-                  const Icon(Icons.location_on, color: Colors.blue, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _selectedBuilding!.name,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                        ),
-                        Text(
-                          '${_selectedBuilding!.latitude.toStringAsFixed(6)}, ${_selectedBuilding!.longitude.toStringAsFixed(6)}',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                  TileLayer(
+                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.campuslostfound.mobile',
+                  ),
+                  if (_buildings != null)
+                    MarkerLayer(
+                      markers: _buildings!.map((building) {
+                        return Marker(
+                          point: LatLng(building.latitude, building.longitude),
+                          width: 40,
+                          height: 40,
+                          child: GestureDetector(
+                            onTap: () => _onBuildingMarkerTap(building),
+                            child: const Icon(
+                              Icons.apartment,
+                              color: Colors.blue,
+                              size: 32,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  if (_pinLatitude != null && _pinLongitude != null)
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: LatLng(_pinLatitude!, _pinLongitude!),
+                          width: 40,
+                          height: 40,
+                          child: const Icon(
+                            Icons.location_on,
+                            color: Colors.red,
+                            size: 40,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: _clearBuilding,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                  RichAttributionWidget(
+                    attributions: [
+                      TextSourceAttribution(
+                        '© OpenStreetMap contributors',
+                        onTap: () {},
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ),
-          ],
-        ],
+              Positioned(
+                top: 8,
+                right: 8,
+                child: FloatingActionButton.small(
+                  onPressed: _moveToCurrentLocation,
+                  backgroundColor: Colors.white,
+                  child: const Icon(Icons.my_location, color: Colors.blue),
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 16),
+        if (_pinLatitude != null && _pinLongitude != null) ...[
+          if (_suggestions.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: const Text(
+                'Tidak ada gedung dalam 75 m',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Gedung terdekat:',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                ..._suggestions.map((suggestion) {
+                  final isSelected = _selectedBuilding?.id == suggestion.building.id;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: InkWell(
+                      onTap: () => _onSuggestionTap(suggestion),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isSelected ? Colors.blue.shade50 : Colors.grey.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isSelected ? Colors.blue.shade300 : Colors.grey.shade300,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isSelected ? Icons.check_circle : Icons.location_on_outlined,
+                              color: isSelected ? Colors.blue : Colors.grey,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${suggestion.building.name} · ${suggestion.distance.toStringAsFixed(0)} m',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                            if (isSelected)
+                              IconButton(
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: _clearSelectedBuilding,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          const SizedBox(height: 16),
+        ],
         TextFormField(
           controller: _detailController,
           decoration: const InputDecoration(
-            labelText: 'Detail Lokasi',
+            labelText: 'Detail Lokasi (opsional)',
             hintText: 'Contoh: Lantai 2, Ruang 201',
             prefixIcon: Icon(Icons.info_outline),
           ),
@@ -381,6 +362,28 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                     validationError,
                     style: const TextStyle(fontSize: 12, color: Colors.red),
                   ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (_buildingError != null) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.orange.shade200),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.warning, color: Colors.orange, size: 20),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_buildingError!, style: const TextStyle(fontSize: 12))),
+                TextButton(
+                  onPressed: _loadBuildings,
+                  child: const Text('Coba Lagi', style: TextStyle(fontSize: 11)),
                 ),
               ],
             ),
