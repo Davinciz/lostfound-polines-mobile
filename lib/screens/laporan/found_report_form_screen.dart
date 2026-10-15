@@ -97,6 +97,8 @@ class _FoundReportFormScreenState extends State<FoundReportFormScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading) return;
+
     if (!_formKey.currentState!.validate()) return;
 
     final locationError = _locationPickerKey.currentState?.validateLocation();
@@ -111,10 +113,13 @@ class _FoundReportFormScreenState extends State<FoundReportFormScreen> {
     }
 
     setState(() => _isLoading = true);
+    List<String> uploadedPaths = [];
 
     try {
       AppSnackBar.info(context, 'Mengupload foto...');
-      final uploadedUrls = await _uploadService.uploadPhotos(_photos);
+      final results = await _uploadService.uploadPhotosWithPaths(_photos);
+      uploadedPaths = results.map((r) => r.path).toList();
+      final uploadedUrls = results.map((r) => r.url).toList();
 
       final report = fr.FoundReport(
         reporterId: '',
@@ -139,8 +144,11 @@ class _FoundReportFormScreenState extends State<FoundReportFormScreen> {
         Navigator.of(context).pop();
       }
     } catch (e) {
+      if (uploadedPaths.isNotEmpty) {
+        await _uploadService.rollbackPhotos(uploadedPaths);
+      }
       if (mounted) {
-        AppSnackBar.error(context, 'Gagal: ${e.toString()}');
+        AppSnackBar.error(context, 'Gagal mengirim laporan');
       }
     } finally {
       if (mounted) {
