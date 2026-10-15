@@ -3,15 +3,19 @@ import 'package:dio/dio.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
+class PhotoUploadResult {
+  final String url;
+  final String path;
+
+  PhotoUploadResult({required this.url, required this.path});
+}
+
 class UploadService {
   final Dio _dio;
 
   UploadService(this._dio);
 
-  /// Upload single photo to Laravel Storage
-  /// Returns full URL of uploaded photo
-  Future<String> uploadPhoto(File file) async {
-    // Compress image before upload
+  Future<PhotoUploadResult> uploadPhoto(File file) async {
     final compressedFile = await _compressImage(file);
 
     final formData = FormData.fromMap({
@@ -22,35 +26,55 @@ class UploadService {
     });
 
     final response = await _dio.post('/photos/upload', data: formData);
-    return response.data['url'];
+    return PhotoUploadResult(
+      url: response.data['url'],
+      path: response.data['path'],
+    );
   }
 
-  /// Upload multiple photos
   Future<List<String>> uploadPhotos(List<File> files) async {
-    List<String> urls = [];
-    for (final file in files) {
-      try {
-        final url = await uploadPhoto(file);
-        urls.add(url);
-      } catch (e) {
-        // Rollback: delete already uploaded photos
-        for (final uploadedUrl in urls) {
-          await _deletePhoto(uploadedUrl);
-        }
-        rethrow;
+    List<PhotoUploadResult> uploaded = [];
+    try {
+      for (final file in files) {
+        final result = await uploadPhoto(file);
+        uploaded.add(result);
       }
+      return uploaded.map((r) => r.url).toList();
+    } catch (e) {
+      await _rollbackPhotos(uploaded.map((r) => r.path).toList());
+      rethrow;
     }
-    return urls;
   }
 
-  /// Delete photo by URL (extract path from URL)
-  Future<void> _deletePhoto(String url) async {
+  Future<List<PhotoUploadResult>> uploadPhotosWithPaths(List<File> files) async {
+    List<PhotoUploadResult> uploaded = [];
     try {
-      final uri = Uri.parse(url);
-      final path = uri.path.replaceFirst('/storage/', '');
-      await _dio.post('/photos/delete', data: {'path': path});
+      for (final file in files) {
+        final result = await uploadPhoto(file);
+        uploaded.add(result);
+      }
+      return uploaded;
     } catch (e) {
-      // Ignore delete errors
+      await _rollbackPhotos(uploaded.map((r) => r.path).toList());
+      rethrow;
+    }
+  }
+
+  Future<void> rollbackPhotos(List<String> paths) async {
+    await _rollbackPhotos(paths);
+  }
+
+  Future<void> _rollbackPhotos(List<String> paths) async {
+    for (final path in paths) {
+      try {
+        await _dio.post('/photos/delete', data: {'path': path});
+      } on DioException catch (e) {
+        final status = e.response?.statusCode;
+        if (status == 403 || status == 409) {
+          continue;
+        }
+      } catch (e) {
+      }
     }
   }
 
