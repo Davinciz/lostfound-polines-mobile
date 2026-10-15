@@ -53,3 +53,10 @@ android/app/google-services.json
 *.keystore
 key.properties
 docs/
+
+# Tooling agent
+.opencode/
+.agents/
+.claude/
+.mcp.json
+opencode.json
