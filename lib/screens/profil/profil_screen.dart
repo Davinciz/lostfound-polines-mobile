@@ -15,7 +15,6 @@ class ProfilScreen extends StatefulWidget {
 
 class _ProfilScreenState extends State<ProfilScreen> {
   final ApiClient _apiClient = ApiClient();
-  final bool _isLoading = false;
 
   @override
   Widget build(BuildContext context) {

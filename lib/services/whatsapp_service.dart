@@ -1,9 +1,4 @@
 class WhatsAppService {
-  static const String _appScheme = 'whatsapp';
-  static const String _appHost = 'applicati';
-
-  /// Generate WhatsApp deep-link with pre-filled message
-  /// https://wa.me/{phone}?text={encoded_message}
   static String generateChatLink(String phoneNumber, String message) {
     final encodedMessage = Uri.encodeComponent(message);
     return 'https://wa.me/$phoneNumber?text=$encodedMessage';
