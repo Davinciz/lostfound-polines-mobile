@@ -15,8 +15,8 @@ class WhatsAppService {
     required String lostTitle,
     required String foundTitle,
   }) {
-    final message = 'Halo! Saya mengajukan claim untuk barang "${lostTitle}" '
-        'yang menurut saya cocok dengan "${foundTitle}" yang Anda temukan. '
+    final message = 'Halo! Saya mengajukan claim untuk barang "$lostTitle" '
+        'yang menurut saya cocok dengan "$foundTitle" yang Anda temukan. '
         'Mohon konfirmasi apakah ini barang milik Anda.';
     return generateChatLink(ownerPhone, message);
   }

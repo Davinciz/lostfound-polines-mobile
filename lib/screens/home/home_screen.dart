@@ -236,10 +236,10 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? color : color.withOpacity(0.1),
+            color: selected ? color : color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? color : color.withOpacity(0.3),
+              color: selected ? color : color.withValues(alpha: 0.3),
               width: 1.5,
             ),
           ),
@@ -278,9 +278,9 @@ class _HomeScreenState extends State<HomeScreen> {
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.pending.withOpacity(0.1),
+        color: AppColors.pending.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.pending.withOpacity(0.3)),
+        border: Border.all(color: AppColors.pending.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -417,7 +417,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: AppColors.rejected.withOpacity(0.1),
+                  backgroundColor: AppColors.rejected.withValues(alpha: 0.1),
                   child: const Icon(Icons.looks_one, color: AppColors.rejected),
                 ),
                 title: const Text('Barang Hilang'),
@@ -433,7 +433,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: AppColors.returned.withOpacity(0.1),
+                  backgroundColor: AppColors.returned.withValues(alpha: 0.1),
                   child:
                       const Icon(Icons.looks_two, color: AppColors.returned),
                 ),
@@ -520,9 +520,9 @@ class _ReportCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: typeColor.withOpacity(0.1),
+                      color: typeColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: typeColor.withOpacity(0.3)),
+                      border: Border.all(color: typeColor.withValues(alpha: 0.3)),
                     ),
                     child: Text(
                       typeLabel,

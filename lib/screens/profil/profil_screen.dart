@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
-import '../../models/user.dart';
 import '../../utils/app_colors.dart';
-import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_screen.dart';
 import '../../services/google_sign_in_service.dart';
@@ -17,7 +15,7 @@ class ProfilScreen extends StatefulWidget {
 
 class _ProfilScreenState extends State<ProfilScreen> {
   final ApiClient _apiClient = ApiClient();
-  bool _isLoading = false;
+  final bool _isLoading = false;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +53,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       children: [
                         CircleAvatar(
                           radius: 50,
-                          backgroundColor: AppColors.primary.withOpacity(0.1),
+                          backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                           child: user.profileImageUrl != null
                               ? Image.network(
                                   user.profileImageUrl!,
@@ -92,8 +90,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
                             color: user.isAdmin
-                                ? AppColors.rejected.withOpacity(0.1)
-                                : AppColors.primary.withOpacity(0.1),
+                                ? AppColors.rejected.withValues(alpha: 0.1)
+                                : AppColors.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(

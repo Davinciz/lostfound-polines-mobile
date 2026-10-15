@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/services/google_sign_in_service.dart';
+import 'package:campus_lostfound_mobile/services/google_sign_in_service.dart';
 
 void main() {
   group('GoogleSignInService', () {

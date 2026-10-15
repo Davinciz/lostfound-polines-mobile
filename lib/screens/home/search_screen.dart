@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/lost_report.dart';
 import '../../models/found_report.dart';
-import '../../models/user.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
-import '../auth/auth_provider.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});

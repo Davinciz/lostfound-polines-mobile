@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/found_report.dart' as fr;
 import '../../services/upload_service.dart';
@@ -27,7 +26,7 @@ class _FoundReportFormScreenState extends State<FoundReportFormScreen> {
 
   String _selectedCategory = 'lainnya';
   DateTime _foundDate = DateTime.now();
-  List<File> _photos = [];
+  final List<File> _photos = [];
   double? _latitude;
   double? _longitude;
   String? _locationName;
@@ -208,7 +207,7 @@ class _FoundReportFormScreenState extends State<FoundReportFormScreen> {
                   ),
                   selected: selected,
                   selectedColor: AppColors.primaryLight,
-                  backgroundColor: AppColors.categoryColors[cat]?.withOpacity(0.1),
+                  backgroundColor: AppColors.categoryColors[cat]?.withValues(alpha: 0.1),
                   onSelected: (val) {
                     setState(() => _selectedCategory = cat);
                   },

@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
-import '../auth/auth_provider.dart';
 import 'login_screen.dart';
 
 class AuthScreen extends StatefulWidget {
