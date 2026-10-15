@@ -161,12 +161,12 @@ class CategoryChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected 
               ? AppColors.primary 
-              : (AppColors.categoryColors[category] ?? AppColors.textSecondary).withOpacity(0.1),
+              : (AppColors.categoryColors[category] ?? AppColors.textSecondary).withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: selected 
                 ? AppColors.primary 
-                : (AppColors.categoryColors[category] ?? AppColors.textSecondary).withOpacity(0.3),
+                : (AppColors.categoryColors[category] ?? AppColors.textSecondary).withValues(alpha: 0.3),
             width: 1.5,
           ),
         ),
@@ -200,7 +200,7 @@ class StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color, width: 1),
       ),

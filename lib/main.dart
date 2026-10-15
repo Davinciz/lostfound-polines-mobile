@@ -7,7 +7,6 @@ import 'api/api_client.dart';
 import 'screens/auth/auth_provider.dart';
 import 'screens/auth/auth_wrapper.dart';
 import 'utils/app_theme.dart';
-import 'services/fcm_service.dart';
 
 // Top-level function untuk background FCM handler
 @pragma('vm:entry-point')

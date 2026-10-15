@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:dio/dio.dart';
-import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';

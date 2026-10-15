@@ -73,7 +73,9 @@ class UploadService {
         if (status == 403 || status == 409) {
           continue;
         }
+        print('Rollback failed for $path: ${e.message}');
       } catch (e) {
+        print('Rollback failed for $path: $e');
       }
     }
   }

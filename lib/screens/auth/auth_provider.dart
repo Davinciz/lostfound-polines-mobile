@@ -1,12 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../api/api_client.dart';
 import '../../models/auth_response.dart';
 import '../../models/user.dart';
-import '../../utils/app_colors.dart';
-import '../../utils/widgets.dart';
-import '../home/main_tab_screen.dart';
-import '../profil/profil_screen.dart';
 import '../../services/google_sign_in_service.dart';
 
 class AuthProvider extends ChangeNotifier {

@@ -1,21 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
-import '../../models/lost_report.dart';
-import '../../models/found_report.dart';
-import '../../models/claim.dart';
-import '../../services/camera_service.dart';
-import '../../services/location_service.dart';
 import '../../services/fcm_service.dart';
 import '../../utils/app_colors.dart';
-import '../../utils/widgets.dart';
-import '../auth/auth_provider.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
-import '../laporan/lost_report_form_screen.dart';
-import '../laporan/found_report_form_screen.dart';
-import '../laporan/lost_report_detail_screen.dart';
-import '../laporan/found_report_detail_screen.dart';
 import '../profil/profil_screen.dart';
 
 class MainTabScreen extends StatefulWidget {

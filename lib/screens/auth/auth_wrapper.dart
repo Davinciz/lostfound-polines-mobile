@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../api/api_client.dart';
-import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
 import 'auth_screen.dart';
 import '../home/main_tab_screen.dart';
