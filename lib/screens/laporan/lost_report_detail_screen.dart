@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../models/lost_report.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../auth/auth_provider.dart';
 
 class LostReportDetailScreen extends StatefulWidget {
   final LostReport report;
@@ -15,10 +17,15 @@ class LostReportDetailScreen extends StatefulWidget {
 }
 
 class _LostReportDetailScreenState extends State<LostReportDetailScreen> {
+  bool _isOwnReport(BuildContext context, String reporterId) {
+    final userId = context.read<AuthProvider>().user?.id ?? '';
+    return reporterId == userId && userId.isNotEmpty;
+  }
 
   @override
   Widget build(BuildContext context) {
     final report = widget.report;
+    final isOwner = _isOwnReport(context, report.reporterId);
 
     return Scaffold(
       body: CustomScrollView(
@@ -70,6 +77,25 @@ class _LostReportDetailScreenState extends State<LostReportDetailScreen> {
                         ),
                       ),
                       StatusBadge(status: report.status),
+                      if (isOwner) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.primary, width: 1),
+                          ),
+                          child: const Text(
+                            'Laporan Anda',
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -150,41 +176,43 @@ class _LostReportDetailScreenState extends State<LostReportDetailScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 8,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: report.reporter?.whatsapp != null &&
-                          report.reporter!.waVisible
-                      ? () {
-                          // Open WhatsApp chat
-                          final phone = report.reporter!.whatsapp!;
-                          final message = 'Halo, saya melihat laporan "${report.title}" ';
-                          WhatsAppService.generateChatLink(phone, message);
-                          // Use url_launcher to open
-                        }
-                      : null,
-                  icon: const Icon(Icons.chat),
-                  label: const Text('Chat WhatsApp'),
+      bottomNavigationBar: isOwner
+          ? null
+          : Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.1),
+                    blurRadius: 8,
+                    offset: const Offset(0, -2),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: report.reporter?.whatsapp != null &&
+                                report.reporter!.waVisible
+                            ? () {
+                                // Open WhatsApp chat
+                                final phone = report.reporter!.whatsapp!;
+                                final message = 'Halo, saya melihat laporan "${report.title}" ';
+                                WhatsAppService.generateChatLink(phone, message);
+                                // Use url_launcher to open
+                              }
+                            : null,
+                        icon: const Icon(Icons.chat),
+                        label: const Text('Chat WhatsApp'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 

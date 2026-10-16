@@ -21,9 +21,15 @@ class FoundReportDetailScreen extends StatefulWidget {
 class _FoundReportDetailScreenState extends State<FoundReportDetailScreen> {
   final ApiClient _apiClient = ApiClient();
 
+  bool _isOwnReport(BuildContext context, String reporterId) {
+    final userId = context.read<AuthProvider>().user?.id ?? '';
+    return reporterId == userId && userId.isNotEmpty;
+  }
+
   @override
   Widget build(BuildContext context) {
     final report = widget.report;
+    final isOwner = _isOwnReport(context, report.reporterId);
 
     return Scaffold(
       body: CustomScrollView(
@@ -73,6 +79,25 @@ class _FoundReportDetailScreenState extends State<FoundReportDetailScreen> {
                         ),
                       ),
                       StatusBadge(status: report.status),
+                      if (isOwner) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.primary, width: 1),
+                          ),
+                          child: const Text(
+                            'Laporan Anda',
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -153,83 +178,54 @@ class _FoundReportDetailScreenState extends State<FoundReportDetailScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 8,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: report.reporter?.whatsapp != null &&
-                          report.reporter!.waVisible
-                      ? () {
-                          final phone = report.reporter!.whatsapp!;
-                          final message =
-                              'Halo, saya menemukan barang yang mirip dengan "${report.title}". ';
-                          WhatsAppService.generateChatLink(phone, message);
-                          // Open url_launcher
-                        }
-                      : null,
-                  icon: const Icon(Icons.chat),
-                  label: const Text('Chat WhatsApp'),
+      bottomNavigationBar: isOwner
+          ? null
+          : Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.1),
+                    blurRadius: 8,
+                    offset: const Offset(0, -2),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: report.reporter?.whatsapp != null &&
+                                report.reporter!.waVisible
+                            ? () {
+                                final phone = report.reporter!.whatsapp!;
+                                final message =
+                                    'Halo, saya menemukan barang yang mirip dengan "${report.title}". ';
+                                WhatsAppService.generateChatLink(phone, message);
+                                // Open url_launcher
+                              }
+                            : null,
+                        icon: const Icon(Icons.chat),
+                        label: const Text('Chat WhatsApp'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildClaimButton(context, report),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildClaimButton(context, report),
-              ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 
   Widget _buildClaimButton(BuildContext context, FoundReport report) {
-    final userId = context.read<AuthProvider>().user?.id ?? '';
-    final isOwnReport = report.reporterId == userId && userId.isNotEmpty;
     final isPending = report.status == FoundStatus.pending;
 
-    // Jika user adalah penemunya: tampilkan teks, bukan tombol claim.
-    if (isOwnReport) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppColors.textSecondary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.textSecondary.withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.verified_user, size: 18, color: AppColors.textSecondary),
-            SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                'Ini laporan Anda',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // Bukan pemilik: tombol Ajukan Claim aktif hanya jika status pending.
+    // Tombol Ajukan Claim aktif hanya jika status pending
     return ElevatedButton.icon(
       onPressed: isPending
           ? () async {
