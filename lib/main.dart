@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'api/api_client.dart';
 import 'screens/auth/auth_provider.dart';
 import 'screens/auth/auth_wrapper.dart';
@@ -17,6 +18,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize locale data untuk DateFormat Indonesia
+  await initializeDateFormatting('id_ID');
 
   // Initialize Firebase only on mobile platforms
   if (Platform.isAndroid || Platform.isIOS) {

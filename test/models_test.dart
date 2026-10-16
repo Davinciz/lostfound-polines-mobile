@@ -55,6 +55,21 @@ void main() {
       'updated_at': '2024-01-02T03:04:05Z',
     };
 
+    test('code dari API di-parse ke field code', () {
+      final json = Map<String, dynamic>.from(base)
+        ..['code'] = 'LST-261015-0001';
+
+      final report = LostReport.fromJson(json);
+
+      expect(report.code, equals('LST-261015-0001'));
+    });
+
+    test('code null menghasilkan null', () {
+      final report = LostReport.fromJson(Map<String, dynamic>.from(base));
+
+      expect(report.code, isNull);
+    });
+
     test('latitude/longitude sebagai String menghasilkan double', () {
       final json = Map<String, dynamic>.from(base)
         ..['latitude'] = '-7.05407820'
@@ -102,6 +117,21 @@ void main() {
       'created_at': '2024-01-02T03:04:05Z',
       'updated_at': '2024-01-02T03:04:05Z',
     };
+
+    test('code dari API di-parse ke field code', () {
+      final json = Map<String, dynamic>.from(base)
+        ..['code'] = 'FND-261015-0001';
+
+      final report = FoundReport.fromJson(json);
+
+      expect(report.code, equals('FND-261015-0001'));
+    });
+
+    test('code null menghasilkan null', () {
+      final report = FoundReport.fromJson(Map<String, dynamic>.from(base));
+
+      expect(report.code, isNull);
+    });
 
     test('latitude/longitude sebagai String menghasilkan double', () {
       final json = Map<String, dynamic>.from(base)

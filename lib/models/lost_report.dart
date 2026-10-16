@@ -38,6 +38,7 @@ enum ReportStatus {
 
 class LostReport {
   final String id;
+  final String? code;
   final String reporterId;
   final String title;
   final String description;
@@ -55,6 +56,7 @@ class LostReport {
 
   LostReport({
     this.id = '',
+    this.code,
     required this.reporterId,
     required this.title,
     required this.description,
@@ -74,6 +76,7 @@ class LostReport {
   factory LostReport.fromJson(Map<String, dynamic> json) {
     return LostReport(
       id: json['id'] as String? ?? '',
+      code: json['code'] as String?,
       reporterId: json['reporter_id'] as String? ?? '',
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',

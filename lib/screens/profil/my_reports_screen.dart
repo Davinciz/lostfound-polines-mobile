@@ -190,7 +190,7 @@ class _LostReportsTabState extends State<_LostReportsTab> {
           final report = _reports[index];
           return _ReportCard(
             title: report.title,
-            code: report.id,
+            code: report.code ?? '',
             date: report.lostDate,
             status: report.status.toJson(),
             photoUrl: report.photoUrls.isNotEmpty ? report.photoUrls.first : null,
@@ -345,7 +345,7 @@ class _FoundReportsTabState extends State<_FoundReportsTab> {
           final report = _reports[index];
           return _ReportCard(
             title: report.title,
-            code: report.id,
+            code: report.code ?? '',
             date: report.foundDate,
             status: report.status.toJson(),
             photoUrl: report.photoUrls.isNotEmpty ? report.photoUrls.first : null,
@@ -435,16 +435,17 @@ class _ReportCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      code,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
+                    if (code.isNotEmpty)
+                      Text(
+                        code,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
+                    if (code.isNotEmpty) const SizedBox(height: 4),
                     Text(
-                      DateFormat('dd MMM yyyy', 'id_ID').format(date),
+                      DateFormat('dd MMM yyyy', 'id_ID').format(date.toLocal()),
                       style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 12,
