@@ -70,11 +70,13 @@ class ApiClient {
     String? search,
     int page = 1,
     int perPage = 20,
+    bool mine = false,
   }) async {
     final params = <String, dynamic>{'page': page, 'per_page': perPage};
     if (category != null) params['category'] = category;
     if (status != null) params['status'] = status;
     if (search != null) params['search'] = search;
+    if (mine) params['mine'] = 1;
 
     final response = await _dio.get('/lost-reports', queryParameters: params);
     return PaginatedResponse<LostReport>(
@@ -104,11 +106,13 @@ class ApiClient {
     String? search,
     int page = 1,
     int perPage = 20,
+    bool mine = false,
   }) async {
     final params = <String, dynamic>{'page': page, 'per_page': perPage};
     if (category != null) params['category'] = category;
     if (status != null) params['status'] = status;
     if (search != null) params['search'] = search;
+    if (mine) params['mine'] = 1;
 
     final response = await _dio.get('/found-reports', queryParameters: params);
     return PaginatedResponse<FoundReport>(

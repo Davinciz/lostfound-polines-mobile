@@ -5,6 +5,7 @@ import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_screen.dart';
 import '../../services/google_sign_in_service.dart';
+import 'my_reports_screen.dart';
 
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({super.key});
@@ -141,7 +142,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   title: const Text('Riwayat Laporan'),
                   subtitle: const Text('Lihat laporan yang pernah dibuat'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {},
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const MyReportsScreen(),
+                      ),
+                    );
+                  },
                 ),
                 const Divider(),
                 ListTile(
