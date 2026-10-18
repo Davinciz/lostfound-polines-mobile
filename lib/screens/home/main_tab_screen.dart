@@ -14,6 +14,9 @@ import '../chat/conversation_list_screen.dart';
 /// tombol "+ Lapor" di tengah bukan halaman.
 const int _chatTabIndex = 2;
 
+/// Index of the Search tab.
+const int _searchTabIndex = 1;
+
 class MainTabScreen extends StatefulWidget {
   const MainTabScreen({super.key});
 
@@ -26,12 +29,13 @@ class _MainTabScreenState extends State<MainTabScreen> {
 
   final ApiClient _apiClient = ApiClient();
   final GlobalKey<ConversationListScreenState> _chatKey = GlobalKey();
+  final GlobalKey<SearchScreenState> _searchKey = GlobalKey();
 
   int _unreadChat = 0;
 
   late final List<Widget> _screens = [
     HomeScreen(onOpenSearch: () => _selectTab(1)),
-    const SearchScreen(),
+    SearchScreen(key: _searchKey),
     ConversationListScreen(
       key: _chatKey,
       onUnreadChanged: (n) {
@@ -80,21 +84,27 @@ class _MainTabScreenState extends State<MainTabScreen> {
     final enteringChat = index == _chatTabIndex;
     setState(() => _currentIndex = index);
     if (enteringChat) _chatKey.currentState?.refresh();
+    if (index == _searchTabIndex) _searchKey.currentState?.focusSearch();
     // Muat ulang badge saat masuk/keluar tab Chat.
     if (enteringChat || leavingChat) _loadUnread();
   }
 
   @override
   Widget build(BuildContext context) {
+    // Keyboard terbuka → sembunyikan FAB agar tidak menutupi konten/input.
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _screens),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => showLaporSheet(context),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: keyboardOpen
+          ? null
+          : FloatingActionButton(
+              onPressed: () => showLaporSheet(context),
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add),
+            ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomAppBar(
         color: AppColors.surface,

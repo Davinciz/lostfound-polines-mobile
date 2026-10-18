@@ -4,35 +4,19 @@ import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../services/building_service.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
-
-/// Filter pencarian (Design.md §5.7). Disimpan sebagai satu objek agar
-/// bottom-sheet bisa mengedit salinan lalu baru diterapkan saat "Terapkan".
-class _SearchFilter {
-  String? jenis; // 'hilang' / 'ditemukan' / null = semua
-  Set<String> categories = {};
-  String? status; // pending / claimed / returned / closed
-  String? buildingId;
-  DateTimeRange? dateRange;
-
-  bool get isEmpty =>
-      jenis == null &&
-      categories.isEmpty &&
-      status == null &&
-      buildingId == null &&
-      dateRange == null;
-}
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
   @override
-  State<SearchScreen> createState() => _SearchScreenState();
+  State<SearchScreen> createState() => SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
+class SearchScreenState extends State<SearchScreen> {
   final ApiClient _apiClient = ApiClient();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
@@ -42,17 +26,10 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _isLoading = false;
   bool _hasSearched = false;
 
-  _SearchFilter _filter = _SearchFilter();
+  SearchCriteria _filter = SearchCriteria();
 
   /// Riwayat pencarian sesi ini saja (tidak dipersistensikan).
   final List<String> _recent = [];
-
-  @override
-  void initState() {
-    super.initState();
-    // Auto-focus saat tab Cari dibuka (Design.md §5.7).
-    WidgetsBinding.instance.addPostFrameCallback((_) => _focusNode.requestFocus());
-  }
 
   @override
   void dispose() {
@@ -61,15 +38,32 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
+  /// Dipanggil MainTab saat tab Cari dipilih — fokus hanya di situ,
+  /// bukan saat aplikasi dibuka di Beranda.
+  void focusSearch() {
+    if (!mounted || _focusNode.hasFocus) return;
+    _focusNode.requestFocus();
+  }
+
   Future<void> _search() async {
     final query = _searchController.text.trim();
-    if (query.isEmpty) return;
+    // Pencarian boleh tanpa kata kunci asal ada filter aktif.
+    if (query.isEmpty && _filter.isEmpty) {
+      // Tidak ada kriteria sama sekali → kembali ke riwayat/empty state.
+      _focusNode.unfocus();
+      setState(() {
+        _hasSearched = false;
+        _lostReports = [];
+        _foundReports = [];
+      });
+      return;
+    }
 
     _focusNode.unfocus();
     setState(() {
       _isLoading = true;
       _hasSearched = true;
-      if (!_recent.contains(query)) {
+      if (query.isNotEmpty && !_recent.contains(query)) {
         _recent.insert(0, query);
         if (_recent.length > 6) _recent.removeLast();
       }
@@ -78,8 +72,12 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       // Filter kategori/status/gedung/tanggal diterapkan di klien karena
       // endpoint hanya mendukung satu nilai kategori (lihat catatan GAP).
-      final lostRes = await _apiClient.getLostReports(search: query);
-      final foundRes = await _apiClient.getFoundReports(search: query);
+      final lostRes = await _apiClient.getLostReports(
+        search: query.isEmpty ? null : query,
+      );
+      final foundRes = await _apiClient.getFoundReports(
+        search: query.isEmpty ? null : query,
+      );
       if (!mounted) return;
       setState(() {
         _lostReports = lostRes.data;
@@ -95,6 +93,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _clear() {
     _searchController.clear();
+    _focusNode.requestFocus();
     setState(() {
       _hasSearched = false;
       _lostReports = [];
@@ -102,53 +101,36 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
-  bool _statusMatch(String status) =>
-      _filter.status == null || _filter.status == status;
+  List<LostReport> get _filteredLost => !_filter.allowsLost
+      ? const []
+      : _lostReports
+          .where((r) => _filter.matches(
+                category: r.category,
+                status: r.status.toJson(),
+                buildingId: r.buildingId,
+                date: r.lostDate,
+              ))
+          .toList();
 
-  bool _categoryMatch(String category) =>
-      _filter.categories.isEmpty || _filter.categories.contains(category);
-
-  bool _buildingMatch(String? buildingId) =>
-      _filter.buildingId == null || _filter.buildingId == buildingId;
-
-  bool _dateMatch(DateTime date) {
-    final range = _filter.dateRange;
-    if (range == null) return true;
-    final d = DateTime(date.year, date.month, date.day);
-    final start = DateTime(range.start.year, range.start.month, range.start.day);
-    final end = DateTime(range.end.year, range.end.month, range.end.day);
-    return !d.isBefore(start) && !d.isAfter(end);
-  }
-
-  List<LostReport> get _filteredLost =>
-      (_filter.jenis == 'ditemukan')
-          ? const []
-          : _lostReports
-              .where((r) =>
-                  _categoryMatch(r.category) &&
-                  _statusMatch(r.status.toJson()) &&
-                  _buildingMatch(r.buildingId) &&
-                  _dateMatch(r.lostDate))
-              .toList();
-
-  List<FoundReport> get _filteredFound =>
-      (_filter.jenis == 'hilang')
-          ? const []
-          : _foundReports
-              .where((r) =>
-                  _categoryMatch(r.category) &&
-                  _statusMatch(r.status.toJson()) &&
-                  _buildingMatch(r.buildingId) &&
-                  _dateMatch(r.foundDate))
-              .toList();
+  List<FoundReport> get _filteredFound => !_filter.allowsFound
+      ? const []
+      : _foundReports
+          .where((r) => _filter.matches(
+                category: r.category,
+                status: r.status.toJson(),
+                buildingId: r.buildingId,
+                date: r.foundDate,
+              ))
+          .toList();
 
   Future<void> _openFilterSheet() async {
-    final draft = _SearchFilter()
-      ..jenis = _filter.jenis
-      ..categories = {..._filter.categories}
-      ..status = _filter.status
-      ..buildingId = _filter.buildingId
-      ..dateRange = _filter.dateRange;
+    final draft = SearchCriteria(
+      jenis: _filter.jenis,
+      categories: {..._filter.categories},
+      status: _filter.status,
+      buildingId: _filter.buildingId,
+      dateRange: _filter.dateRange,
+    );
 
     List<dynamic> buildings = [];
     try {
@@ -296,7 +278,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         onPressed: () {
                           setState(() => _filter = draft);
                           Navigator.pop(ctx);
-                          if (_hasSearched) _search();
+                          _search();
                         },
                         child: const Text('Terapkan Filter'),
                       ),

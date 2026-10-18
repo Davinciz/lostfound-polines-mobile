@@ -174,7 +174,7 @@ class ConversationListScreenState extends State<ConversationListScreen> {
                               child: Text(
                                 _getInitials(conversation.otherUser.name),
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: AppColors.onPrimary,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                 ),

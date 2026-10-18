@@ -3,12 +3,10 @@ import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
-
-/// Tab Laporan Saya (Design.md §5.11).
-enum _ReportsTab { semua, aktif, selesai }
 
 /// Item gabungan laporan milik sendiri.
 class _MyReport {
@@ -113,20 +111,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     }
   }
 
-  List<_MyReport> _forTab(_ReportsTab tab) {
-    switch (tab) {
-      case _ReportsTab.semua:
-        return _all;
-      case _ReportsTab.aktif:
-        return _all
-            .where((r) => r.status == 'pending' || r.status == 'claimed')
-            .toList();
-      case _ReportsTab.selesai:
-        return _all
-            .where((r) => r.status == 'returned' || r.status == 'closed')
-            .toList();
-    }
-  }
+  List<_MyReport> _forTab(ReportsTab tab) =>
+      _all.where((r) => tab.includes(r.status)).toList();
 
   @override
   Widget build(BuildContext context) {
@@ -183,12 +169,12 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
 
     return TabBarView(
       children: [
-        for (final tab in _ReportsTab.values) _buildTab(tab),
+        for (final tab in ReportsTab.values) _buildTab(tab),
       ],
     );
   }
 
-  Widget _buildTab(_ReportsTab tab) {
+  Widget _buildTab(ReportsTab tab) {
     final items = _forTab(tab);
 
     if (items.isEmpty) {

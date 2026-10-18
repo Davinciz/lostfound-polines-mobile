@@ -198,18 +198,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: LoadingOverlay(
-          isLoading: _isAnyLoading && _items.isEmpty,
-          child: Column(
-            children: [
-              _buildHeader(context),
-              _buildSearchBar(context),
-              _buildFilterChips(),
-              if (_lostError != null || _foundError != null)
-                _buildErrorBanner(context),
-              Expanded(child: _buildBody()),
-            ],
-          ),
+        child: Column(
+          children: [
+            _buildHeader(context),
+            _buildSearchBar(context),
+            _buildFilterChips(),
+            if (_lostError != null || _foundError != null)
+              _buildErrorBanner(context),
+            Expanded(child: _buildBody()),
+          ],
         ),
       ),
     );

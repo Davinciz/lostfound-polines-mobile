@@ -29,6 +29,8 @@ class AppColors {
   static const Color textSecondary = Color(0xFF5C5C5C);
   static const Color border = Color(0xFFE5E5E5);
   static const Color disabled = Color(0xFFD9D9D9);
+  static const Color onPrimary = Color(0xFFFFFFFF);
+  static const Color scrim = Color(0x73000000);
 
   // ---- Alias untuk kompatibilitas kode lama ----
   static const Color primaryLight = accentYellow;

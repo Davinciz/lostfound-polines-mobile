@@ -4,55 +4,6 @@ import '../utils/time_ago.dart';
 import '../screens/laporan/lost_report_form_screen.dart';
 import '../screens/laporan/found_report_form_screen.dart';
 
-class LoadingOverlay extends StatelessWidget {
-  final bool isLoading;
-  final Widget child;
-  final String? message;
-
-  const LoadingOverlay({
-    super.key,
-    required this.isLoading,
-    required this.child,
-    this.message,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        child,
-        if (isLoading)
-          Container(
-            color: Colors.black45,
-            child: Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(color: AppColors.primary),
-                      if (message != null) ...[
-                        const SizedBox(height: 16),
-                        Text(
-                          message!,
-                          style: const TextStyle(
-                            color: AppColors.text,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 class AppSnackBar {
   static void show({
     required BuildContext context,
@@ -118,7 +69,7 @@ class _LoadingButtonState extends State<LoadingButton> {
               height: 20,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                valueColor: AlwaysStoppedAnimation<Color>(AppColors.onPrimary),
               ),
             )
           : Text(widget.text),
@@ -157,7 +108,7 @@ class CategoryChip extends StatelessWidget {
         child: Text(
           AppColors.categoryLabels[category] ?? category,
           style: TextStyle(
-            color: selected ? Colors.white : AppColors.text,
+            color: selected ? AppColors.onPrimary : AppColors.text,
             fontWeight: FontWeight.w600,
             fontSize: 13,
           ),
@@ -197,7 +148,7 @@ class FilterChipPill extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.white : AppColors.text,
+            color: selected ? AppColors.onPrimary : AppColors.text,
             fontWeight: FontWeight.w600,
             fontSize: 13,
           ),
@@ -346,7 +297,7 @@ class InitialsAvatar extends StatelessWidget {
       child: Text(
         _initials,
         style: TextStyle(
-          color: Colors.white,
+          color: AppColors.onPrimary,
           fontWeight: FontWeight.w600,
           fontSize: size * 0.38,
         ),
