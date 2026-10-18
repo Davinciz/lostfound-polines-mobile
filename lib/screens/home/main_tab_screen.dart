@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
+import '../../services/chat_service.dart';
 import '../../services/fcm_service.dart';
 import '../../utils/app_colors.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
 import '../profil/profil_screen.dart';
+import '../chat/conversation_list_screen.dart';
+
+/// Index of the Chat tab, used to refresh the list on selection.
+const int _chatTabIndex = 3;
 
 class MainTabScreen extends StatefulWidget {
   const MainTabScreen({super.key});
@@ -16,7 +22,9 @@ class MainTabScreen extends StatefulWidget {
 class _MainTabScreenState extends State<MainTabScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = [
+  final GlobalKey<ConversationListScreenState> _chatKey = GlobalKey();
+
+  late final List<Widget> _screens = [
     const HomeScreen(),
     const SearchScreen(),
     Center(
@@ -61,6 +69,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
         ],
       ),
     ),
+    ConversationListScreen(key: _chatKey),
     const ProfilScreen(),
   ];
 
@@ -71,6 +80,9 @@ class _MainTabScreenState extends State<MainTabScreen> {
   }
 
   Future<void> _initializeServices() async {
+    // Initialize the shared Pusher client once for the session.
+    await context.read<ChatService>().ensureInitialized();
+
     // Initialize FCM
     final fcmService = FcmService();
     await fcmService.initialize();
@@ -93,9 +105,15 @@ class _MainTabScreenState extends State<MainTabScreen> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) {
+          final enteringChat =
+              index == _chatTabIndex && _currentIndex != _chatTabIndex;
           setState(() {
             _currentIndex = index;
           });
+          // IndexedStack keeps the list alive; refresh on entering the tab.
+          if (enteringChat) {
+            _chatKey.currentState?.refresh();
+          }
         },
         items: const [
           BottomNavigationBarItem(
@@ -112,6 +130,11 @@ class _MainTabScreenState extends State<MainTabScreen> {
             icon: Icon(Icons.add_circle_outline),
             activeIcon: Icon(Icons.add_circle),
             label: 'Lapor',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.chat_bubble_outline),
+            activeIcon: Icon(Icons.chat_bubble),
+            label: 'Chat',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person_outline),

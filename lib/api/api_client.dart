@@ -8,6 +8,8 @@ import '../models/lost_report.dart';
 import '../models/found_report.dart';
 import '../models/claim.dart';
 import '../models/user.dart';
+import '../models/conversation.dart';
+import '../models/chat_message.dart';
 import '../utils/json_utils.dart';
 
 class ApiClient {
@@ -169,6 +171,63 @@ class ApiClient {
   Future<SearchResponse> search(String query) async {
     final response = await _dio.get('/search', queryParameters: {'q': query});
     return SearchResponse.fromJson(response.data);
+  }
+
+  // Chat / Conversations
+  Future<Conversation> createConversation({
+    String? claimId,
+    String? otherUserId,
+    String? lostReportId,
+    String? foundReportId,
+    String? currentUserId,
+  }) async {
+    final data = <String, dynamic>{};
+    if (claimId != null) data['claim_id'] = claimId;
+    if (otherUserId != null) data['other_user_id'] = otherUserId;
+    if (lostReportId != null) data['lost_report_id'] = lostReportId;
+    if (foundReportId != null) data['found_report_id'] = foundReportId;
+
+    final response = await _dio.post('/conversations', data: data);
+    return Conversation.fromJson(
+      response.data,
+      currentUserId: currentUserId,
+    );
+  }
+
+  Future<List<Conversation>> getConversations() async {
+    final response = await _dio.get('/conversations');
+    return (response.data as List)
+        .map((e) => Conversation.fromJson(e))
+        .toList();
+  }
+
+  Future<List<ChatMessage>> getMessages(
+    String conversationId, {
+    int limit = 50,
+    String? beforeId,
+  }) async {
+    final params = <String, dynamic>{'limit': limit};
+    if (beforeId != null) params['before_id'] = beforeId;
+
+    final response = await _dio.get(
+      '/conversations/$conversationId/messages',
+      queryParameters: params,
+    );
+    return (response.data as List)
+        .map((e) => ChatMessage.fromJson(e))
+        .toList();
+  }
+
+  Future<ChatMessage> sendMessage(String conversationId, String message) async {
+    final response = await _dio.post(
+      '/conversations/$conversationId/messages',
+      data: {'message': message},
+    );
+    return ChatMessage.fromJson(response.data);
+  }
+
+  Future<void> markMessageRead(String messageId) async {
+    await _dio.patch('/messages/$messageId/read');
   }
 
   // Logout

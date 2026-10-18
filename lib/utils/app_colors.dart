@@ -23,6 +23,11 @@ class AppColors {
   static const Color surface = Color(0xFFFFFFFF);
   static const Color cardBackground = Color(0xFFFFFFFF);
 
+  // Additional tokens (added for chat UI; existing values above unchanged)
+  static const Color accentYellow = Color(0xFFF5C400);
+  static const Color border = Color(0xFFE5E5E5);
+  static const Color text = Color(0xFF1F2937);
+
   // Category colors
   static const Map<String, Color> categoryColors = {
     'buku': Color(0xFF3B82F6),        // Biru

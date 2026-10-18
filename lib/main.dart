@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'api/api_client.dart';
 import 'screens/auth/auth_provider.dart';
 import 'screens/auth/auth_wrapper.dart';
+import 'services/chat_service.dart';
 import 'utils/app_theme.dart';
 
 // Top-level function untuk background FCM handler
@@ -45,6 +46,10 @@ class CampusLostFoundApp extends StatelessWidget {
         Provider<ApiClient>.value(value: apiClient),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(apiClient),
+        ),
+        Provider<ChatService>(
+          create: (_) => ChatService(apiClient),
+          dispose: (_, service) => service.dispose(),
         ),
       ],
       child: MaterialApp(
