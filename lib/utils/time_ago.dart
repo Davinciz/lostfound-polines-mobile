@@ -1,0 +1,39 @@
+import 'package:intl/intl.dart';
+
+/// Waktu relatif berbahasa Indonesia, mis. "5 menit lalu".
+///
+/// Mengandalkan `initializeDateFormatting('id_ID')` yang sudah dipanggil di
+/// main.dart. Untuk nilai >= 7 hari memakai tanggal ringkas (mis. "12 Okt 2026").
+String timeAgo(DateTime time, {DateTime? now}) {
+  final ref = now ?? DateTime.now();
+  final diff = ref.difference(time);
+
+  if (diff.isNegative) return 'Baru saja';
+  if (diff.inSeconds < 60) return 'Baru saja';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+  if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+  if (diff.inDays == 1) return 'Kemarin';
+  if (diff.inDays < 7) return '${diff.inDays} hari lalu';
+
+  try {
+    return DateFormat('d MMM y', 'id_ID').format(time);
+  } catch (_) {
+    return DateFormat('d MMM y').format(time);
+  }
+}
+
+/// Pemisah tanggal untuk daftar pesan chat (Design.md §5.15).
+String chatDateLabel(DateTime time, {DateTime? now}) {
+  final ref = now ?? DateTime.now();
+  final today = DateTime(ref.year, ref.month, ref.day);
+  final that = DateTime(time.year, time.month, time.day);
+  final delta = today.difference(that).inDays;
+
+  if (delta == 0) return 'Hari Ini';
+  if (delta == 1) return 'Kemarin';
+  try {
+    return DateFormat('d MMMM y', 'id_ID').format(time);
+  } catch (_) {
+    return DateFormat('d MMMM y').format(time);
+  }
+}
