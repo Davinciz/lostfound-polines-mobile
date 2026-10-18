@@ -1,0 +1,252 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../api/api_client.dart';
+import '../../models/claim.dart';
+import '../../utils/app_colors.dart';
+import '../../utils/widgets.dart';
+import '../auth/auth_provider.dart';
+import '../chat/chat_screen.dart';
+
+/// Detail Claim (Design.md §5.13).
+class ClaimDetailScreen extends StatefulWidget {
+  final Claim claim;
+
+  const ClaimDetailScreen({super.key, required this.claim});
+
+  @override
+  State<ClaimDetailScreen> createState() => _ClaimDetailScreenState();
+}
+
+class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
+  final ApiClient _apiClient = ApiClient();
+  bool _isOpeningChat = false;
+
+  Claim get claim => widget.claim;
+
+  Future<void> _openChat() async {
+    if (_isOpeningChat) return;
+    setState(() => _isOpeningChat = true);
+    try {
+      final currentUserId = context.read<AuthProvider>().user?.id;
+      final conversation = await _apiClient.createConversation(
+        claimId: claim.id,
+        currentUserId: currentUserId,
+      );
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            conversationId: conversation.id,
+            otherUser: conversation.otherUser,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) AppSnackBar.error(context, 'Gagal membuka chat: $e');
+    } finally {
+      if (mounted) setState(() => _isOpeningChat = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final found = claim.foundReport;
+    final lost = claim.lostReport;
+    final photo = found?.photoUrls.isNotEmpty == true
+        ? found!.photoUrls.first
+        : (lost?.photoUrls.isNotEmpty == true ? lost!.photoUrls.first : null);
+    final title = found?.title ?? lost?.title ?? 'Barang';
+    final code = found?.id.isNotEmpty == true ? found!.id : lost?.id;
+    final createdAt = claim.createdAt ?? DateTime.now();
+    final isRejected = claim.status == ClaimStatus.rejected;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Detail Claim')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.neutralSoft,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: photo != null
+                        ? Image.network(
+                            photo,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const _PhotoFallback(),
+                          )
+                        : const _PhotoFallback(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      if (code != null && code.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          code,
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                StatusBadge(status: claim.status, kind: StatusKind.claim),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _InfoRow(
+            label: 'Tanggal pengajuan',
+            value: DateFormat('dd MMMM yyyy, HH:mm').format(createdAt),
+          ),
+          if (claim.reason.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Alasan klaim',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              claim.reason,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
+          if (isRejected && claim.adminNote != null) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.dangerSoft,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Catatan admin',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: AppColors.danger,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(claim.adminNote!),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _isOpeningChat ? null : _openChat,
+            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+            label: const Text('Buka Chat'),
+          ),
+          // TODO(ui-gap): tombol "Barang Sudah Diserahkan" dan "Batalkan Claim"
+          // menunggu endpoint Claim Dua Arah.
+          if (claim.transferredAt != null) ...[
+            const SizedBox(height: 24),
+            Text(
+              'Bukti Serah Terima',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            if (claim.proofOfTransferPhotoUrl != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  claim.proofOfTransferPhotoUrl!,
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => Container(
+                    height: 200,
+                    color: AppColors.neutralSoft,
+                    child: const Center(
+                      child: Icon(
+                        Icons.image_not_supported_outlined,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              'Diserahkan pada '
+              '${DateFormat('dd MMM yyyy, HH:mm').format(claim.transferredAt!)}'
+              '${claim.transferredBy?.name != null ? ' · Oleh: ${claim.transferredBy!.name}' : ''}',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _InfoRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ),
+        Text(value, style: Theme.of(context).textTheme.bodyMedium),
+      ],
+    );
+  }
+}
+
+class _PhotoFallback extends StatelessWidget {
+  const _PhotoFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.surface,
+      child: const Center(
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}

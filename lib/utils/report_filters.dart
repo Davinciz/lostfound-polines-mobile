@@ -82,3 +82,32 @@ enum ReportsTab {
     }
   }
 }
+
+/// Satu langkah timeline detail barang (Design.md §5.9).
+class ReportTimelineStep {
+  final String label;
+  final bool reached;
+
+  const ReportTimelineStep(this.label, this.reached);
+}
+
+/// Timeline diturunkan dari status laporan saja.
+///
+/// TODO(ui-gap): backend belum menyimpan waktu tiap perubahan status, jadi
+/// langkah selain "Dilaporkan" tampil tanpa tanggal.
+List<ReportTimelineStep> reportTimeline(String status) {
+  const order = ['pending', 'claimed', 'returned'];
+  if (status == 'closed') {
+    return const [
+      ReportTimelineStep('Dilaporkan', true),
+      ReportTimelineStep('Ditutup', true),
+    ];
+  }
+
+  final index = order.indexOf(status);
+  final labels = ['Dilaporkan', 'Diklaim', 'Diserahkan'];
+  return [
+    for (var i = 0; i < labels.length; i++)
+      ReportTimelineStep(labels[i], i <= index),
+  ];
+}

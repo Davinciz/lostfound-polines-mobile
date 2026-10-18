@@ -7,6 +7,7 @@ import '../auth/auth_screen.dart';
 import '../../services/chat_service.dart';
 import '../../services/google_sign_in_service.dart';
 import 'my_reports_screen.dart';
+import '../claim/my_claims_screen.dart';
 
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({super.key});
@@ -148,6 +149,21 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       context,
                       MaterialPageRoute(
                         builder: (_) => const MyReportsScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.assignment_outlined),
+                  title: const Text('Claim Saya'),
+                  subtitle: const Text('Lihat claim yang kamu ajukan'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const MyClaimsScreen(),
                       ),
                     );
                   },

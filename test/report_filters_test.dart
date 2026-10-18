@@ -121,4 +121,27 @@ void main() {
       );
     });
   });
+
+  group('reportTimeline', () {
+    test('pending hanya langkah pertama tercapai', () {
+      final steps = reportTimeline('pending');
+      expect(steps.map((s) => s.label), ['Dilaporkan', 'Diklaim', 'Diserahkan']);
+      expect(steps.map((s) => s.reached), [true, false, false]);
+    });
+
+    test('claimed dua langkah tercapai', () {
+      final steps = reportTimeline('claimed');
+      expect(steps.map((s) => s.reached), [true, true, false]);
+    });
+
+    test('returned semua tercapai', () {
+      final steps = reportTimeline('returned');
+      expect(steps.map((s) => s.reached), [true, true, true]);
+    });
+
+    test('closed memakai jalur ditutup', () {
+      final steps = reportTimeline('closed');
+      expect(steps.map((s) => s.label), ['Dilaporkan', 'Ditutup']);
+    });
+  });
 }
