@@ -5,24 +5,43 @@ import 'package:pusher_channels_flutter/pusher_channels_flutter.dart';
 import '../api/api_client.dart';
 import '../models/chat_message.dart';
 
+/// Application-level Pusher client.
+///
+/// One instance lives for the whole session (provided via Provider). It is
+/// initialized once after login and torn down on logout. Screens only
+/// subscribe/unsubscribe their own conversation channel.
 class ChatService with WidgetsBindingObserver {
+  ChatService(this._apiClient);
+
   final ApiClient _apiClient;
   final PusherChannelsFlutter _pusher = PusherChannelsFlutter.getInstance();
 
   final _messageController = StreamController<ChatMessage>.broadcast();
+  final _syncController = StreamController<List<ChatMessage>>.broadcast();
+
+  /// Realtime messages pushed by Pusher (event `MessageSent`).
   Stream<ChatMessage> get messageStream => _messageController.stream;
 
-  final Map<String, dynamic> _subscriptions = {};
+  /// Batches fetched to fill gaps after reconnect/resume. Consumers merge
+  /// them into their store (dedup by id) without scroll/read side effects.
+  Stream<List<ChatMessage>> get syncStream => _syncController.stream;
+
+  static const String _newMessageEvent = 'MessageSent';
+
+  final Set<String> _subscribedIds = {};
   bool _initialized = false;
-  String? _currentConversationId;
+  bool _observing = false;
 
-  ChatService(this._apiClient);
-
-  Future<void> initialize({
-    required String pusherKey,
-    required String pusherCluster,
-  }) async {
+  /// Initialize Pusher a single time for the app session. Idempotent.
+  Future<void> ensureInitialized() async {
     if (_initialized) return;
+
+    const pusherKey = String.fromEnvironment('PUSHER_APP_KEY');
+    const pusherCluster = String.fromEnvironment('PUSHER_CLUSTER');
+    if (pusherKey.isEmpty || pusherCluster.isEmpty) {
+      debugPrint('ChatService: Pusher credentials not provided');
+      return;
+    }
 
     try {
       await _pusher.init(
@@ -33,25 +52,55 @@ class ChatService with WidgetsBindingObserver {
         onEvent: _onEvent,
         onAuthorizer: _onAuthorizer,
       );
-
       await _pusher.connect();
       _initialized = true;
-
-      WidgetsBinding.instance.addObserver(this);
+      if (!_observing) {
+        WidgetsBinding.instance.addObserver(this);
+        _observing = true;
+      }
     } catch (e) {
       debugPrint('ChatService init error: $e');
-      rethrow;
     }
   }
 
-  dynamic _onAuthorizer(String channelName, String socketId, dynamic options) async {
+  Future<void> subscribe(String conversationId) async {
+    if (_subscribedIds.contains(conversationId)) return;
+    _subscribedIds.add(conversationId);
+
+    if (!_initialized) return;
+
+    try {
+      await _pusher.subscribe(
+        channelName: 'private-conversation.$conversationId',
+      );
+    } catch (e) {
+      debugPrint('Subscribe error: $e');
+    }
+  }
+
+  Future<void> unsubscribe(String conversationId) async {
+    if (!_subscribedIds.remove(conversationId)) return;
+
+    if (!_initialized) return;
+
+    try {
+      await _pusher.unsubscribe(
+        channelName: 'private-conversation.$conversationId',
+      );
+    } catch (e) {
+      debugPrint('Unsubscribe error: $e');
+    }
+  }
+
+  dynamic _onAuthorizer(
+    String channelName,
+    String socketId,
+    dynamic options,
+  ) async {
     try {
       final response = await _apiClient.dio.post(
         '${ApiClient.baseUrl}/broadcasting/auth',
-        data: {
-          'socket_id': socketId,
-          'channel_name': channelName,
-        },
+        data: {'socket_id': socketId, 'channel_name': channelName},
       );
       return response.data;
     } catch (e) {
@@ -62,12 +111,8 @@ class ChatService with WidgetsBindingObserver {
 
   void _onConnectionStateChange(String currentState, String? previousState) {
     debugPrint('Pusher state: $previousState -> $currentState');
-    
     if (currentState == 'CONNECTED' && previousState != null) {
-      // Reconnected, sync messages
-      if (_currentConversationId != null) {
-        _syncMessages(_currentConversationId!);
-      }
+      _syncAll();
     }
   }
 
@@ -76,86 +121,56 @@ class ChatService with WidgetsBindingObserver {
   }
 
   void _onEvent(PusherEvent event) {
-    if (event.eventName == 'MessageSent') {
+    if (event.eventName != _newMessageEvent) return;
+    try {
+      final data = jsonDecode(event.data) as Map<String, dynamic>;
+      _messageController.add(ChatMessage.fromJson(data));
+    } catch (e) {
+      debugPrint('Parse MessageSent error: $e');
+    }
+  }
+
+  /// Fetch the latest messages for every subscribed conversation and emit
+  /// them on [syncStream] so the open screen can fill gaps.
+  Future<void> _syncAll() async {
+    for (final id in _subscribedIds.toList()) {
       try {
-        final data = jsonDecode(event.data);
-        final message = ChatMessage.fromJson(data);
-        _messageController.add(message);
+        final messages = await _apiClient.getMessages(id, limit: 30);
+        if (messages.isNotEmpty) _syncController.add(messages);
       } catch (e) {
-        debugPrint('Parse MessageSent error: $e');
+        debugPrint('Sync messages error: $e');
       }
-    }
-  }
-
-  Future<void> subscribe(String conversationId) async {
-    if (!_initialized) return;
-
-    _currentConversationId = conversationId;
-    final channelName = 'private-conversation.$conversationId';
-
-    if (_subscriptions.containsKey(channelName)) return;
-
-    try {
-      await _pusher.subscribe(channelName: channelName);
-      _subscriptions[channelName] = true;
-      debugPrint('Subscribed to $channelName');
-    } catch (e) {
-      debugPrint('Subscribe error: $e');
-    }
-  }
-
-  Future<void> unsubscribe(String conversationId) async {
-    final channelName = 'private-conversation.$conversationId';
-
-    if (!_subscriptions.containsKey(channelName)) return;
-
-    try {
-      await _pusher.unsubscribe(channelName: channelName);
-      _subscriptions.remove(channelName);
-      
-      if (_currentConversationId == conversationId) {
-        _currentConversationId = null;
-      }
-      
-      debugPrint('Unsubscribed from $channelName');
-    } catch (e) {
-      debugPrint('Unsubscribe error: $e');
-    }
-  }
-
-  Future<void> _syncMessages(String conversationId) async {
-    try {
-      // Fetch latest messages untuk menghindari pesan terlewat
-      await _apiClient.getMessages(conversationId, limit: 10);
-    } catch (e) {
-      debugPrint('Sync messages error: $e');
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // App kembali foreground, sync messages
-      if (_currentConversationId != null) {
-        _syncMessages(_currentConversationId!);
-      }
-      
-      // Reconnect jika terputus
-      _pusher.connect();
+      _syncAll();
+      if (_initialized) _pusher.connect();
     }
   }
 
-  Future<void> dispose() async {
-    WidgetsBinding.instance.removeObserver(this);
-    
-    for (final channelName in _subscriptions.keys.toList()) {
-      try {
-        await _pusher.unsubscribe(channelName: channelName);
-      } catch (_) {}
+  /// Disconnect Pusher and drop all subscriptions (e.g. on logout).
+  /// The instance can be re-initialized afterwards.
+  Future<void> disconnect() async {
+    _subscribedIds.clear();
+    if (_observing) {
+      WidgetsBinding.instance.removeObserver(this);
+      _observing = false;
     }
-    
-    await _pusher.disconnect();
-    await _messageController.close();
+    if (!_initialized) return;
+    try {
+      await _pusher.disconnect();
+    } catch (e) {
+      debugPrint('Pusher disconnect error: $e');
+    }
     _initialized = false;
+  }
+
+  Future<void> dispose() async {
+    await disconnect();
+    await _messageController.close();
+    await _syncController.close();
   }
 }

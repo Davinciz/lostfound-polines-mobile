@@ -179,6 +179,7 @@ class ApiClient {
     String? otherUserId,
     String? lostReportId,
     String? foundReportId,
+    String? currentUserId,
   }) async {
     final data = <String, dynamic>{};
     if (claimId != null) data['claim_id'] = claimId;
@@ -187,7 +188,10 @@ class ApiClient {
     if (foundReportId != null) data['found_report_id'] = foundReportId;
 
     final response = await _dio.post('/conversations', data: data);
-    return Conversation.fromJson(response.data);
+    return Conversation.fromJson(
+      response.data,
+      currentUserId: currentUserId,
+    );
   }
 
   Future<List<Conversation>> getConversations() async {

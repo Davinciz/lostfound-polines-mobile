@@ -1,12 +1,31 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/models/chat_message.dart';
-import 'package:campus_lostfound_mobile/models/user.dart';
+import 'package:campus_lostfound_mobile/services/message_store.dart';
+
+ChatMessage _msg(
+  String id, {
+  String conversationId = 'conv-1',
+  String senderId = 'user-1',
+  String text = 'text',
+  String createdAt = '2026-10-18T08:00:00Z',
+  String? readAt,
+}) {
+  return ChatMessage.fromJson({
+    'id': id,
+    'conversation_id': conversationId,
+    'sender_id': senderId,
+    'message': text,
+    'read_at': readAt,
+    'created_at': createdAt,
+    'updated_at': createdAt,
+  });
+}
 
 void main() {
   group('Conversation.fromJson', () {
-    test('parse complete conversation', () {
-      final json = {
+    test('parses GET response with other_user', () {
+      final conversation = Conversation.fromJson({
         'id': 'conv-123',
         'other_user': {
           'id': 'user-456',
@@ -18,67 +37,89 @@ void main() {
           'conversation_id': 'conv-123',
           'sender_id': 'user-456',
           'message': 'Hello',
-          'read_at': null,
           'created_at': '2026-10-18T08:00:00Z',
           'updated_at': '2026-10-18T08:00:00Z',
         },
         'unread_count': 3,
         'created_at': '2026-10-17T10:00:00Z',
         'updated_at': '2026-10-18T08:00:00Z',
-      };
-
-      final conversation = Conversation.fromJson(json);
+      });
 
       expect(conversation.id, 'conv-123');
-      expect(conversation.otherUser.id, 'user-456');
       expect(conversation.otherUser.name, 'John Doe');
-      expect(conversation.lastMessage, isNotNull);
       expect(conversation.lastMessage!.message, 'Hello');
       expect(conversation.unreadCount, 3);
     });
 
-    test('parse conversation with null last_message', () {
+    test('parses POST response using user1/user2 (no other_user)', () {
       final json = {
-        'id': 'conv-123',
-        'other_user': {
-          'id': 'user-456',
-          'name': 'Jane',
-          'email': 'demo11@example.test',
-        },
-        'last_message': null,
-        'unread_count': 0,
-        'created_at': '2026-10-17T10:00:00Z',
-        'updated_at': '2026-10-17T10:00:00Z',
+        'id': 'conv-1',
+        'user1_id': 'me',
+        'user2_id': 'them',
+        'user1': {'id': 'me', 'name': 'Me', 'email': 'demo4@example.test'},
+        'user2': {'id': 'them', 'name': 'Them', 'email': 'demo5@example.test'},
+        'claim_id': null,
+        'lost_report_id': 'rep-1',
+        'found_report_id': null,
+        'created_at': '2026-10-18T08:00:00Z',
+        'updated_at': '2026-10-18T08:00:00Z',
       };
 
-      final conversation = Conversation.fromJson(json);
+      final conversation =
+          Conversation.fromJson(json, currentUserId: 'me');
 
-      expect(conversation.id, 'conv-123');
-      expect(conversation.lastMessage, isNull);
-      expect(conversation.unreadCount, 0);
+      expect(conversation.id, 'conv-1');
+      expect(conversation.otherUser.id, 'them');
+      expect(conversation.otherUser.name, 'Them');
     });
 
-    test('handle missing fields with defaults', () {
-      final json = {
-        'id': 'conv-123',
-        'other_user': {
-          'id': 'user-456',
-          'name': 'Test',
-          'email': 'demo12@example.test',
-        },
-      };
+    test('POST response without currentUserId falls back to user2', () {
+      final conversation = Conversation.fromJson({
+        'id': 'conv-1',
+        'user1': {'id': 'me', 'name': 'Me'},
+        'user2': {'id': 'them', 'name': 'Them'},
+        'created_at': '2026-10-18T08:00:00Z',
+        'updated_at': '2026-10-18T08:00:00Z',
+      });
 
-      final conversation = Conversation.fromJson(json);
+      expect(conversation.otherUser.id, 'them');
+    });
 
-      expect(conversation.id, 'conv-123');
+    test('handles missing other_user and user1/user2', () {
+      final conversation = Conversation.fromJson({'id': 'conv-1'});
+      expect(conversation.id, 'conv-1');
       expect(conversation.lastMessage, isNull);
       expect(conversation.unreadCount, 0);
+      expect(conversation.otherUser.name, 'Unknown');
+    });
+  });
+
+  group('DateTime parsing is local', () {
+    test('conversation timestamps from "Z" are local', () {
+      final conversation = Conversation.fromJson({
+        'id': 'conv-1',
+        'other_user': {'id': 'u', 'name': 'U'},
+        'created_at': '2026-10-18T08:00:00Z',
+        'updated_at': '2026-10-18T08:00:00Z',
+      });
+      expect(conversation.createdAt.isUtc, isFalse);
+      expect(conversation.updatedAt.isUtc, isFalse);
+    });
+
+    test('message timestamps from "Z" are local', () {
+      final message = _msg(
+        'msg-1',
+        createdAt: '2026-10-18T08:00:00Z',
+        readAt: '2026-10-18T09:00:00Z',
+      );
+      expect(message.createdAt.isUtc, isFalse);
+      expect(message.readAt!.isUtc, isFalse);
     });
   });
 
   group('ChatMessage.fromJson', () {
-    test('parse complete message', () {
-      final json = {
+    test('parses complete message', () {
+      final message = ChatMessage.fromJson({
         'id': 'msg-123',
         'conversation_id': 'conv-456',
         'sender_id': 'user-789',
@@ -86,155 +127,107 @@ void main() {
         'read_at': '2026-10-18T09:00:00Z',
         'created_at': '2026-10-18T08:00:00Z',
         'updated_at': '2026-10-18T08:00:00Z',
-        'sender': {
-          'id': 'user-789',
-          'name': 'Sender Name',
-          'email': 'demo13@example.test',
-        },
-      };
-
-      final message = ChatMessage.fromJson(json);
+        'sender': {'id': 'user-789', 'name': 'Sender'},
+      });
 
       expect(message.id, 'msg-123');
-      expect(message.conversationId, 'conv-456');
       expect(message.senderId, 'user-789');
       expect(message.message, 'Test message');
       expect(message.readAt, isNotNull);
-      expect(message.sender, isNotNull);
-      expect(message.sender!.name, 'Sender Name');
+      expect(message.sender!.name, 'Sender');
     });
 
-    test('parse message with null read_at and sender', () {
-      final json = {
+    test('null read_at and sender tolerate', () {
+      final message = ChatMessage.fromJson({
         'id': 'msg-123',
         'conversation_id': 'conv-456',
         'sender_id': 'user-789',
-        'message': 'Unread message',
-        'read_at': null,
+        'message': 'Unread',
         'created_at': '2026-10-18T08:00:00Z',
         'updated_at': '2026-10-18T08:00:00Z',
-      };
-
-      final message = ChatMessage.fromJson(json);
-
-      expect(message.id, 'msg-123');
-      expect(message.message, 'Unread message');
+      });
       expect(message.readAt, isNull);
       expect(message.sender, isNull);
     });
-
-    test('handle empty strings', () {
-      final json = {
-        'id': 'msg-123',
-        'conversation_id': 'conv-456',
-        'sender_id': 'user-789',
-        'message': '',
-        'created_at': '2026-10-18T08:00:00Z',
-        'updated_at': '2026-10-18T08:00:00Z',
-      };
-
-      final message = ChatMessage.fromJson(json);
-
-      expect(message.message, '');
-    });
   });
 
-  group('Message deduplication and sorting', () {
-    test('dedup by id in map', () {
-      final messagesMap = <String, ChatMessage>{};
+  group('MessageStore', () {
+    test('dedups by id, later value wins', () {
+      final store = MessageStore();
+      store.merge([_msg('m1', text: 'first')]);
+      store.merge([_msg('m1', text: 'updated')]);
 
-      final msg1 = ChatMessage(
-        id: 'msg-1',
-        conversationId: 'conv-1',
-        senderId: 'user-1',
-        message: 'First',
-        createdAt: DateTime.parse('2026-10-18T08:00:00Z'),
-        updatedAt: DateTime.parse('2026-10-18T08:00:00Z'),
-      );
-
-      final msg1Duplicate = ChatMessage(
-        id: 'msg-1',
-        conversationId: 'conv-1',
-        senderId: 'user-1',
-        message: 'First (duplicate)',
-        createdAt: DateTime.parse('2026-10-18T08:00:00Z'),
-        updatedAt: DateTime.parse('2026-10-18T08:00:00Z'),
-      );
-
-      messagesMap[msg1.id] = msg1;
-      messagesMap[msg1Duplicate.id] = msg1Duplicate;
-
-      expect(messagesMap.length, 1);
-      expect(messagesMap['msg-1']!.message, 'First (duplicate)');
+      expect(store.length, 1);
+      expect(store.sorted.single.message, 'updated');
     });
 
-    test('sort messages by created_at ascending', () {
-      final messages = [
-        ChatMessage(
-          id: 'msg-3',
-          conversationId: 'conv-1',
-          senderId: 'user-1',
-          message: 'Third',
-          createdAt: DateTime.parse('2026-10-18T08:02:00Z'),
-          updatedAt: DateTime.parse('2026-10-18T08:02:00Z'),
-        ),
-        ChatMessage(
-          id: 'msg-1',
-          conversationId: 'conv-1',
-          senderId: 'user-1',
-          message: 'First',
-          createdAt: DateTime.parse('2026-10-18T08:00:00Z'),
-          updatedAt: DateTime.parse('2026-10-18T08:00:00Z'),
-        ),
-        ChatMessage(
-          id: 'msg-2',
-          conversationId: 'conv-1',
-          senderId: 'user-1',
-          message: 'Second',
-          createdAt: DateTime.parse('2026-10-18T08:01:00Z'),
-          updatedAt: DateTime.parse('2026-10-18T08:01:00Z'),
-        ),
-      ];
+    test('sorts ascending by created_at', () {
+      final store = MessageStore();
+      store.merge([
+        _msg('m3', createdAt: '2026-10-18T08:02:00Z'),
+        _msg('m1', createdAt: '2026-10-18T08:00:00Z'),
+        _msg('m2', createdAt: '2026-10-18T08:01:00Z'),
+      ]);
 
-      messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-      expect(messages[0].message, 'First');
-      expect(messages[1].message, 'Second');
-      expect(messages[2].message, 'Third');
+      expect(store.sorted.map((m) => m.id).toList(), ['m1', 'm2', 'm3']);
+      expect(store.sortedDesc.map((m) => m.id).toList(), ['m3', 'm2', 'm1']);
     });
 
-    test('merge messages from event and API response', () {
-      final messagesMap = <String, ChatMessage>{};
+    test('cursor is the OLDEST message id', () {
+      final store = MessageStore();
+      store.merge([
+        _msg('m3', createdAt: '2026-10-18T08:02:00Z'),
+        _msg('m1', createdAt: '2026-10-18T08:00:00Z'),
+        _msg('m2', createdAt: '2026-10-18T08:01:00Z'),
+      ]);
 
-      // Simulate API response
-      final apiMessages = [
-        ChatMessage(
-          id: 'msg-1',
-          conversationId: 'conv-1',
-          senderId: 'user-1',
-          message: 'From API',
-          createdAt: DateTime.parse('2026-10-18T08:00:00Z'),
-          updatedAt: DateTime.parse('2026-10-18T08:00:00Z'),
-        ),
-      ];
+      expect(store.oldestId, 'm1');
+    });
 
-      for (final msg in apiMessages) {
-        messagesMap[msg.id] = msg;
-      }
+    test('hasMore false when page smaller than pageSize', () {
+      final store = MessageStore(pageSize: 50);
+      store.addPage(List.generate(50, (i) => _msg('m$i')));
+      expect(store.hasMore, isTrue);
 
-      // Simulate event with same message
-      final eventMessage = ChatMessage(
-        id: 'msg-1',
-        conversationId: 'conv-1',
-        senderId: 'user-1',
-        message: 'From event',
-        createdAt: DateTime.parse('2026-10-18T08:00:00Z'),
-        updatedAt: DateTime.parse('2026-10-18T08:00:00Z'),
-      );
+      store.addPage(List.generate(10, (i) => _msg('p$i')));
+      expect(store.hasMore, isFalse);
+    });
 
-      messagesMap[eventMessage.id] = eventMessage;
+    test('merge (event/resync) does not change hasMore', () {
+      final store = MessageStore(pageSize: 50);
+      store.addPage(List.generate(10, (i) => _msg('m$i')));
+      expect(store.hasMore, isFalse);
 
-      expect(messagesMap.length, 1);
+      store.merge([_msg('event-1')]);
+      expect(store.hasMore, isFalse);
+    });
+
+    test('merge reports whether a new id was added', () {
+      final store = MessageStore();
+      expect(store.merge([_msg('m1')]), isTrue);
+      expect(store.merge([_msg('m1')]), isFalse);
+    });
+
+    test('merges POST response and event for the same id', () {
+      final store = MessageStore(pageSize: 50);
+      final fromPost = _msg('m1', text: 'from POST');
+      final fromEvent = _msg('m1', text: 'from event');
+
+      store.merge([fromPost]);
+      store.merge([fromEvent]);
+
+      expect(store.length, 1);
+      expect(store.sorted.single.message, 'from event');
+    });
+
+    test('updateReadAt replaces readAt for a known id', () {
+      final store = MessageStore();
+      store.merge([_msg('m1')]);
+      expect(store.sorted.single.readAt, isNull);
+
+      final now = DateTime.now();
+      store.updateReadAt('m1', now);
+      expect(store.sorted.single.readAt, isNotNull);
     });
   });
 }

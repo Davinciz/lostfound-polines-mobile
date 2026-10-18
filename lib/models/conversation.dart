@@ -18,21 +18,52 @@ class Conversation {
     required this.updatedAt,
   });
 
-  factory Conversation.fromJson(Map<String, dynamic> json) {
+  /// Parses a conversation payload.
+  ///
+  /// GET /api/conversations returns `other_user`, but POST /api/conversations
+  /// returns `user1`/`user2` instead. When only user1/user2 are present, the
+  /// participant whose id differs from [currentUserId] is chosen as otherUser;
+  /// absent a match, user2 (the counterpart of the creator) is used.
+  factory Conversation.fromJson(
+    Map<String, dynamic> json, {
+    String? currentUserId,
+  }) {
+    User? other = json['other_user'] != null
+        ? User.fromJson(json['other_user'] as Map<String, dynamic>)
+        : null;
+
+    if (other == null && (json['user1'] != null || json['user2'] != null)) {
+      final user1 = json['user1'] != null
+          ? User.fromJson(json['user1'] as Map<String, dynamic>)
+          : null;
+      final user2 = json['user2'] != null
+          ? User.fromJson(json['user2'] as Map<String, dynamic>)
+          : null;
+
+      if (currentUserId != null && user1 != null && user1.id == currentUserId) {
+        other = user2 ?? user1;
+      } else if (currentUserId != null &&
+          user2 != null &&
+          user2.id == currentUserId) {
+        other = user1 ?? user2;
+      } else {
+        other = user2 ?? user1;
+      }
+    }
+
     return Conversation(
       id: json['id'] as String? ?? '',
-      otherUser: json['other_user'] != null
-          ? User.fromJson(json['other_user'] as Map<String, dynamic>)
-          : User(id: '', name: 'Unknown', email: 'unknown@example.invalid'),
+      otherUser: other ??
+          User(id: '', name: 'Unknown', email: 'unknown@example.invalid'),
       lastMessage: json['last_message'] != null
           ? ChatMessage.fromJson(json['last_message'] as Map<String, dynamic>)
           : null,
       unreadCount: json['unread_count'] as int? ?? 0,
       createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String)
+          ? DateTime.parse(json['created_at'] as String).toLocal()
           : DateTime.now(),
       updatedAt: json['updated_at'] != null
-          ? DateTime.parse(json['updated_at'] as String)
+          ? DateTime.parse(json['updated_at'] as String).toLocal()
           : DateTime.now(),
     );
   }

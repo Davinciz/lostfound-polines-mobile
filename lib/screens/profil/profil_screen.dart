@@ -4,6 +4,7 @@ import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_screen.dart';
+import '../../services/chat_service.dart';
 import '../../services/google_sign_in_service.dart';
 import 'my_reports_screen.dart';
 
@@ -181,6 +182,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
                               Navigator.pop(context);
                               const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
                               final googleService = GoogleSignInService(serverClientId);
+                              // Drop Pusher subscriptions before the token is cleared.
+                              await context.read<ChatService>().disconnect();
                               await authProvider.logoutWithGoogle(googleService);
                               if (context.mounted) {
                                 Navigator.of(context).pushReplacement(

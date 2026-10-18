@@ -36,9 +36,11 @@ class _FoundReportDetailScreenState extends State<FoundReportDetailScreen> {
         builder: (_) => const Center(child: CircularProgressIndicator()),
       );
 
+      final currentUserId = context.read<AuthProvider>().user?.id;
       final conversation = await _apiClient.createConversation(
         otherUserId: widget.report.reporterId,
         foundReportId: widget.report.id,
+        currentUserId: currentUserId,
       );
 
       if (!mounted) return;

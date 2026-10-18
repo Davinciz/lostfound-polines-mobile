@@ -1,23 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/conversation.dart';
 import '../../utils/app_colors.dart';
-import '../auth/auth_provider.dart';
 import 'chat_screen.dart';
 
 class ConversationListScreen extends StatefulWidget {
   const ConversationListScreen({super.key});
 
   @override
-  State<ConversationListScreen> createState() => _ConversationListScreenState();
+  State<ConversationListScreen> createState() => ConversationListScreenState();
 }
 
-class _ConversationListScreenState extends State<ConversationListScreen> {
+class ConversationListScreenState extends State<ConversationListScreen> {
   final ApiClient _apiClient = ApiClient();
   List<Conversation> _conversations = [];
   bool _isLoading = true;
+  bool _isRefreshing = false;
   String? _error;
 
   @override
@@ -26,7 +25,15 @@ class _ConversationListScreenState extends State<ConversationListScreen> {
     _loadConversations();
   }
 
+  /// Reload triggered when the Chat tab is selected. Skips when a load is
+  /// already in flight so rapid tab switches do not stack requests.
+  Future<void> refresh() async {
+    if (_isRefreshing || _isLoading) return;
+    await _loadConversations();
+  }
+
   Future<void> _loadConversations() async {
+    _isRefreshing = true;
     try {
       setState(() {
         _isLoading = true;
@@ -48,6 +55,8 @@ class _ConversationListScreenState extends State<ConversationListScreen> {
           _isLoading = false;
         });
       }
+    } finally {
+      _isRefreshing = false;
     }
   }
 

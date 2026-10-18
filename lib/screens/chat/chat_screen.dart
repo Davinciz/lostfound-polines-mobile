@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../models/chat_message.dart';
 import '../../models/user.dart';
 import '../../services/chat_service.dart';
+import '../../services/message_store.dart';
 import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
 
@@ -27,10 +28,15 @@ class _ChatScreenState extends State<ChatScreen> {
   final ApiClient _apiClient = ApiClient();
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  final Map<String, ChatMessage> _messagesMap = {}; // Dedup by id
+
+  late final MessageStore _store = MessageStore(pageSize: _messageLimit);
 
   ChatService? _chatService;
-  StreamSubscription? _messageSubscription;
+  StreamSubscription<ChatMessage>? _messageSubscription;
+  StreamSubscription<List<ChatMessage>>? _syncSubscription;
+
+  /// Message ids already PATCHed in this session, to avoid resending.
+  final Set<String> _readSent = {};
 
   bool _isLoading = true;
   bool _isSending = false;
@@ -49,43 +55,26 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _initialize() async {
-    final authProvider = context.read<AuthProvider>();
-    _currentUserId = authProvider.user?.id;
+    _currentUserId = context.read<AuthProvider>().user?.id;
+    _chatService = context.read<ChatService>();
+
+    // Subscribe first so messages arriving during the initial load are not
+    // lost; dedup by id handles the overlap.
+    await _chatService!.subscribe(widget.conversationId);
+    _messageSubscription = _chatService!.messageStream.listen((message) {
+      if (message.conversationId == widget.conversationId) {
+        _handleIncomingMessage(message);
+      }
+    });
+    _syncSubscription = _chatService!.syncStream.listen(_handleSyncedMessages);
 
     await _loadMessages();
-    await _initializeChatService();
-  }
-
-  Future<void> _initializeChatService() async {
-    const pusherKey = String.fromEnvironment('PUSHER_APP_KEY');
-    const pusherCluster = String.fromEnvironment('PUSHER_CLUSTER');
-
-    if (pusherKey.isEmpty || pusherCluster.isEmpty) {
-      debugPrint('Pusher credentials not provided');
-      return;
-    }
-
-    try {
-      _chatService = ChatService(_apiClient);
-      await _chatService!.initialize(
-        pusherKey: pusherKey,
-        pusherCluster: pusherCluster,
-      );
-      await _chatService!.subscribe(widget.conversationId);
-
-      _messageSubscription = _chatService!.messageStream.listen((message) {
-        if (message.conversationId == widget.conversationId) {
-          _handleIncomingMessage(message);
-        }
-      });
-    } catch (e) {
-      debugPrint('ChatService init error: $e');
-    }
   }
 
   Future<void> _loadMessages({String? beforeId}) async {
+    final isInitial = beforeId == null;
     try {
-      if (beforeId == null) {
+      if (isInitial) {
         setState(() {
           _isLoading = true;
           _error = null;
@@ -102,19 +91,14 @@ class _ChatScreenState extends State<ChatScreen> {
 
       if (mounted) {
         setState(() {
-          for (final msg in messages) {
-            _messagesMap[msg.id] = msg;
-          }
+          _store.addPage(messages);
           _isLoading = false;
           _isLoadingMore = false;
         });
 
-        // Mark unread messages as read
         _markUnreadMessagesAsRead();
 
-        if (beforeId == null) {
-          _scrollToBottom();
-        }
+        if (isInitial) _scrollToBottom();
       }
     } catch (e) {
       if (mounted) {
@@ -128,23 +112,27 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _handleIncomingMessage(ChatMessage message) {
-    if (!_messagesMap.containsKey(message.id)) {
-      setState(() {
-        _messagesMap[message.id] = message;
-      });
-
-      _scrollToBottom();
-
-      // Mark as read if from other user
-      if (message.senderId != _currentUserId) {
-        _markMessageAsRead(message.id);
-      }
+    if (_store.contains(message.id)) return;
+    setState(() => _store.merge([message]));
+    _scrollToBottom();
+    if (message.senderId != _currentUserId) {
+      _markMessageAsRead(message.id);
     }
   }
 
+  /// Merge a resync batch silently: no scroll jump; mark-read only for
+  /// messages that were actually new.
+  void _handleSyncedMessages(List<ChatMessage> messages) {
+    final relevant =
+        messages.where((m) => m.conversationId == widget.conversationId);
+    final added = relevant.where((m) => !_store.contains(m.id)).toList();
+    if (added.isEmpty) return;
+    setState(() => _store.merge(added));
+    _markUnreadMessagesAsRead();
+  }
+
   void _markUnreadMessagesAsRead() {
-    final messages = _getSortedMessages();
-    for (final msg in messages) {
+    for (final msg in _store.sorted) {
       if (msg.senderId != _currentUserId && msg.readAt == null) {
         _markMessageAsRead(msg.id);
       }
@@ -152,9 +140,15 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _markMessageAsRead(String messageId) async {
+    if (_readSent.contains(messageId)) return;
+    _readSent.add(messageId);
     try {
       await _apiClient.markMessageRead(messageId);
+      if (mounted) {
+        setState(() => _store.updateReadAt(messageId, DateTime.now()));
+      }
     } catch (e) {
+      _readSent.remove(messageId); // allow retry on failure
       debugPrint('Mark read error: $e');
     }
   }
@@ -162,24 +156,17 @@ class _ChatScreenState extends State<ChatScreen> {
   void _onScroll() {
     if (_scrollController.position.pixels >=
             _scrollController.position.maxScrollExtent - 200 &&
-        !_isLoadingMore) {
+        !_isLoadingMore &&
+        _store.hasMore) {
       _loadMoreMessages();
     }
   }
 
   Future<void> _loadMoreMessages() async {
-    final messages = _getSortedMessages();
-    if (messages.isEmpty) return;
-
-    // Get oldest message id
-    final oldestMessage = messages.last;
-    await _loadMessages(beforeId: oldestMessage.id);
-  }
-
-  List<ChatMessage> _getSortedMessages() {
-    final messages = _messagesMap.values.toList();
-    messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    return messages;
+    if (!_store.hasMore) return;
+    final cursor = _store.oldestId; // oldest loaded message
+    if (cursor == null) return;
+    await _loadMessages(beforeId: cursor);
   }
 
   void _scrollToBottom() {
@@ -202,11 +189,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
     try {
       final message = await _apiClient.sendMessage(widget.conversationId, text);
-
-      // Add to local state (dedup will handle if event arrives)
       if (mounted) {
         setState(() {
-          _messagesMap[message.id] = message;
+          _store.merge([message]);
           _messageController.clear();
           _isSending = false;
         });
@@ -283,9 +268,10 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final messages = _getSortedMessages();
+    final messages = _store.sortedDesc;
     final messageLength = _messageController.text.length;
-    final canSend = messageLength > 0 && messageLength <= _maxMessageLength && !_isSending;
+    final canSend =
+        messageLength > 0 && messageLength <= _maxMessageLength && !_isSending;
 
     return Scaffold(
       appBar: AppBar(
@@ -326,9 +312,12 @@ class _ChatScreenState extends State<ChatScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.error_outline, size: 64, color: AppColors.textSecondary),
+                            const Icon(Icons.error_outline,
+                                size: 64, color: AppColors.textSecondary),
                             const SizedBox(height: 16),
-                            Text('Gagal memuat pesan', style: Theme.of(context).textTheme.titleMedium),
+                            Text('Gagal memuat pesan',
+                                style:
+                                    Theme.of(context).textTheme.titleMedium),
                             const SizedBox(height: 16),
                             ElevatedButton(
                               onPressed: () => _loadMessages(),
@@ -341,9 +330,10 @@ class _ChatScreenState extends State<ChatScreen> {
                         ? Center(
                             child: Text(
                               'Belum ada pesan\nKirim pesan pertamamu!',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: AppColors.textSecondary),
                               textAlign: TextAlign.center,
                             ),
                           )
@@ -351,7 +341,8 @@ class _ChatScreenState extends State<ChatScreen> {
                             controller: _scrollController,
                             reverse: true,
                             padding: const EdgeInsets.all(16),
-                            itemCount: messages.length + (_isLoadingMore ? 1 : 0),
+                            itemCount:
+                                messages.length + (_isLoadingMore ? 1 : 0),
                             itemBuilder: (context, index) {
                               if (_isLoadingMore && index == messages.length) {
                                 return const Center(
@@ -361,9 +352,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                   ),
                                 );
                               }
-
-                              final message = messages[messages.length - 1 - index];
-                              final isMine = message.senderId == _currentUserId;
+                              final message = messages[index];
+                              final isMine =
+                                  message.senderId == _currentUserId;
                               return _buildMessageBubble(message, isMine);
                             },
                           ),
@@ -403,7 +394,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(width: 8),
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: canSend ? AppColors.accentYellow : AppColors.textSecondary,
+                    backgroundColor: canSend
+                        ? AppColors.accentYellow
+                        : AppColors.textSecondary,
                     child: IconButton(
                       icon: Icon(
                         _isSending ? Icons.hourglass_empty : Icons.send,
@@ -425,6 +418,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _messageSubscription?.cancel();
+    _syncSubscription?.cancel();
     _chatService?.unsubscribe(widget.conversationId);
     _messageController.dispose();
     _scrollController.dispose();
