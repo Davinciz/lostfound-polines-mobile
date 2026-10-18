@@ -34,7 +34,6 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
   double? _pinLatitude;
   double? _pinLongitude;
   List<BuildingSuggestion> _suggestions = [];
-  bool _isLoadingBuildings = false;
   String? _buildingError;
 
   bool get isLost => widget.reportType == 'lost';
@@ -55,7 +54,6 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
 
   Future<void> _loadBuildings() async {
     setState(() {
-      _isLoadingBuildings = true;
       _buildingError = null;
     });
 
@@ -69,10 +67,6 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
     } catch (e) {
       setState(() {
         _buildingError = 'Gagal memuat gedung: ${e.toString()}';
-      });
-    } finally {
-      setState(() {
-        _isLoadingBuildings = false;
       });
     }
   }
@@ -188,7 +182,7 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
           height: 300,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
+            border: Border.all(color: AppColors.border),
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -216,7 +210,7 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                             onTap: () => _onBuildingMarkerTap(building),
                             child: const Icon(
                               Icons.apartment,
-                              color: Colors.blue,
+                              color: AppColors.primary,
                               size: 32,
                             ),
                           ),
@@ -232,7 +226,7 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                           height: 40,
                           child: const Icon(
                             Icons.location_on,
-                            color: Colors.red,
+                            color: AppColors.danger,
                             size: 40,
                           ),
                         ),
@@ -253,8 +247,8 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                 right: 8,
                 child: FloatingActionButton.small(
                   onPressed: _moveToCurrentLocation,
-                  backgroundColor: Colors.white,
-                  child: const Icon(Icons.my_location, color: Colors.blue),
+                  backgroundColor: AppColors.surface,
+                  child: const Icon(Icons.my_location, color: AppColors.primary),
                 ),
               ),
             ],
@@ -266,13 +260,13 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.grey.shade100,
+                color: AppColors.neutralSoft,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade300),
+                border: Border.all(color: AppColors.border),
               ),
               child: const Text(
                 'Tidak ada gedung dalam 75 m',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
             )
           else
@@ -295,17 +289,17 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isSelected ? Colors.blue.shade50 : Colors.grey.shade50,
+                          color: isSelected ? AppColors.primarySoft : AppColors.surface,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: isSelected ? Colors.blue.shade300 : Colors.grey.shade300,
+                            color: isSelected ? AppColors.primary : AppColors.border,
                           ),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               isSelected ? Icons.check_circle : Icons.location_on_outlined,
-                              color: isSelected ? Colors.blue : Colors.grey,
+                              color: isSelected ? AppColors.primary : AppColors.textSecondary,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
@@ -349,18 +343,18 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.red.shade50,
+              color: AppColors.dangerSoft,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.red.shade200),
+              border: Border.all(color: AppColors.danger),
             ),
             child: Row(
               children: [
-                const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                const Icon(Icons.error_outline, color: AppColors.danger, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     validationError,
-                    style: const TextStyle(fontSize: 12, color: Colors.red),
+                    style: const TextStyle(fontSize: 12, color: AppColors.danger),
                   ),
                 ),
               ],
@@ -372,13 +366,13 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.orange.shade50,
+              color: AppColors.warningSoft,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.orange.shade200),
+              border: Border.all(color: AppColors.warning),
             ),
             child: Row(
               children: [
-                const Icon(Icons.warning, color: Colors.orange, size: 20),
+                const Icon(Icons.warning, color: AppColors.warning, size: 20),
                 const SizedBox(width: 8),
                 Expanded(child: Text(_buildingError!, style: const TextStyle(fontSize: 12))),
                 TextButton(

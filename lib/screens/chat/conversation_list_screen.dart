@@ -6,7 +6,11 @@ import '../../utils/app_colors.dart';
 import 'chat_screen.dart';
 
 class ConversationListScreen extends StatefulWidget {
-  const ConversationListScreen({super.key});
+  /// Dipanggil dengan total pesan belum dibaca setiap kali daftar dimuat,
+  /// supaya badge ikon Chat di bottom nav tetap sinkron (Design.md §5.6).
+  final ValueChanged<int>? onUnreadChanged;
+
+  const ConversationListScreen({super.key, this.onUnreadChanged});
 
   @override
   State<ConversationListScreen> createState() => ConversationListScreenState();
@@ -47,6 +51,9 @@ class ConversationListScreenState extends State<ConversationListScreen> {
           _conversations = conversations;
           _isLoading = false;
         });
+        widget.onUnreadChanged?.call(
+          conversations.fold<int>(0, (sum, c) => sum + c.unreadCount),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -167,7 +174,7 @@ class ConversationListScreenState extends State<ConversationListScreen> {
                               child: Text(
                                 _getInitials(conversation.otherUser.name),
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: AppColors.onPrimary,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                 ),

@@ -152,55 +152,35 @@ class _ClaimScreenState extends State<ClaimScreen> {
     final hasPendingLost = _myLostReports.isNotEmpty;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Ajukan Claim'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
+      appBar: AppBar(title: const Text('Ajukan Claim')),
+      body: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Kartu Barang Ditemukan
               _buildFoundReportCard(context),
-              const SizedBox(height: 16),
-
-              // Pilih Laporan Hilang
-              const Text(
-                'Laporan Hilang Anda',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                ),
+              const SizedBox(height: 24),
+              Text(
+                'Laporan hilang kamu',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
               _buildLostReportSelector(context, hasPendingLost),
               const SizedBox(height: 24),
-
-              // Alasan
-              const Text(
-                'Alasan Claim',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 8),
               Text(
-                'Jelaskan mengapa Anda mengklaim barang ini sebagai milik Anda',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                'Jelaskan ciri khusus/alasan klaim',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _reasonController,
                 decoration: const InputDecoration(
-                  hintText: 'Contoh: Barang ini memiliki karakteristik yang sama...',
-                  prefixIcon: Icon(Icons.notes),
+                  hintText:
+                      'Contoh: Ada goresan di sudut kanan dan stiker di belakang...',
                 ),
-                maxLines: 4,
+                maxLines: 5,
                 maxLength: 1000,
                 validator: (value) {
                   final v = value?.trim() ?? '';
@@ -214,21 +194,43 @@ class _ClaimScreenState extends State<ClaimScreen> {
                 },
               ),
               if (_error != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 Text(
                   _error!,
-                  style: const TextStyle(color: AppColors.rejected),
+                  style: const TextStyle(color: AppColors.danger),
                 ),
               ],
-              const SizedBox(height: 32),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               LoadingButton(
-                text: 'Kirim Claim',
+                text: 'Kirim Pengajuan Claim',
                 onPressed: _isSubmitting ? () {} : _submitClaim,
                 isLoading: _isSubmitting,
                 disabled: _isSubmitting ||
                     _isLoadingLost ||
                     _loadError != null ||
                     !hasPendingLost,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Setelah diajukan, kamu bisa menghubungi penemu lewat tombol '
+                'Chat di detail laporan. Admin menyetujui claim setelahnya.',
+                // TODO(ui-gap): conversation belum dibuat otomatis oleh
+                // ClaimController::store; tombol Chat baru tersedia di detail.
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
@@ -239,56 +241,58 @@ class _ClaimScreenState extends State<ClaimScreen> {
 
   Widget _buildFoundReportCard(BuildContext context) {
     final report = widget.foundReport;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.neutralSoft,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: report.photoUrls.isNotEmpty
+                  ? Image.network(
+                      report.photoUrls.first,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const _PhotoFallback(),
+                    )
+                  : const _PhotoFallback(),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.looks_two, color: AppColors.primaryLight),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Barang Ditemukan',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                      ),
-                      Text(
-                        report.title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
+                Text(
+                  'Barang ditemukan',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
+                const SizedBox(height: 2),
+                Text(
+                  report.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                if (report.id.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    report.id,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                  ),
+                ],
               ],
             ),
-            if (report.photoUrls.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  report.photoUrls.first,
-                  height: 120,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      height: 120,
-                      color: Colors.grey.shade200,
-                      child: const Icon(Icons.image_not_supported),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -305,10 +309,11 @@ class _ClaimScreenState extends State<ClaimScreen> {
 
     if (_loadError != null) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             _loadError!,
-            style: const TextStyle(color: AppColors.rejected),
+            style: const TextStyle(color: AppColors.danger),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -324,28 +329,12 @@ class _ClaimScreenState extends State<ClaimScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.pending.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.pending.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline, color: AppColors.pending),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Anda harus membuat laporan hilang terlebih dahulu',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
+          Text(
+            'Kamu belum punya laporan hilang berstatus pending.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
+          const SizedBox(height: 4),
+          TextButton.icon(
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -353,8 +342,8 @@ class _ClaimScreenState extends State<ClaimScreen> {
                 ),
               );
             },
-            icon: const Icon(Icons.add),
-            label: const Text('Buat Laporan Hilang'),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Belum lapor? Buat laporan hilang dulu'),
           ),
         ],
       );
@@ -364,16 +353,16 @@ class _ClaimScreenState extends State<ClaimScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<LostReport>(
-          decoration: const InputDecoration(
-            hintText: 'Pilih Laporan Hilang Anda',
-            prefixIcon: Icon(Icons.search_off),
-          ),
           initialValue: _selectedLostReport,
+          decoration: const InputDecoration(hintText: 'Pilih laporan hilang'),
           items: _myLostReports.map((r) {
             final dateStr = DateFormat('dd MMM yyyy').format(r.lostDate);
             return DropdownMenuItem<LostReport>(
               value: r,
-              child: Text('${r.title} • ${r.id} ($dateStr)'),
+              child: Text(
+                '${r.title} • $dateStr',
+                overflow: TextOverflow.ellipsis,
+              ),
             );
           }).toList(),
           onChanged: (v) {
@@ -396,55 +385,29 @@ class _ClaimScreenState extends State<ClaimScreen> {
 
   Widget _buildSelectedLostCard(BuildContext context) {
     final r = _selectedLostReport!;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.looks_one, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Barang Hilang',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                      ),
-                      Text(
-                        r.title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (r.photoUrls.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  r.photoUrls.first,
-                  height: 120,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      height: 120,
-                      color: Colors.grey.shade200,
-                      child: const Icon(Icons.image_not_supported),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ],
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.check_circle, color: AppColors.success),
+      title: Text(r.title),
+      subtitle: Text(
+        DateFormat('dd MMM yyyy').format(r.lostDate),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    );
+  }
+}
+
+class _PhotoFallback extends StatelessWidget {
+  const _PhotoFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.surface,
+      child: const Center(
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          color: AppColors.textSecondary,
         ),
       ),
     );

@@ -1,212 +1,213 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
+import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_screen.dart';
 import '../../services/chat_service.dart';
 import '../../services/google_sign_in_service.dart';
 import 'my_reports_screen.dart';
+import '../claim/my_claims_screen.dart';
+import 'edit_profile_screen.dart';
+import 'settings_screen.dart';
+import 'notification_screen.dart';
+import 'info_screens.dart';
 
-class ProfilScreen extends StatefulWidget {
+/// Profil (Design.md §5.17).
+class ProfilScreen extends StatelessWidget {
   const ProfilScreen({super.key});
 
-  @override
-  State<ProfilScreen> createState() => _ProfilScreenState();
-}
+  Future<void> _logout(BuildContext context, AuthProvider authProvider) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Keluar'),
+        content: const Text('Yakin ingin keluar dari aplikasi?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
 
-class _ProfilScreenState extends State<ProfilScreen> {
-  final ApiClient _apiClient = ApiClient();
+    const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+    final googleService = GoogleSignInService(serverClientId);
+    // Drop Pusher subscriptions before the token is cleared.
+    await context.read<ChatService>().disconnect();
+    await authProvider.logoutWithGoogle(googleService);
+    if (context.mounted) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const AuthScreen()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profil'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () {
-              // Settings
-            },
-          ),
-        ],
-      ),
       body: Consumer<AuthProvider>(
         builder: (context, authProvider, _) {
           final user = authProvider.user;
 
           if (user == null) {
-            return const Center(
-              child: Text('Tidak ada data pengguna'),
-            );
+            return const Center(child: Text('Tidak ada data pengguna'));
           }
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                // Profile Header
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Profil', style: Theme.of(context).textTheme.headlineMedium),
+                  const SizedBox(height: 24),
+                  Center(child: InitialsAvatar(name: user.name, size: 88)),
+                  const SizedBox(height: 12),
+                  Text(
+                    (user.name ?? 'Pengguna').trim(),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  if ((user.email ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      user.email!,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
+                  ],
+                  if ((user.nim ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'NIM ${user.nim}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+                    ),
+                    child: const Text('Edit Profil'),
+                  ),
+                  const SizedBox(height: 24),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
                     child: Column(
                       children: [
-                        CircleAvatar(
-                          radius: 50,
-                          backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                          child: user.profileImageUrl != null
-                              ? Image.network(
-                                  user.profileImageUrl!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return const Icon(
-                                      Icons.person,
-                                      size: 48,
-                                      color: AppColors.primary,
-                                    );
-                                  },
-                                )
-                              : const Icon(
-                                  Icons.person,
-                                  size: 48,
-                                  color: AppColors.primary,
-                                ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          user.name ?? 'Pengguna',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 4),
-                        if (user.nim != null)
-                          Text(
-                            'NIM: ${user.nim}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
+                        _MenuTile(
+                          icon: Icons.assignment_outlined,
+                          label: 'Laporan Saya',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const MyReportsScreen()),
                           ),
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: user.isAdmin
-                                ? AppColors.rejected.withValues(alpha: 0.1)
-                                : AppColors.primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(20),
+                        ),
+                        const Divider(indent: 56),
+                        _MenuTile(
+                          icon: Icons.handshake_outlined,
+                          label: 'Claim Saya',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const MyClaimsScreen()),
                           ),
-                          child: Text(
-                            user.isAdmin ? 'Admin' : 'User',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: user.isAdmin ? AppColors.rejected : AppColors.primary,
-                            ),
+                        ),
+                        const Divider(indent: 56),
+                        _MenuTile(
+                          icon: Icons.notifications_outlined,
+                          label: 'Notifikasi',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const NotificationScreen()),
+                          ),
+                        ),
+                        const Divider(indent: 56),
+                        _MenuTile(
+                          icon: Icons.settings_outlined,
+                          label: 'Pengaturan',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                          ),
+                        ),
+                        const Divider(indent: 56),
+                        _MenuTile(
+                          icon: Icons.help_outline,
+                          label: 'Bantuan',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const HelpScreen()),
+                          ),
+                        ),
+                        const Divider(indent: 56),
+                        _MenuTile(
+                          icon: Icons.info_outline,
+                          label: 'Tentang Aplikasi',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const AboutScreen()),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                // Profile Options
-                ListTile(
-                  leading: const Icon(Icons.person_outline),
-                  title: const Text('Edit Profil'),
-                  subtitle: const Text('Ubah nama, foto, atau informasi profil'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {},
-                ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.visibility_outlined),
-                  title: const Text('Visibilitas WhatsApp'),
-                  subtitle: Text(
-                    user.waVisible ? 'Nomor WhatsApp ditampilkan' : 'Nomor WhatsApp disembunyikan',
-                  ),
-                  trailing: Switch(
-                    value: user.waVisible,
-                    onChanged: (value) async {
-                      await _apiClient.updateWaVisibility(value);
-                      if (mounted) {
-                        // Reload user data
-                        final updatedUser = await _apiClient.getCachedUser();
-                        if (updatedUser != null) {
-                          authProvider.updateUser(updatedUser);
-                        }
-                      }
-                    },
-                  ),
-                ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.history),
-                  title: const Text('Riwayat Laporan'),
-                  subtitle: const Text('Lihat laporan yang pernah dibuat'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const MyReportsScreen(),
+                  const SizedBox(height: 32),
+                  TextButton.icon(
+                    onPressed: () => _logout(context, authProvider),
+                    icon: const Icon(Icons.logout, color: AppColors.danger),
+                    label: const Text(
+                      'Keluar',
+                      style: TextStyle(
+                        color: AppColors.danger,
+                        fontWeight: FontWeight.w600,
                       ),
-                    );
-                  },
-                ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.notifications_outlined),
-                  title: const Text('Notifikasi'),
-                  subtitle: const Text('Kelola preferensi notifikasi'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {},
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.logout, color: AppColors.rejected),
-                  title: const Text('Keluar'),
-                  subtitle: const Text('Keluar dari akun ini'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('Keluar'),
-                        content: const Text('Yakin ingin keluar dari aplikasi?'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Batal'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () async {
-                              Navigator.pop(context);
-                              const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
-                              final googleService = GoogleSignInService(serverClientId);
-                              // Drop Pusher subscriptions before the token is cleared.
-                              await context.read<ChatService>().disconnect();
-                              await authProvider.logoutWithGoogle(googleService);
-                              if (context.mounted) {
-                                Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute(
-                                    builder: (_) => const AuthScreen(),
-                                  ),
-                                );
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.rejected,
-                            ),
-                            child: const Text('Keluar'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _MenuTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _MenuTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      onTap: onTap,
+      leading: Container(
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.primarySoft,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        ),
+        child: Icon(icon, size: 18, color: AppColors.primary),
+      ),
+      title: Text(label, style: Theme.of(context).textTheme.bodyLarge),
+      trailing: const Icon(
+        Icons.chevron_right,
+        color: AppColors.textSecondary,
       ),
     );
   }

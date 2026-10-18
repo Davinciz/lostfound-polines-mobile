@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../auth/auth_provider.dart';
 import '../laporan/found_report_detail_screen.dart';
-import '../laporan/found_report_form_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
-import '../laporan/lost_report_form_screen.dart';
-
-/// Filter beranda.
-enum HomeFilter { all, lost, found }
+import '../profil/notification_screen.dart';
 
 /// Item gabungan untuk beranda. Membungkus salah satu dari LostReport / FoundReport.
 class _HomeItem {
@@ -23,6 +21,7 @@ class _HomeItem {
   final List<String> photoUrls;
   final dynamic status; // ReportStatus atau FoundStatus
   final bool isLost; // true = Hilang, false = Ditemukan
+  final String? code;
   final LostReport? lostReport;
   final FoundReport? foundReport;
 
@@ -36,6 +35,7 @@ class _HomeItem {
     required this.photoUrls,
     required this.status,
     required this.isLost,
+    this.code,
     this.lostReport,
     this.foundReport,
   });
@@ -50,6 +50,7 @@ class _HomeItem {
         photoUrls: r.photoUrls,
         status: r.status,
         isLost: true,
+        code: r.code,
         lostReport: r,
       );
 
@@ -63,12 +64,16 @@ class _HomeItem {
         photoUrls: r.photoUrls,
         status: r.status,
         isLost: false,
+        code: r.code,
         foundReport: r,
       );
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  /// Dipanggil saat search bar beranda ditap → pindah ke tab Cari.
+  final VoidCallback? onOpenSearch;
+
+  const HomeScreen({super.key, this.onOpenSearch});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -77,7 +82,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final ApiClient _apiClient = ApiClient();
 
-  HomeFilter _filter = HomeFilter.all;
+  /// Nilai chip terpilih: 'all', 'lost', 'found', atau key kategori.
+  String _filter = 'all';
 
   // Data mentah per sumber.
   List<LostReport> _lostReports = [];
@@ -96,10 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadAll() async {
-    // Muat kedua sumber secara paralel, tetapi tangkap error per-sumber.
-    final lostFuture = _loadLost();
-    final foundFuture = _loadFound();
-    await Future.wait([lostFuture, foundFuture]);
+    await Future.wait([_loadLost(), _loadFound()]);
   }
 
   Future<void> _loadLost() async {
@@ -165,12 +168,14 @@ class _HomeScreenState extends State<HomeScreen> {
     all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     switch (_filter) {
-      case HomeFilter.lost:
+      case 'lost':
         return all.where((i) => i.isLost).toList();
-      case HomeFilter.found:
+      case 'found':
         return all.where((i) => !i.isLost).toList();
-      case HomeFilter.all:
+      case 'all':
         return all;
+      default: // key kategori
+        return all.where((i) => i.category == _filter).toList();
     }
   }
 
@@ -193,77 +198,118 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Campus Lost & Found'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined),
-            onPressed: () {
-              // TODO: Notifications screen
-            },
-          ),
-        ],
-      ),
-      body: LoadingOverlay(
-        isLoading: _isAnyLoading && _items.isEmpty,
+      body: SafeArea(
         child: Column(
           children: [
-            _buildFilterChips(context),
-            // Banner error per-sumber (jika ada) tanpa menyembunyikan yang lain.
+            _buildHeader(context),
+            _buildSearchBar(context),
+            _buildFilterChips(),
             if (_lostError != null || _foundError != null)
               _buildErrorBanner(context),
             Expanded(child: _buildBody()),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showLaporDialog(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Lapor Barang'),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+      child: Row(
+        children: [
+          RichText(
+            text: TextSpan(
+              style: Theme.of(context).textTheme.titleLarge,
+              children: const [
+                TextSpan(text: 'Campus '),
+                TextSpan(
+                  text: 'L&F',
+                  style: TextStyle(color: AppColors.accentYellow),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          IconButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const NotificationScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.notifications_outlined),
+            color: AppColors.text,
+          ),
+          const SizedBox(width: 4),
+          InitialsAvatar(name: user?.name),
+        ],
       ),
     );
   }
 
-  Widget _buildFilterChips(BuildContext context) {
-    Widget chip({
-      required HomeFilter filter,
-      required String label,
-      required Color color,
-    }) {
-      final selected = _filter == filter;
-      return GestureDetector(
-        onTap: () => setState(() => _filter = filter),
+  Widget _buildSearchBar(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: GestureDetector(
+        onTap: widget.onOpenSearch,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: selected ? color : color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? color : color.withValues(alpha: 0.3),
-              width: 1.5,
-            ),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.border),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? Colors.white : color,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
+          child: Row(
+            children: const [
+              Icon(Icons.search, size: 20, color: AppColors.textSecondary),
+              SizedBox(width: 8),
+              Text(
+                'Cari barang hilang atau ditemukan',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+              ),
+            ],
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Row(
+  Widget _buildFilterChips() {
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
-          chip(filter: HomeFilter.all, label: 'Semua', color: AppColors.primary),
+          FilterChipPill(
+            label: 'Semua',
+            selected: _filter == 'all',
+            onTap: () => setState(() => _filter = 'all'),
+          ),
           const SizedBox(width: 8),
-          chip(filter: HomeFilter.lost, label: 'Hilang', color: AppColors.rejected),
+          FilterChipPill(
+            label: 'Hilang',
+            selected: _filter == 'lost',
+            onTap: () => setState(() => _filter = 'lost'),
+          ),
           const SizedBox(width: 8),
-          chip(filter: HomeFilter.found, label: 'Ditemukan', color: AppColors.returned),
+          FilterChipPill(
+            label: 'Ditemukan',
+            selected: _filter == 'found',
+            onTap: () => setState(() => _filter = 'found'),
+          ),
+          for (final key in AppColors.categoryLabels.keys) ...[
+            const SizedBox(width: 8),
+            CategoryChip(
+              category: key,
+              selected: _filter == key,
+              onTap: () => setState(() => _filter = key),
+            ),
+          ],
+          const SizedBox(width: 8),
         ],
       ),
     );
@@ -278,14 +324,14 @@ class _HomeScreenState extends State<HomeScreen> {
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.pending.withValues(alpha: 0.1),
+        color: AppColors.warningSoft,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.pending.withValues(alpha: 0.3)),
+        border: Border.all(color: AppColors.warning),
       ),
       child: Row(
         children: [
           const Icon(Icons.warning_amber_rounded,
-              size: 18, color: AppColors.pending),
+              size: 18, color: AppColors.warning),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -306,32 +352,46 @@ class _HomeScreenState extends State<HomeScreen> {
     final items = _items;
 
     if (items.isEmpty) {
-      // Loading penuh dengan kedua sumber masih memuat.
       if (_isAnyLoading) {
         return const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         );
       }
 
-      // Kedua sumber error dan tidak ada data sama sekali.
       if (_lostError != null && _foundError != null) {
         return _buildFullErrorState();
       }
 
-      // Data kosong (tidak ada laporan).
-      return _buildEmptyState();
+      return EmptyState(
+        icon: Icons.inbox_outlined,
+        title: 'Belum ada laporan',
+        message: 'Lapor barang hilang atau ditemukan untuk memulai',
+        action: ElevatedButton(
+          onPressed: () => showLaporSheet(context),
+          child: const Text('Buat Laporan'),
+        ),
+      );
     }
 
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index];
-          return _ReportCard(
-            item: item,
-            onTap: () => _openDetail(context, item),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ReportCard(
+              title: item.title,
+              isLost: item.isLost,
+              status: item.status,
+              locationName: item.locationName,
+              createdAt: item.createdAt,
+              photoUrl: item.photoUrls.isNotEmpty ? item.photoUrls.first : null,
+              code: item.code,
+              onTap: () => _openDetail(context, item),
+            ),
           );
         },
       ),
@@ -345,7 +405,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline, size: 64, color: AppColors.rejected),
+            const Icon(Icons.error_outline, size: 64, color: AppColors.danger),
             const SizedBox(height: 16),
             Text(
               'Gagal memuat laporan',
@@ -363,218 +423,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ElevatedButton(
               onPressed: _refresh,
               child: const Text('Coba Lagi'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.inbox_outlined,
-            size: 64,
-            color: Colors.grey.shade400,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Belum ada laporan',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Lapor barang hilang atau ditemukan untuk memulai',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showLaporDialog(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.rejected.withValues(alpha: 0.1),
-                  child: const Icon(Icons.looks_one, color: AppColors.rejected),
-                ),
-                title: const Text('Barang Hilang'),
-                subtitle: const Text('Lapor barang yang hilang'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const LostReportFormScreen(),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.returned.withValues(alpha: 0.1),
-                  child:
-                      const Icon(Icons.looks_two, color: AppColors.returned),
-                ),
-                title: const Text('Barang Ditemukan'),
-                subtitle: const Text('Lapor barang yang ditemukan'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => FoundReportFormScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _ReportCard extends StatelessWidget {
-  final _HomeItem item;
-  final VoidCallback onTap;
-
-  const _ReportCard({
-    required this.item,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final typeColor = item.isLost ? AppColors.rejected : AppColors.returned;
-    final typeLabel = item.isLost ? 'Hilang' : 'Ditemukan';
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (item.photoUrls.isNotEmpty)
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Image.network(
-                  item.photoUrls.first,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey.shade200,
-                      child: const Icon(
-                        Icons.image_not_supported,
-                        size: 48,
-                        color: Colors.grey,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          item.title,
-                          style: Theme.of(context).textTheme.titleMedium,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      StatusBadge(status: item.status),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  // Label jenis laporan (Hilang/Ditemukan) dengan warna berbeda.
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: typeColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: typeColor.withValues(alpha: 0.3)),
-                    ),
-                    child: Text(
-                      typeLabel,
-                      style: TextStyle(
-                        color: typeColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    item.description,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.category_outlined,
-                        size: 16,
-                        color: AppColors.categoryColors[item.category],
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        AppColors.categoryLabels[item.category] ?? item.category,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const Spacer(),
-                      Icon(
-                        Icons.location_on_outlined,
-                        size: 16,
-                        color: AppColors.textSecondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          item.locationName ?? 'Lokasi tidak diketahui',
-                          style: Theme.of(context).textTheme.bodySmall,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
             ),
           ],
         ),
