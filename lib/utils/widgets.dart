@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/time_ago.dart';
+import '../screens/laporan/lost_report_form_screen.dart';
+import '../screens/laporan/found_report_form_screen.dart';
 
 class LoadingOverlay extends StatelessWidget {
   final bool isLoading;
@@ -554,4 +556,64 @@ class ReportCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Bottom sheet pilihan jenis laporan (Design.md §5.6, radius 16).
+Future<void> showLaporSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 4,
+            margin: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 4),
+          ListTile(
+            leading: const CircleAvatar(
+              backgroundColor: AppColors.warningSoft,
+              child: Icon(Icons.looks_one, color: AppColors.warning),
+            ),
+            title: const Text('Barang Hilang'),
+            subtitle: const Text('Lapor barang yang hilang'),
+            onTap: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const LostReportFormScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const CircleAvatar(
+              backgroundColor: AppColors.successSoft,
+              child: Icon(Icons.looks_two, color: AppColors.success),
+            ),
+            title: const Text('Barang Ditemukan'),
+            subtitle: const Text('Lapor barang yang ditemukan'),
+            onTap: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const FoundReportFormScreen(),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
 }
