@@ -225,9 +225,10 @@ class _ClaimScreenState extends State<ClaimScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Setelah diajukan, ruang chat dengan penemu otomatis terbuka. '
-                'Penemu akan menanyakan ciri barangmu untuk memastikan ini '
-                'milikmu. Admin menyetujui claim setelahnya.',
+                'Setelah diajukan, kamu bisa menghubungi penemu lewat tombol '
+                'Chat di detail laporan. Admin menyetujui claim setelahnya.',
+                // TODO(ui-gap): conversation belum dibuat otomatis oleh
+                // ClaimController::store; tombol Chat baru tersedia di detail.
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),

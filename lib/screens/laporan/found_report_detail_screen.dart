@@ -15,6 +15,7 @@ class FoundReportDetailScreen extends StatelessWidget {
         isLost: false,
         id: report.id,
         title: report.title,
+        code: report.code,
         description: report.description,
         category: report.category,
         eventDate: report.foundDate,

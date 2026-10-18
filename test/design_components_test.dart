@@ -120,6 +120,24 @@ void main() {
       expect(find.text('Pending'), findsOneWidget);
     });
 
+    testWidgets('menampilkan kode laporan bila tersedia', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReportCard(
+              title: 'Dompet hitam',
+              code: 'LST-261015-0001',
+              isLost: true,
+              status: FoundStatus.pending,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('LST-261015-0001'), findsOneWidget);
+    });
+
     testWidgets('lokasi kosong -> placeholder jelas', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

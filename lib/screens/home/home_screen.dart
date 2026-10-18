@@ -8,6 +8,7 @@ import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
+import '../profil/notification_screen.dart';
 
 /// Item gabungan untuk beranda. Membungkus salah satu dari LostReport / FoundReport.
 class _HomeItem {
@@ -233,8 +234,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const Spacer(),
           IconButton(
-            // TODO(ui-gap): buka NotificationScreen pada Fase D.
-            onPressed: () {},
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const NotificationScreen(),
+              ),
+            ),
             icon: const Icon(Icons.notifications_outlined),
             color: AppColors.text,
           ),
