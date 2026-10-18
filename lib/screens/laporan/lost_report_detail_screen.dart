@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../api/api_client.dart';
 import '../../models/lost_report.dart';
-import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
+import '../chat/chat_screen.dart';
 
 class LostReportDetailScreen extends StatefulWidget {
   final LostReport report;
@@ -17,9 +18,43 @@ class LostReportDetailScreen extends StatefulWidget {
 }
 
 class _LostReportDetailScreenState extends State<LostReportDetailScreen> {
+  final ApiClient _apiClient = ApiClient();
+
   bool _isOwnReport(BuildContext context, String reporterId) {
     final userId = context.read<AuthProvider>().user?.id ?? '';
     return reporterId == userId && userId.isNotEmpty;
+  }
+
+  Future<void> _openChatWithReporter() async {
+    try {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+
+      final conversation = await _apiClient.createConversation(
+        otherUserId: widget.report.reporterId,
+        lostReportId: widget.report.id,
+      );
+
+      if (!mounted) return;
+      Navigator.of(context).pop();
+
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            conversationId: conversation.id,
+            otherUser: conversation.otherUser,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      AppSnackBar.error(context, 'Gagal membuka chat: $e');
+    }
   }
 
   @override
@@ -191,25 +226,10 @@ class _LostReportDetailScreenState extends State<LostReportDetailScreen> {
                 ],
               ),
               child: SafeArea(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: report.reporter?.whatsapp != null &&
-                                report.reporter!.waVisible
-                            ? () {
-                                // Open WhatsApp chat
-                                final phone = report.reporter!.whatsapp!;
-                                final message = 'Halo, saya melihat laporan "${report.title}" ';
-                                WhatsAppService.generateChatLink(phone, message);
-                                // Use url_launcher to open
-                              }
-                            : null,
-                        icon: const Icon(Icons.chat),
-                        label: const Text('Chat WhatsApp'),
-                      ),
-                    ),
-                  ],
+                child: OutlinedButton.icon(
+                  onPressed: _openChatWithReporter,
+                  icon: const Icon(Icons.chat),
+                  label: const Text('Chat dengan Pelapor'),
                 ),
               ),
             ),

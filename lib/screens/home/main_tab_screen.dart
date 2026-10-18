@@ -5,6 +5,7 @@ import '../../utils/app_colors.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
 import '../profil/profil_screen.dart';
+import '../chat/conversation_list_screen.dart';
 
 class MainTabScreen extends StatefulWidget {
   const MainTabScreen({super.key});
@@ -61,6 +62,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
         ],
       ),
     ),
+    const ConversationListScreen(),
     const ProfilScreen(),
   ];
 
@@ -112,6 +114,11 @@ class _MainTabScreenState extends State<MainTabScreen> {
             icon: Icon(Icons.add_circle_outline),
             activeIcon: Icon(Icons.add_circle),
             label: 'Lapor',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.chat_bubble_outline),
+            activeIcon: Icon(Icons.chat_bubble),
+            label: 'Chat',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person_outline),

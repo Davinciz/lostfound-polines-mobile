@@ -1,7 +1,9 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
 
 class FcmService {
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  Function(String conversationId)? onChatNotification;
 
   Future<void> initialize() async {
     await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
@@ -11,14 +13,23 @@ class FcmService {
     );
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      // Handle foreground messages
       print('FCM Message: ${message.notification?.title}');
+      _handleMessage(message);
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      // Handle message opened from background
       print('FCM Message opened: ${message.data}');
+      _handleMessage(message);
     });
+  }
+
+  void _handleMessage(RemoteMessage message) {
+    final data = message.data;
+    
+    if (data['type'] == 'chat' && data['conversation_id'] != null) {
+      final conversationId = data['conversation_id'] as String;
+      onChatNotification?.call(conversationId);
+    }
   }
 
   Future<String?> getFcmToken() async {
@@ -27,8 +38,6 @@ class FcmService {
   }
 
   Future<void> refreshToken() async {
-    // Token auto-refreshes, manual refresh deprecated in latest Firebase SDK
-    // Use onTokenRefresh listener if needed
     await _messaging.deleteToken();
     await _messaging.getToken();
   }
