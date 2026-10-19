@@ -22,6 +22,19 @@ String timeAgo(DateTime time, {DateTime? now}) {
   }
 }
 
+/// Tanggal absolut seragam: `dd MMM yyyy`, locale id_ID, waktu lokal.
+///
+/// [withTime] menambah `, HH:mm` untuk detail laporan yang butuh jam.
+String formatDate(DateTime time, {bool withTime = false}) {
+  final local = time.toLocal();
+  final pattern = withTime ? 'dd MMM yyyy, HH:mm' : 'dd MMM yyyy';
+  try {
+    return DateFormat(pattern, 'id_ID').format(local);
+  } catch (_) {
+    return DateFormat(pattern).format(local);
+  }
+}
+
 /// Pemisah tanggal untuk daftar pesan chat (Design.md §5.15).
 String chatDateLabel(DateTime time, {DateTime? now}) {
   final ref = now ?? DateTime.now();

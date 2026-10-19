@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -265,7 +264,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '${DateFormat('dd MMM yyyy, HH:mm').format(data.eventDate)}'
+                        '${formatDate(data.eventDate, withTime: true)}'
                         ' · ${timeAgo(data.createdAt ?? data.eventDate)}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),

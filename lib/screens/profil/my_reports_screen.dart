@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
@@ -71,7 +73,10 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
 
   List<_MyReport> _all = [];
   bool _isLoading = true;
+  bool _isLoadingMore = false;
   String? _error;
+  int _page = 1;
+  int _lastPage = 1;
 
   @override
   void initState() {
@@ -79,36 +84,78 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
+      _loadMore();
+    }
+    return false;
+  }
+
+  /// [showFullSpinner] false saat pull-to-refresh: daftar lama tetap tampil.
+  Future<void> _load({bool showFullSpinner = true}) async {
+    if (showFullSpinner) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
 
     try {
-      // ponytail: satu halaman besar + merge; pagination per-sumber dilepas
-      // karena tab kini gabungan (Semua/Aktif/Selesai). Tambah paging bila
-      // laporan milik user melebihi 50.
-      final lost = await _apiClient.getLostReports(mine: true, perPage: 50);
-      final found = await _apiClient.getFoundReports(mine: true, perPage: 50);
-      final items = <_MyReport>[
-        ...lost.data.map(_MyReport.fromLost),
-        ...found.data.map(_MyReport.fromFound),
-      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      if (mounted) {
-        setState(() {
-          _all = items;
-          _isLoading = false;
-        });
-      }
+      final lost = await _apiClient.getLostReports(mine: true);
+      final found = await _apiClient.getFoundReports(mine: true);
+      final items = _merged(lost.data, found.data);
+      if (!mounted) return;
+      setState(() {
+        _all = items;
+        _page = 1;
+        _lastPage = math.max(lost.lastPage, found.lastPage);
+        _isLoading = false;
+        _error = null;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _isLoading = false;
-        });
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        if (_all.isEmpty) _error = e.toString();
+      });
+      if (_all.isNotEmpty) {
+        AppSnackBar.error(context, 'Gagal memuat ulang laporan');
       }
     }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoading || _isLoadingMore || _page >= _lastPage) return;
+    setState(() => _isLoadingMore = true);
+
+    try {
+      final next = _page + 1;
+      final lost = await _apiClient.getLostReports(mine: true, page: next);
+      final found = await _apiClient.getFoundReports(mine: true, page: next);
+      if (!mounted) return;
+      setState(() {
+        _all = _merged(lost.data, found.data, base: _all);
+        _page = next;
+        _lastPage = math.max(lost.lastPage, found.lastPage);
+        _isLoadingMore = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingMore = false);
+    }
+  }
+
+  /// Gabung + urut terbaru. Halaman lanjutan bisa berisi item lebih tua dari
+  /// yang sudah tampil, jadi seluruh daftar diurut ulang tiap load.
+  List<_MyReport> _merged(
+    List<LostReport> lost,
+    List<FoundReport> found, {
+    List<_MyReport> base = const [],
+  }) {
+    return <_MyReport>[
+      ...base,
+      ...lost.map(_MyReport.fromLost),
+      ...found.map(_MyReport.fromFound),
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   List<_MyReport> _forTab(ReportsTab tab) =>
@@ -178,33 +225,59 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     final items = _forTab(tab);
 
     if (items.isEmpty) {
-      return const EmptyState(
-        icon: Icons.inbox_outlined,
-        title: 'Belum ada laporan',
+      // RefreshIndicator butuh scrollable agar pull-to-refresh tetap aktif
+      // di empty state.
+      return RefreshIndicator(
+        onRefresh: () => _load(showFullSpinner: false),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            const SizedBox(height: 120),
+            EmptyState(
+              icon: Icons.inbox_outlined,
+              title: 'Belum ada laporan',
+              message: tab == ReportsTab.semua
+                  ? null
+                  : 'Belum ada laporan di tab ini.',
+            ),
+          ],
+        ),
       );
     }
 
     return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: items.length,
-        itemBuilder: (context, index) {
-          final r = items[index];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: ReportCard(
-              title: r.title,
-              isLost: r.isLost,
-              status: r.status,
-              locationName: r.locationName,
-              createdAt: r.createdAt,
-              photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
-              code: r.code,
-              onTap: () => _openDetail(r),
-            ),
-          );
-        },
+      onRefresh: () => _load(showFullSpinner: false),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          itemCount: items.length + (_isLoadingMore ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index == items.length) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+              );
+            }
+            final r = items[index];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ReportCard(
+                title: r.title,
+                isLost: r.isLost,
+                status: r.status,
+                locationName: r.locationName,
+                createdAt: r.createdAt,
+                photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
+                code: r.code,
+                onTap: () => _openDetail(r),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

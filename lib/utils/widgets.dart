@@ -467,7 +467,7 @@ class ReportCard extends StatelessWidget {
                         if (createdAt != null) ...[
                           const SizedBox(width: 8),
                           Text(
-                            timeAgo(createdAt!),
+                            formatDate(createdAt!),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],

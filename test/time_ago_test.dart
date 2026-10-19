@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'package:campus_lostfound_mobile/utils/time_ago.dart';
 
@@ -38,6 +39,31 @@ void main() {
     test('masa depan -> Baru saja', () {
       expect(timeAgo(now.add(const Duration(minutes: 5)), now: now),
           'Baru saja');
+    });
+  });
+
+  group('formatDate (dd MMM yyyy, id_ID)', () {
+    setUpAll(() async {
+      await initializeDateFormatting('id_ID');
+    });
+
+    test('tanggal saja', () {
+      expect(formatDate(DateTime(2026, 10, 5)), '05 Okt 2026');
+    });
+
+    test('dengan jam', () {
+      expect(formatDate(DateTime(2026, 10, 5, 8, 7), withTime: true),
+          '05 Okt 2026, 08:07');
+    });
+
+    test('hari dua digit dan bulan pendek', () {
+      expect(formatDate(DateTime(2026, 1, 31)), '31 Jan 2026');
+    });
+
+    test('nilai UTC dikonversi ke waktu lokal', () {
+      final utc = DateTime.utc(2026, 10, 5, 12);
+      expect(formatDate(utc, withTime: true),
+          formatDate(utc.toLocal(), withTime: true));
     });
   });
 
