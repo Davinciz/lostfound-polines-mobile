@@ -19,8 +19,9 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   static const _pushKey = 'push_notifications_enabled';
+  // TODO(ui-gap): false sampai FCM bisa dimatikan dari perangkat.
+  static const _showPushToggle = false;
 
-  final ApiClient _apiClient = ApiClient();
   bool _pushEnabled = true;
   bool _waVisible = false;
   bool _initialized = false;
@@ -58,11 +59,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _isSavingWa = true;
     });
     try {
+      final apiClient = context.read<ApiClient>();
       final authProvider = context.read<AuthProvider>();
-      await _apiClient.updateWaVisibility(value);
-      final updatedUser = await _apiClient.getCachedUser();
+      await apiClient.updateWaVisibility(value);
+      final current = authProvider.user;
+      if (current != null) {
+        final updatedUser = current.copyWith(waVisible: value);
+        await apiClient.saveCachedUser(updatedUser);
+        authProvider.updateUser(updatedUser);
+      }
       if (!mounted) return;
-      if (updatedUser != null) authProvider.updateUser(updatedUser);
       setState(() => _isSavingWa = false);
     } catch (_) {
       if (!mounted) return;
@@ -86,17 +92,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _GroupCard(
             title: 'Notifikasi & Privasi',
             children: [
-              SwitchListTile(
-                value: pushValue,
-                onChanged: _initialized ? _setPush : null,
-                title: const Text('Notifikasi push'),
-                subtitle: const Text(
-                  // TODO(ui-gap): toggle ini baru menyimpan preferensi lokal;
-                  // FCM belum berhenti berlangganan saat dimatikan.
-                  'Simpan preferensi di perangkat',
+              // TODO(ui-gap): toggle push disembunyikan. Belum ada cara mematikan
+              // FCM dari perangkat, jadi preferensi lokal tidak berpengaruh.
+              // Set _showPushToggle = true saat FCM bisa di-unsubscribe.
+              if (_showPushToggle)
+                SwitchListTile(
+                  value: pushValue,
+                  onChanged: _initialized ? _setPush : null,
+                  title: const Text('Notifikasi push'),
+                  subtitle: const Text('Simpan preferensi di perangkat'),
                 ),
-              ),
-              const Divider(indent: 16, endIndent: 16),
+              if (_showPushToggle) const Divider(indent: 16, endIndent: 16),
               ListTile(
                 title: const Text('Izin lokasi'),
                 subtitle: const Text(
@@ -170,13 +176,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            // TODO(ui-gap): tema gelap belum didukung (light mode saja).
-            'Tema gelap belum tersedia.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
         ],
       ),

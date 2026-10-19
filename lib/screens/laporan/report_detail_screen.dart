@@ -203,14 +203,8 @@ class _ReportDetailViewState extends State<ReportDetailView> {
             pinned: true,
             expandedHeight: 260,
             backgroundColor: AppColors.surface,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.share_outlined),
-                // TODO(ui-gap): share belum tersedia (tidak ada dependency share).
-                onPressed: () =>
-                    AppSnackBar.info(context, 'Fitur share segera hadir'),
-              ),
-            ],
+            // TODO(ui-gap): ikon share disembunyikan. Tidak ada dependensi share;
+            // tambahkan actions: [IconButton(Icons.share_outlined)] saat tersedia.
             flexibleSpace: FlexibleSpaceBar(
               background: _buildGallery(photos),
             ),

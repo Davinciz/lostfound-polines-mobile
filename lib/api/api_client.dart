@@ -261,6 +261,10 @@ class ApiClient {
     if (userJson == null) return null;
     return User.fromJson(jsonDecode(userJson));
   }
+
+  Future<void> saveCachedUser(User user) async {
+    await _storage.write(key: 'user', value: jsonEncode(user.toJson()));
+  }
 }
 
 class AuthInterceptor extends Interceptor {

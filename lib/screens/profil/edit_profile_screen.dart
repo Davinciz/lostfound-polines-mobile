@@ -18,7 +18,6 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  final ApiClient _apiClient = ApiClient();
   bool _waVisible = false;
   bool _initialized = false;
   bool _isSavingWa = false;
@@ -38,11 +37,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _isSavingWa = true;
     });
     try {
+      final apiClient = context.read<ApiClient>();
       final authProvider = context.read<AuthProvider>();
-      await _apiClient.updateWaVisibility(value);
-      final updatedUser = await _apiClient.getCachedUser();
+      await apiClient.updateWaVisibility(value);
+      final current = authProvider.user;
+      if (current != null) {
+        final updatedUser = current.copyWith(waVisible: value);
+        await apiClient.saveCachedUser(updatedUser);
+        authProvider.updateUser(updatedUser);
+      }
       if (!mounted) return;
-      if (updatedUser != null) authProvider.updateUser(updatedUser);
       setState(() => _isSavingWa = false);
       AppSnackBar.success(
         context,
