@@ -14,7 +14,7 @@ import 'utils/app_theme.dart';
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
-  print('Background FCM: ${message.notification?.title}');
+  debugPrint('Background FCM: ${message.notification?.title}');
 }
 
 void main() async {

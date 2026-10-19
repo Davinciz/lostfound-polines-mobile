@@ -13,12 +13,12 @@ class FcmService {
     );
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      print('FCM Message: ${message.notification?.title}');
+      debugPrint('FCM Message: ${message.notification?.title}');
       _handleMessage(message);
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      print('FCM Message opened: ${message.data}');
+      debugPrint('FCM Message opened: ${message.data}');
       _handleMessage(message);
     });
   }
