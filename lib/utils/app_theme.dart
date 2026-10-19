@@ -9,6 +9,7 @@ class AppTheme {
   static const double radiusLg = 16; // bottom sheet, modal
 
   static ThemeData get lightTheme {
+    GoogleFonts.config.allowRuntimeFetching = false; // bundel lokal, tanpa jaringan
     final textTheme = _textTheme();
 
     return ThemeData(
