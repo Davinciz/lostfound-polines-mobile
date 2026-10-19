@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
@@ -73,9 +74,9 @@ class UploadService {
         if (status == 403 || status == 409) {
           continue;
         }
-        print('Rollback failed for $path: ${e.message}');
+        debugPrint('Rollback failed for $path: ${e.message}');
       } catch (e) {
-        print('Rollback failed for $path: $e');
+        debugPrint('Rollback failed for $path: $e');
       }
     }
   }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models/auth_response.dart';
@@ -13,7 +14,10 @@ import '../models/chat_message.dart';
 import '../utils/json_utils.dart';
 
 class ApiClient {
-  static const String baseUrl = 'https://campus.example.invalid/api';
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://campus.example.invalid/api',
+  );
 
   final Dio _dio;
   final FlutterSecureStorage _storage;
@@ -35,9 +39,19 @@ class ApiClient {
         ),
       ) {
     _dio.interceptors.add(AuthInterceptor(_storage));
-    _dio.interceptors.add(
-      LogInterceptor(requestBody: false, responseBody: true, error: true),
-    );
+    if (kDebugMode) {
+      // ponytail: log network only in debug; never print request headers.
+      _dio.interceptors.add(
+        LogInterceptor(
+          request: true,
+          requestHeader: false,
+          requestBody: false,
+          responseHeader: false,
+          responseBody: false,
+          error: true,
+        ),
+      );
+    }
   }
 
   // Auth
