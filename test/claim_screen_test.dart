@@ -1,14 +1,81 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
+import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
+import 'package:campus_lostfound_mobile/models/lost_report.dart';
+import 'package:campus_lostfound_mobile/screens/claim/claim_screen.dart';
+
+class _FakeApiClient extends ApiClient {
+  final List<({int page, int perPage, bool mine, String? status})> calls = [];
+  final Map<int, List<LostReport>> pages;
+  final int lastPage;
+
+  _FakeApiClient(this.pages, this.lastPage);
+
+  @override
+  Future<PaginatedResponse<LostReport>> getLostReports({
+    String? category,
+    String? status,
+    String? search,
+    int page = 1,
+    int perPage = 20,
+    bool mine = false,
+  }) async {
+    calls.add((page: page, perPage: perPage, mine: mine, status: status));
+    return PaginatedResponse<LostReport>(
+      data: pages[page] ?? const [],
+      currentPage: page,
+      lastPage: lastPage,
+      total: pages.values.fold(0, (n, l) => n + l.length),
+    );
+  }
+}
+
+LostReport _lost(String id, String reporterId, {String status = 'pending'}) =>
+    LostReport(
+      id: id,
+      reporterId: reporterId,
+      title: 'HP $id',
+      description: 'Hilang di kelas',
+      category: 'elektronik',
+      lostDate: DateTime(2024, 1, 2),
+      latitude: 0,
+      longitude: 0,
+      photoUrls: const [],
+      status: status == 'pending' ? ReportStatus.pending : ReportStatus.claimed,
+      createdAt: DateTime(2024, 1, 2),
+      updatedAt: DateTime(2024, 1, 2),
+    );
+
+final _found = FoundReport(
+  reporterId: 'penemu',
+  title: 'Dompet',
+  description: 'Ditemukan di kantin',
+  category: 'dompet',
+  foundDate: DateTime(2024, 1, 2),
+  latitude: 0,
+  longitude: 0,
+  photoUrls: const [],
+  status: FoundStatus.pending,
+  createdAt: DateTime(2024, 1, 2),
+  updatedAt: DateTime(2024, 1, 2),
+  id: 'fr-1',
+);
+
+Future<void> _pump(WidgetTester tester, ApiClient api) async {
+  await tester.pumpWidget(
+    Provider<ApiClient>.value(
+      value: api,
+      child: MaterialApp(home: ClaimScreen(foundReport: _found)),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
 void main() {
   group('ClaimScreen form validators', () {
-    // Catatan: widget test penuh (memuat ClaimScreen + dropdown) tidak
-    // memungkinkan tanpa dependency mocking untuk ApiClient/secure storage
-    // (backend asli akan dipanggil). Di sini hanya diuji logika validator
-    // alasan claim yang dipakai di ClaimScreen.
-    //
     // Validator yang dipakai di claim_screen.dart:
     //   if (v.isEmpty) return 'Alasan wajib diisi';
     //   if (v.length < 10) return 'Alasan minimal 10 karakter';
@@ -32,28 +99,54 @@ void main() {
     });
 
     test('alasan >= 10 karakter diterima', () {
-      expect(reasonValidator(' Barang ini milik saya, ciri-cirinya cocok '), isNull);
+      expect(reasonValidator(' Barang ini milik saya, ciri-cirinya cocok '),
+          isNull);
     });
   });
 
-  group('FoundReport untuk ClaimScreen', () {
-    test('foundReport wajib (required) - konstruktor non-null', () {
-      final report = FoundReport(
-        reporterId: 'u1',
-        title: 'Dompet',
-        description: 'Ditemukan di kantin',
-        category: 'dompet',
-        foundDate: DateTime.parse('2024-01-02T03:04:05Z'),
-        latitude: 0,
-        longitude: 0,
-        photoUrls: const ['http://example.com/a.jpg'],
-        status: FoundStatus.pending,
-        createdAt: DateTime.parse('2024-01-02T03:04:05Z'),
-        updatedAt: DateTime.parse('2024-01-02T03:04:05Z'),
-        id: 'fr-1',
+  group('ClaimScreen memuat laporan hilang milik sendiri', () {
+    testWidgets('memakai mine=1, status pending, per_page 50',
+        (tester) async {
+      final api = _FakeApiClient({
+        1: [_lost('a', 'me')],
+      }, 1);
+      await _pump(tester, api);
+
+      expect(api.calls, hasLength(1));
+      expect(api.calls.first.mine, isTrue);
+      expect(api.calls.first.status, 'pending');
+      expect(api.calls.first.perPage, 50);
+      await tester.tap(find.byType(DropdownButtonFormField<LostReport>));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('HP a'), findsWidgets);
+    });
+
+    testWidgets('mengambil semua halaman sampai lastPage', (tester) async {
+      final api = _FakeApiClient({
+        1: [_lost('a', 'me'), _lost('b', 'me')],
+        2: [_lost('c', 'me')],
+      }, 2);
+      await _pump(tester, api);
+
+      expect(api.calls.map((c) => c.page), [1, 2]);
+      await tester.tap(find.byType(DropdownButtonFormField<LostReport>));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('HP c'), findsWidgets);
+    });
+
+    testWidgets('tidak ada laporan pending -> arahkan ke form lapor hilang',
+        (tester) async {
+      final api = _FakeApiClient({1: const []}, 1);
+      await _pump(tester, api);
+
+      expect(
+        find.text('Kamu belum punya laporan hilang berstatus pending.'),
+        findsOneWidget,
       );
-      expect(report.id, 'fr-1');
-      expect(report.title, 'Dompet');
+      expect(
+        find.text('Belum lapor? Buat laporan hilang dulu'),
+        findsOneWidget,
+      );
     });
   });
 }

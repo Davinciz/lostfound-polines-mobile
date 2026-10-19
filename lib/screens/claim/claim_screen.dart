@@ -8,7 +8,6 @@ import '../../models/lost_report.dart';
 import '../../models/found_report.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
-import '../auth/auth_provider.dart';
 import '../laporan/lost_report_form_screen.dart';
 
 class ClaimScreen extends StatefulWidget {
@@ -24,7 +23,7 @@ class ClaimScreen extends StatefulWidget {
 }
 
 class _ClaimScreenState extends State<ClaimScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient;
 
   final _formKey = GlobalKey<FormState>();
   final _reasonController = TextEditingController();
@@ -38,6 +37,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
   @override
   void initState() {
     super.initState();
+    _apiClient = context.read<ApiClient>();
     _loadMyLostReports();
   }
 
@@ -47,8 +47,8 @@ class _ClaimScreenState extends State<ClaimScreen> {
     super.dispose();
   }
 
-  // Endpoint: GET /lost-reports?status=pending (tidak ada endpoint "laporan saya").
-  // Filter di sisi Flutter berdasarkan reporterId == id user yang sedang login.
+  // Endpoint: GET /lost-reports?mine=1&status=pending (scoped ke reporter).
+  // Backend membatasi per_page maks 50, jadi halaman diambil sampai habis.
   Future<void> _loadMyLostReports() async {
     setState(() {
       _isLoadingLost = true;
@@ -56,15 +56,23 @@ class _ClaimScreenState extends State<ClaimScreen> {
     });
 
     try {
-      final authProvider = context.read<AuthProvider>();
-      final userId = authProvider.user?.id ?? '';
-
-      final response = await _apiClient.getLostReports(status: 'pending');
-      final mine = response.data.where((r) => r.reporterId == userId).toList();
+      final all = <LostReport>[];
+      var page = 1;
+      while (true) {
+        final response = await _apiClient.getLostReports(
+          mine: true,
+          status: 'pending',
+          page: page,
+          perPage: 50,
+        );
+        all.addAll(response.data);
+        if (page >= response.lastPage) break;
+        page++;
+      }
 
       if (mounted) {
         setState(() {
-          _myLostReports = mine;
+          _myLostReports = all;
           _isLoadingLost = false;
         });
       }
