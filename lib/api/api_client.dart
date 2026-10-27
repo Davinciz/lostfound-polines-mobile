@@ -202,10 +202,7 @@ class ApiClient {
     if (foundReportId != null) data['found_report_id'] = foundReportId;
 
     final response = await _dio.post('/conversations', data: data);
-    return Conversation.fromJson(
-      response.data,
-      currentUserId: currentUserId,
-    );
+    return Conversation.fromJson(response.data, currentUserId: currentUserId);
   }
 
   Future<List<Conversation>> getConversations() async {
@@ -227,9 +224,7 @@ class ApiClient {
       '/conversations/$conversationId/messages',
       queryParameters: params,
     );
-    return (response.data as List)
-        .map((e) => ChatMessage.fromJson(e))
-        .toList();
+    return (response.data as List).map((e) => ChatMessage.fromJson(e)).toList();
   }
 
   Future<ChatMessage> sendMessage(String conversationId, String message) async {
