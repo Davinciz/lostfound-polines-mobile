@@ -71,6 +71,12 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Dipanggil interceptor saat 401 — reset state tanpa memanggil API.
+  void forceLogout() {
+    _user = null;
+    notifyListeners();
+  }
+
   String _getErrorMessage(dynamic e) {
     if (e is Exception) {
       return e.toString();

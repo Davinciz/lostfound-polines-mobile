@@ -21,11 +21,12 @@ class ApiClient {
 
   final Dio _dio;
   final FlutterSecureStorage _storage;
+  final VoidCallback? onSessionExpired;
 
   // Expose dio for services that need it (e.g., UploadService)
   Dio get dio => _dio;
 
-  ApiClient()
+  ApiClient({this.onSessionExpired})
     : _storage = const FlutterSecureStorage(),
       _dio = Dio(
         BaseOptions(
@@ -38,7 +39,7 @@ class ApiClient {
           },
         ),
       ) {
-    _dio.interceptors.add(AuthInterceptor(_storage));
+    _dio.interceptors.add(AuthInterceptor(_storage, onSessionExpired));
     if (kDebugMode) {
       // ponytail: log network only in debug; never print request headers.
       _dio.interceptors.add(
@@ -63,6 +64,8 @@ class ApiClient {
     final data = AuthResponse.fromJson(response.data);
     await _storage.write(key: 'auth_token', value: data.token);
     await _storage.write(key: 'user', value: jsonEncode(data.user.toJson()));
+    // Reset flag so parallel-401 guard works after next login
+    AuthInterceptor.resetLogoutFlag();
     return data;
   }
 
@@ -264,8 +267,12 @@ class ApiClient {
 
 class AuthInterceptor extends Interceptor {
   final FlutterSecureStorage _storage;
+  final VoidCallback? _onSessionExpired;
 
-  AuthInterceptor(this._storage);
+  /// Guard flag — mencegah logout ganda dari request paralel yang sama-sama 401.
+  static bool _isHandling401 = false;
+
+  AuthInterceptor(this._storage, this._onSessionExpired);
 
   @override
   void onRequest(
@@ -278,6 +285,26 @@ class AuthInterceptor extends Interceptor {
     }
     handler.next(options);
   }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) async {
+    final statusCode = err.response?.statusCode;
+    final path = err.requestOptions.path;
+
+    // 401 di endpoint selain /auth/google → expired session
+    if (statusCode == 401 && !path.contains('/auth/google')) {
+      if (!_isHandling401) {
+        _isHandling401 = true;
+        await _storage.delete(key: 'auth_token');
+        await _storage.delete(key: 'user');
+        _onSessionExpired?.call();
+      }
+    }
+    handler.next(err);
+  }
+
+  /// Reset flag setelah user berhasil login kembali.
+  static void resetLogoutFlag() => _isHandling401 = false;
 }
 
 class PaginatedResponse<T> {
