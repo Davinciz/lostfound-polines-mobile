@@ -6,15 +6,45 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'api/api_client.dart';
 import 'screens/auth/auth_provider.dart';
+import 'screens/auth/auth_screen.dart';
 import 'screens/auth/auth_wrapper.dart';
 import 'services/chat_service.dart';
 import 'utils/app_theme.dart';
+
+/// Global navigator key — dipakai AuthInterceptor untuk navigasi tanpa context.
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 // Top-level function untuk background FCM handler
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
   debugPrint('Background FCM: ${message.notification?.title}');
+}
+
+/// Dipanggil AuthInterceptor saat token expired (401 non-login).
+/// Hapus user di AuthProvider, navigasi ke AuthScreen, tampilkan pesan.
+void _handleSessionExpired() {
+  final context = navigatorKey.currentContext;
+  if (context == null) return;
+
+  // Reset AuthProvider state
+  try {
+    context.read<AuthProvider>().forceLogout();
+  } catch (_) {}
+
+  // Navigasi ke AuthScreen, hapus seluruh stack
+  navigatorKey.currentState?.pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => const AuthScreen()),
+    (_) => false,
+  );
+
+  // Tampilkan pesan
+  ScaffoldMessenger.of(navigatorKey.currentContext!).showSnackBar(
+    const SnackBar(
+      content: Text('Sesi berakhir, silakan login lagi'),
+      duration: Duration(seconds: 3),
+    ),
+  );
 }
 
 void main() async {
@@ -30,7 +60,7 @@ void main() async {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   }
 
-  final apiClient = ApiClient();
+  final apiClient = ApiClient(onSessionExpired: _handleSessionExpired);
   runApp(CampusLostFoundApp(apiClient: apiClient));
 }
 
@@ -55,6 +85,7 @@ class CampusLostFoundApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Campus Lost & Found',
         debugShowCheckedModeBanner: false,
+        navigatorKey: navigatorKey,
         theme: AppTheme.lightTheme,
         home: const AuthWrapper(),
       ),
