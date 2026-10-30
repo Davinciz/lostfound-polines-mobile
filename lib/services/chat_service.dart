@@ -121,17 +121,13 @@ class ChatService with WidgetsBindingObserver {
   }
 
   void _onEvent(PusherEvent event) {
-    debugPrint('🔔 Pusher event: ${event.eventName} on ${event.channelName}');
     if (event.eventName != _newMessageEvent) return;
     try {
       final data = jsonDecode(event.data) as Map<String, dynamic>;
-      debugPrint('🔔 Event data: ${event.data}');
       final message = ChatMessage.fromJson(data);
-      debugPrint('🔔 Parsed message: id=${message.id}, conversationId=${message.conversationId}');
       _messageController.add(message);
-      debugPrint('✅ Message added to stream');
     } catch (e) {
-      debugPrint('❌ Parse MessageSent error: $e');
+      debugPrint('Parse MessageSent error: $e');
     }
   }
 

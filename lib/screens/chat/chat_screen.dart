@@ -61,15 +61,9 @@ class _ChatScreenState extends State<ChatScreen> {
     // Subscribe first so messages arriving during the initial load are not
     // lost; dedup by id handles the overlap.
     await _chatService!.subscribe(widget.conversationId);
-    debugPrint('✅ Subscribed to conversation: ${widget.conversationId}');
     _messageSubscription = _chatService!.messageStream.listen((message) {
-      debugPrint('📨 messageStream received: id=${message.id}, conversationId=${message.conversationId}');
-      debugPrint('📨 widget.conversationId=${widget.conversationId}');
       if (message.conversationId == widget.conversationId) {
-        debugPrint('✅ conversationId match, calling _handleIncomingMessage');
         _handleIncomingMessage(message);
-      } else {
-        debugPrint('⚠️ conversationId mismatch, filtered out');
       }
     });
     _syncSubscription = _chatService!.syncStream.listen(_handleSyncedMessages);
@@ -118,16 +112,10 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _handleIncomingMessage(ChatMessage message) {
-    debugPrint('📥 _handleIncomingMessage: id=${message.id}, conversationId=${message.conversationId}');
-    if (_store.contains(message.id)) {
-      debugPrint('⚠️ Message already in store (dedup), skipping');
-      return;
-    }
-    debugPrint('✅ Adding message to store, current length=${_store.length}');
+    if (_store.contains(message.id)) return;
     setState(() {
       _store.merge([message]);
     });
-    debugPrint('✅ After merge, new length=${_store.length}');
     _scrollToBottom();
     if (message.senderId != _currentUserId) {
       _markMessageAsRead(message.id);
