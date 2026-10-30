@@ -221,26 +221,12 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
               children: [
                 Image.asset(
-                  'assets/images/logo/lostfound-icon.png',
-                  width: 32,
+                  'assets/images/logo/lostfound-logo-simple.png',
                   height: 32,
                   fit: BoxFit.contain,
                   semanticLabel: 'Campus Lost & Found',
                 ),
-                const SizedBox(width: 8),
-                RichText(
-            text: TextSpan(
-              style: Theme.of(context).textTheme.titleLarge,
-              children: const [
-                TextSpan(text: 'Campus '),
-                TextSpan(
-                  text: 'L&F',
-                  style: TextStyle(color: AppColors.accentYellow),
-                ),
-              ],
-            ),
-          ),
-          const Spacer(),
+                const Spacer(),
           IconButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
