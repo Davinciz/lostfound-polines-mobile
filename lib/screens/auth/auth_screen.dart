@@ -20,17 +20,13 @@ class _AuthScreenState extends State<AuthScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.search,
-                  size: 80,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Campus Lost & Found',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 8),
+                Image.asset(
+                                  'assets/images/logo/lostfound-logo-simple.png',
+                                  width: 260,
+                                  fit: BoxFit.contain,
+                                  semanticLabel: 'Campus Lost & Found',
+                                ),
+                                const SizedBox(height: 16),
                 Text(
                   'Laporkan barang hilang/ditemukan dengan mudah',
                   textAlign: TextAlign.center,

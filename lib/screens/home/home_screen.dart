@@ -219,20 +219,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
       child: Row(
-        children: [
-          RichText(
-            text: TextSpan(
-              style: Theme.of(context).textTheme.titleLarge,
-              children: const [
-                TextSpan(text: 'Campus '),
-                TextSpan(
-                  text: 'L&F',
-                  style: TextStyle(color: AppColors.accentYellow),
+              children: [
+                Image.asset(
+                  'assets/images/logo/lostfound-logo-simple.png',
+                  height: 32,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Campus Lost & Found',
                 ),
-              ],
-            ),
-          ),
-          const Spacer(),
+                const Spacer(),
           IconButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
