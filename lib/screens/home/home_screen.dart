@@ -219,8 +219,16 @@ class _HomeScreenState extends State<HomeScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
       child: Row(
-        children: [
-          RichText(
+              children: [
+                Image.asset(
+                  'assets/images/logo/lostfound-icon.png',
+                  width: 32,
+                  height: 32,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Campus Lost & Found',
+                ),
+                const SizedBox(width: 8),
+                RichText(
             text: TextSpan(
               style: Theme.of(context).textTheme.titleLarge,
               children: const [
