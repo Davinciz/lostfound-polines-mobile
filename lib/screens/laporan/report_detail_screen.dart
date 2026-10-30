@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
+import '../../models/lost_report.dart';
 import '../../models/user.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';

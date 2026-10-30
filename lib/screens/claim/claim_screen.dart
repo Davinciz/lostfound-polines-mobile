@@ -378,7 +378,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<dynamic>(
-          value: _selectedReport,
+          initialValue: _selectedReport,
           decoration: InputDecoration(
             hintText:
                 'Pilih laporan ${widget.foundReport != null ? 'hilang' : 'temuan'}',
