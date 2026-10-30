@@ -124,7 +124,8 @@ class ChatService with WidgetsBindingObserver {
     if (event.eventName != _newMessageEvent) return;
     try {
       final data = jsonDecode(event.data) as Map<String, dynamic>;
-      _messageController.add(ChatMessage.fromJson(data));
+      final message = ChatMessage.fromJson(data);
+      _messageController.add(message);
     } catch (e) {
       debugPrint('Parse MessageSent error: $e');
     }

@@ -113,7 +113,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _handleIncomingMessage(ChatMessage message) {
     if (_store.contains(message.id)) return;
-    setState(() => _store.merge([message]));
+    setState(() {
+      _store.merge([message]);
+    });
     _scrollToBottom();
     if (message.senderId != _currentUserId) {
       _markMessageAsRead(message.id);
