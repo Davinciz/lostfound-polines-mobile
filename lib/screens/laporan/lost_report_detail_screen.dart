@@ -10,6 +10,7 @@ class LostReportDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ReportDetailView(
+      lostReport: report,
       data: ReportDetailData(
         isLost: true,
         id: report.id,

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
+import '../../models/lost_report.dart';
 import '../../models/user.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
@@ -15,7 +16,6 @@ import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
 import '../chat/chat_screen.dart';
 import '../claim/claim_screen.dart';
-import 'lost_report_form_screen.dart';
 
 /// Data netral untuk [ReportDetailView], dibangun dari LostReport/FoundReport.
 class ReportDetailData {
@@ -60,8 +60,16 @@ class ReportDetailView extends StatefulWidget {
 
   /// Wajib untuk laporan ditemukan (dipakai [ClaimScreen]).
   final FoundReport? foundReport;
+  
+  /// Wajib untuk laporan hilang (dipakai [ClaimScreen]).
+  final LostReport? lostReport;
 
-  const ReportDetailView({super.key, required this.data, this.foundReport});
+  const ReportDetailView({
+    super.key,
+    required this.data,
+    this.foundReport,
+    this.lostReport,
+  });
 
   @override
   State<ReportDetailView> createState() => _ReportDetailViewState();
@@ -130,48 +138,25 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     }
   }
 
-  Future<void> _openClaim() async {
-    // Cek dulu apakah user punya laporan hilang (Design.md §5.9).
-    try {
-      final response = await _apiClient.getLostReports(mine: true);
-      if (!mounted) return;
-      if (response.data.isEmpty) {
-        final goToForm = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Buat laporan hilang dulu'),
-            content: const Text(
-              'Claim harus dikaitkan dengan laporan hilang milikmu. '
-              'Buat laporan hilang terlebih dahulu.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Nanti'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Buat Laporan'),
-              ),
-            ],
-          ),
-        );
-        if (goToForm == true && mounted) {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const LostReportFormScreen()),
-          );
-        }
-        return;
-      }
-    } catch (_) {
-      // Biarkan ClaimScreen yang menampilkan kondisi gagal muat.
-    }
-
+  Future<void> _openClaimForFound() async {
     final foundReport = widget.foundReport;
     if (!mounted || foundReport == null) return;
     final result = await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ClaimScreen(foundReport: foundReport),
+        builder: (_) => ClaimScreen.forFoundReport(foundReport),
+      ),
+    );
+    if (result == true && mounted) {
+      AppSnackBar.success(context, 'Data diperbarui');
+    }
+  }
+
+  Future<void> _openClaimForLost() async {
+    final lostReport = widget.lostReport;
+    if (!mounted || lostReport == null) return;
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ClaimScreen.forLostReport(lostReport),
       ),
     );
     if (result == true && mounted) {
@@ -189,7 +174,8 @@ class _ReportDetailViewState extends State<ReportDetailView> {
   Widget build(BuildContext context) {
     final photos = data.photoUrls;
     final steps = reportTimeline(data.status);
-    final canClaim = !data.isLost && !_isOwner && data.status == 'pending';
+    final canClaimFound = !data.isLost && !_isOwner && data.status == 'pending';
+    final canClaimLost = data.isLost && !_isOwner && data.status == 'pending';
     final whatsapp = data.reporter?.whatsapp;
     final showWhatsApp = data.reporter?.waVisible == true &&
         whatsapp != null &&
@@ -318,7 +304,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           ),
         ],
       ),
-      bottomNavigationBar: _isOwner ? null : _buildBottomBar(canClaim, showWhatsApp),
+      bottomNavigationBar: _isOwner ? null : _buildBottomBar(canClaimFound, canClaimLost, showWhatsApp),
     );
   }
 
@@ -477,7 +463,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     ];
   }
 
-  Widget _buildBottomBar(bool canClaim, bool showWhatsApp) {
+  Widget _buildBottomBar(bool canClaimFound, bool canClaimLost, bool showWhatsApp) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: const BoxDecoration(
@@ -514,11 +500,26 @@ class _ReportDetailViewState extends State<ReportDetailView> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: canClaim ? _openClaim : null,
+                  onPressed: canClaimFound ? _openClaimForFound : null,
                   icon: const Icon(Icons.assignment_ind, size: 18),
                   label: Text(
-                    canClaim
-                        ? 'Ajukan Claim'
+                    canClaimFound
+                        ? 'Ini Barangku'
+                        : 'Status: ${AppColors.reportStatusLabels[data.status] ?? data.status}',
+                  ),
+                ),
+              ),
+            ],
+            if (data.isLost) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: canClaimLost ? _openClaimForLost : null,
+                  icon: const Icon(Icons.assignment_ind, size: 18),
+                  label: Text(
+                    canClaimLost
+                        ? 'Aku Menemukan Barang Ini'
                         : 'Status: ${AppColors.reportStatusLabels[data.status] ?? data.status}',
                   ),
                 ),

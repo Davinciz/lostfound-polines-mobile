@@ -44,8 +44,8 @@ enum ClaimStatus {
 
 class Claim {
   final String id;
-  final String lostReportId;
-  final String foundReportId;
+  final String? lostReportId;
+  final String? foundReportId;
   final String claimantId;
   final ClaimStatus status;
   final String reason;
@@ -61,8 +61,8 @@ class Claim {
 
   Claim({
     this.id = '',
-    required this.lostReportId,
-    required this.foundReportId,
+    this.lostReportId,
+    this.foundReportId,
     this.claimantId = '',
     required this.status,
     required this.reason,
@@ -81,8 +81,8 @@ class Claim {
   factory Claim.fromJson(Map<String, dynamic> json) {
     return Claim(
       id: json['id'] as String? ?? '',
-      lostReportId: json['lost_report_id'] as String? ?? '',
-      foundReportId: json['found_report_id'] as String? ?? '',
+      lostReportId: json['lost_report_id'] as String?,
+      foundReportId: json['found_report_id'] as String?,
       claimantId: json['claimant_id'] as String? ?? '',
       status: json['status'] != null
           ? ClaimStatus.fromJson(json['status'] as String)
@@ -113,12 +113,9 @@ class Claim {
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'lost_report_id': lostReportId,
-      'found_report_id': foundReportId,
-      'claimant_id': claimantId,
-      'reason': reason,
-      'status': status.toJson(),
-    };
+    final map = <String, dynamic>{'reason': reason};
+    if (lostReportId != null) map['lost_report_id'] = lostReportId;
+    if (foundReportId != null) map['found_report_id'] = foundReportId;
+    return map;
   }
 }
