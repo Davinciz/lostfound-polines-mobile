@@ -1,0 +1,121 @@
+import 'package:flutter/material.dart';
+
+import '../models/conversation.dart';
+import '../utils/app_colors.dart';
+
+class ChatReportReferenceCard extends StatelessWidget {
+  final ConversationReport reference;
+  final VoidCallback? onTap;
+  const ChatReportReferenceCard({
+    super.key,
+    required this.reference,
+    this.onTap,
+  });
+
+  Widget _placeholder() => const ColoredBox(
+    color: AppColors.photoPlaceholder,
+    child: Center(
+      child: Icon(Icons.image_outlined, color: AppColors.textSecondary),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+    child: Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(32),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: reference.photoUrl?.isNotEmpty == true
+                      ? Image.network(
+                          reference.photoUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _placeholder(),
+                        )
+                      : _placeholder(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.accentYellow,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            reference.isLost ? 'Hilang' : 'Ditemukan',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        if (reference.code?.isNotEmpty == true)
+                          Text(
+                            reference.code!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      reference.title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      reference.location?.trim().isNotEmpty == true
+                          ? reference.location!
+                          : 'Lokasi tidak diketahui',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../models/conversation.dart';
@@ -17,7 +18,7 @@ class ConversationListScreen extends StatefulWidget {
 }
 
 class ConversationListScreenState extends State<ConversationListScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient = context.read<ApiClient>();
   List<Conversation> _conversations = [];
   bool _isLoading = true;
   bool _isRefreshing = false;
@@ -247,6 +248,7 @@ class ConversationListScreenState extends State<ConversationListScreen> {
                                   builder: (_) => ChatScreen(
                                     conversationId: conversation.id,
                                     otherUser: conversation.otherUser,
+                                    reportContext: conversation.reportContext,
                                   ),
                                 ),
                               ).then((_) => _loadConversations());

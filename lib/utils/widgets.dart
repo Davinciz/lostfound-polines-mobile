@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../utils/app_colors.dart';
 import '../utils/time_ago.dart';
-import '../screens/laporan/lost_report_form_screen.dart';
-import '../screens/laporan/found_report_form_screen.dart';
+import '../screens/laporan/report_form_screen.dart';
 
 class AppSnackBar {
   static void show({
@@ -17,15 +17,17 @@ class AppSnackBar {
         backgroundColor: backgroundColor ?? AppColors.text,
         duration: duration,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
   }
 
   static void success(BuildContext context, String message) {
-    show(context: context, message: message, backgroundColor: AppColors.success);
+    show(
+      context: context,
+      message: message,
+      backgroundColor: AppColors.success,
+    );
   }
 
   static void error(BuildContext context, String message) {
@@ -33,7 +35,11 @@ class AppSnackBar {
   }
 
   static void info(BuildContext context, String message) {
-    show(context: context, message: message, backgroundColor: AppColors.primary);
+    show(
+      context: context,
+      message: message,
+      backgroundColor: AppColors.primary,
+    );
   }
 }
 
@@ -95,7 +101,8 @@ class CategoryChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.primary : AppColors.surface,
@@ -254,7 +261,7 @@ class ReportTypeLabel extends StatelessWidget {
       isLost ? 'KEHILANGAN' : 'MENEMUKAN',
       style: TextStyle(
         color: color,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.bold,
         letterSpacing: 0.5,
       ),
@@ -299,7 +306,7 @@ class InitialsAvatar extends StatelessWidget {
         style: TextStyle(
           color: AppColors.onPrimary,
           fontWeight: FontWeight.w600,
-          fontSize: size * 0.38,
+          fontSize: (size * 0.38).clamp(12, 40).toDouble(),
         ),
       ),
     );
@@ -364,15 +371,11 @@ class EmptyState extends StatelessWidget {
               Text(
                 message!,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: AppColors.textSecondary),
               ),
             ],
-            if (action != null) ...[
-              const SizedBox(height: 16),
-              action!,
-            ],
+            if (action != null) ...[const SizedBox(height: 16), action!],
           ],
         ),
       ),
@@ -440,10 +443,7 @@ class ReportCard extends StatelessWidget {
                     ),
                     if (code != null) ...[
                       const SizedBox(height: 2),
-                      Text(
-                        code!,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      Text(code!, style: Theme.of(context).textTheme.bodySmall),
                     ],
                     const SizedBox(height: 4),
                     ReportTypeLabel(isLost: isLost),
@@ -509,62 +509,6 @@ class ReportCard extends StatelessWidget {
   }
 }
 
-/// Bottom sheet pilihan jenis laporan (Design.md §5.6, radius 16).
-Future<void> showLaporSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 4),
-          ListTile(
-            leading: const CircleAvatar(
-              backgroundColor: AppColors.warningSoft,
-              child: Icon(Icons.looks_one, color: AppColors.warning),
-            ),
-            title: const Text('Barang Hilang'),
-            subtitle: const Text('Lapor barang yang hilang'),
-            onTap: () {
-              Navigator.pop(ctx);
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const LostReportFormScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const CircleAvatar(
-              backgroundColor: AppColors.successSoft,
-              child: Icon(Icons.looks_two, color: AppColors.success),
-            ),
-            title: const Text('Barang Ditemukan'),
-            subtitle: const Text('Lapor barang yang ditemukan'),
-            onTap: () {
-              Navigator.pop(ctx);
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const FoundReportFormScreen(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    ),
-  );
-}
+/// Open the existing unified form; report type is selected inside the form.
+Future<void> openReportForm(BuildContext context) => Navigator.of(context)
+    .push<void>(MaterialPageRoute(builder: (_) => const ReportFormScreen()));

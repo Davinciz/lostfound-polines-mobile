@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../api/api_client.dart';
 import '../../services/chat_service.dart';
 import '../../services/fcm_service.dart';
-import '../../utils/app_colors.dart';
+import '../../widgets/figcraft_components.dart';
 import '../../utils/widgets.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
@@ -96,112 +97,14 @@ class _MainTabScreenState extends State<MainTabScreen> {
 
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _screens),
-      floatingActionButton: keyboardOpen
+      bottomNavigationBar: keyboardOpen
           ? null
-          : FloatingActionButton(
-              onPressed: () => showLaporSheet(context),
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
-              shape: const CircleBorder(),
-              child: const Icon(Icons.add),
+          : AppBottomNav(
+              selectedIndex: _currentIndex,
+              unreadCount: _unreadChat,
+              onSelect: _selectTab,
+              onReport: () => openReportForm(context),
             ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        color: AppColors.surface,
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 6,
-        height: 64,
-        padding: EdgeInsets.zero,
-        child: Row(
-          children: [
-            _NavItem(
-              icon: Icons.home_outlined,
-              activeIcon: Icons.home,
-              label: 'Beranda',
-              active: _currentIndex == 0,
-              onTap: () => _selectTab(0),
-            ),
-            _NavItem(
-              icon: Icons.search_outlined,
-              activeIcon: Icons.search,
-              label: 'Cari',
-              active: _currentIndex == 1,
-              onTap: () => _selectTab(1),
-            ),
-            const SizedBox(width: 56), // ruang FAB tengah
-            _NavItem(
-              icon: Icons.chat_bubble_outline,
-              activeIcon: Icons.chat_bubble,
-              label: 'Chat',
-              active: _currentIndex == 2,
-              badge: _unreadChat,
-              onTap: () => _selectTab(2),
-            ),
-            _NavItem(
-              icon: Icons.person_outline,
-              activeIcon: Icons.person,
-              label: 'Profil',
-              active: _currentIndex == 3,
-              onTap: () => _selectTab(3),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final bool active;
-  final int badge;
-  final VoidCallback onTap;
-
-  const _NavItem({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-    this.badge = 0,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = active ? AppColors.primary : AppColors.textSecondary;
-    final iconWidget = Icon(active ? activeIcon : icon, color: color, size: 24);
-
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              badge > 0
-                  ? Badge.count(
-                      count: badge,
-                      backgroundColor: AppColors.accentYellow,
-                      textColor: AppColors.primary,
-                      child: iconWidget,
-                    )
-                  : iconWidget,
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 11,
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
