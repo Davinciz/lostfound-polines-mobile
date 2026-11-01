@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -181,6 +182,38 @@ class ApiClient {
 
   Future<Claim> createClaim(Claim data) async {
     final response = await _dio.post('/claims', data: data.toJson());
+    return Claim.fromJson(response.data);
+  }
+
+  Future<Claim> acceptClaim(String id) async {
+    final response = await _dio.post('/claims/$id/accept');
+    return Claim.fromJson(response.data);
+  }
+
+  Future<Claim> rejectClaim(String id, String reason) async {
+    final response = await _dio.post(
+      '/claims/$id/reject',
+      data: {'reason': reason},
+    );
+    return Claim.fromJson(response.data);
+  }
+
+  Future<Claim> withdrawClaim(String id, String reason) async {
+    final response = await _dio.post(
+      '/claims/$id/withdraw',
+      data: {'reason': reason},
+    );
+    return Claim.fromJson(response.data);
+  }
+
+  Future<Claim> markTransferred(String id, File proofPhoto) async {
+    final response = await _dio.patch(
+      '/claims/$id/mark-transferred',
+      data: FormData.fromMap({
+        'proof_photo': await MultipartFile.fromFile(proofPhoto.path),
+      }),
+      options: Options(contentType: 'multipart/form-data'),
+    );
     return Claim.fromJson(response.data);
   }
 

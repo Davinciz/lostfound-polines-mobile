@@ -3,6 +3,7 @@ import 'chat_message.dart';
 
 class Conversation {
   final String id;
+  final String? claimId;
   final User otherUser;
   final ChatMessage? lastMessage;
   final ConversationReport? reportContext;
@@ -12,6 +13,7 @@ class Conversation {
 
   Conversation({
     required this.id,
+    this.claimId,
     required this.otherUser,
     this.lastMessage,
     this.reportContext,
@@ -55,6 +57,7 @@ class Conversation {
 
     return Conversation(
       id: json['id'] as String? ?? '',
+      claimId: json['claim_id'] is String ? json['claim_id'] : null,
       reportContext: ConversationReport.tryParse(json['report_context']),
       otherUser:
           other ?? User(id: '', name: 'Unknown', email: 'unknown@example.invalid'),

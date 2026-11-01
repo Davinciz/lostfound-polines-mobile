@@ -6,18 +6,23 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/chat_message.dart';
+import '../../models/claim.dart';
+import '../../widgets/claim_actions.dart';
+import '../../utils/api_error.dart';
 import '../../models/user.dart';
 import '../../models/conversation.dart';
 import '../../services/chat_service.dart';
 import '../../services/message_store.dart';
 import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
+import '../claim/claim_detail_screen.dart';
 import '../../widgets/chat_report_reference.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
+  final String? claimId;
   final User otherUser;
   final ConversationReport? reportContext;
 
@@ -26,6 +31,7 @@ class ChatScreen extends StatefulWidget {
     required this.conversationId,
     required this.otherUser,
     this.reportContext,
+    this.claimId,
   });
 
   @override
@@ -48,6 +54,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   ConversationReport? _reportContext;
   bool _openingReport = false;
+  Claim? _claim;
+  String? _claimError;
 
   bool _isLoading = true;
   bool _isSending = false;
@@ -64,6 +72,21 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollController.addListener(_onScroll);
     _reportContext = widget.reportContext;
     _initialize();
+    if (widget.claimId != null) _loadClaim();
+  }
+
+  Future<void> _loadClaim() async {
+    try {
+      final claim = await _apiClient.getClaim(widget.claimId!);
+      if (mounted) {
+        setState(() {
+          _claim = claim;
+          _claimError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _claimError = apiErrorMessage(e));
+    }
   }
 
   Future<void> _openReport() async {
@@ -318,6 +341,21 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          if (_claim != null)
+            IconButton(
+              tooltip: 'Detail Claim',
+              icon: const Icon(Icons.assignment_outlined),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ClaimDetailScreen(claim: _claim!),
+                  ),
+                );
+                if (mounted) await _loadClaim();
+              },
+            ),
+        ],
         title: Row(
           children: [
             CircleAvatar(
@@ -347,6 +385,28 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       body: Column(
         children: [
+          if (_claim != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: ClaimActions(
+                  claim: _claim!,
+                  userId: _currentUserId,
+                  api: _apiClient,
+                  onReloaded: (fresh) => setState(() => _claim = fresh),
+                ),
+              ),
+            ),
+          if (_claimError != null)
+            ListTile(
+              title: Text(_claimError!),
+              trailing: IconButton(
+                tooltip: 'Muat ulang claim',
+                onPressed: _loadClaim,
+                icon: const Icon(Icons.refresh),
+              ),
+            ),
           if (_reportContext != null)
             ChatReportReferenceCard(
               reference: _reportContext!,
