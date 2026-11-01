@@ -7,9 +7,9 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'api/api_client.dart';
 import 'screens/auth/auth_provider.dart';
 import 'screens/auth/auth_screen.dart';
-import 'screens/auth/auth_wrapper.dart';
 import 'services/chat_service.dart';
 import 'utils/app_theme.dart';
+import 'screens/auth/intro_screen.dart';
 
 /// Global navigator key — dipakai AuthInterceptor untuk navigasi tanpa context.
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -87,7 +87,7 @@ class CampusLostFoundApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
         theme: AppTheme.lightTheme,
-        home: const AuthWrapper(),
+        home: const IntroScreen(),
       ),
     );
   }
