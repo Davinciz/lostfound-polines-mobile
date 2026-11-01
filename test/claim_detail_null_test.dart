@@ -4,21 +4,22 @@ import 'package:provider/provider.dart';
 
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/claim.dart';
+import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/claim/claim_detail_screen.dart';
 
 void main() {
-  testWidgets('ClaimDetailScreen dengan kedua laporan null tidak crash',
-      (tester) async {
-    final claim = Claim(
-      id: 'c-1',
-      reason: 'Test',
-      status: ClaimStatus.pending,
-    );
+  testWidgets('ClaimDetailScreen dengan kedua laporan null tidak crash', (
+    tester,
+  ) async {
+    final claim = Claim(id: 'c-1', reason: 'Test', status: ClaimStatus.pending);
 
     await tester.pumpWidget(
       Provider<ApiClient>.value(
         value: ApiClient(),
-        child: MaterialApp(home: ClaimDetailScreen(claim: claim)),
+        child: ChangeNotifierProvider(
+          create: (_) => AuthProvider(ApiClient()),
+          child: MaterialApp(home: ClaimDetailScreen(claim: claim)),
+        ),
       ),
     );
 
@@ -26,8 +27,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ClaimDetailScreen dengan satu sisi null tidak crash',
-      (tester) async {
+  testWidgets('ClaimDetailScreen dengan satu sisi null tidak crash', (
+    tester,
+  ) async {
     final claim = Claim(
       id: 'c-2',
       foundReportId: 'fr-1',
@@ -38,7 +40,10 @@ void main() {
     await tester.pumpWidget(
       Provider<ApiClient>.value(
         value: ApiClient(),
-        child: MaterialApp(home: ClaimDetailScreen(claim: claim)),
+        child: ChangeNotifierProvider(
+          create: (_) => AuthProvider(ApiClient()),
+          child: MaterialApp(home: ClaimDetailScreen(claim: claim)),
+        ),
       ),
     );
 

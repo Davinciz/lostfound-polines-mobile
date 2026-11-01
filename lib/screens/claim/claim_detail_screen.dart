@@ -6,6 +6,8 @@ import '../../api/api_client.dart';
 import '../../models/claim.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../utils/api_error.dart';
+import '../../widgets/claim_actions.dart';
 import '../auth/auth_provider.dart';
 import '../chat/chat_screen.dart';
 
@@ -20,10 +22,11 @@ class ClaimDetailScreen extends StatefulWidget {
 }
 
 class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient = context.read<ApiClient>();
+  late Claim _claim = widget.claim;
   bool _isOpeningChat = false;
 
-  Claim get claim => widget.claim;
+  Claim get claim => _claim;
 
   Future<void> _openChat() async {
     if (_isOpeningChat) return;
@@ -35,17 +38,20 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
         currentUserId: currentUserId,
       );
       if (!mounted) return;
-      Navigator.of(context).push(
+      await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => ChatScreen(
             conversationId: conversation.id,
+            claimId: claim.id,
             otherUser: conversation.otherUser,
             reportContext: conversation.reportContext,
           ),
         ),
       );
+      final fresh = await _apiClient.getClaim(claim.id);
+      if (mounted) setState(() => _claim = fresh);
     } catch (e) {
-      if (mounted) AppSnackBar.error(context, 'Gagal membuka chat: $e');
+      if (mounted) AppSnackBar.error(context, apiErrorMessage(e));
     } finally {
       if (mounted) setState(() => _isOpeningChat = false);
     }
@@ -55,13 +61,11 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
   Widget build(BuildContext context) {
     final found = claim.foundReport;
     final lost = claim.lostReport;
-    final photo = found?.photoUrls.isNotEmpty == true
-        ? found!.photoUrls.first
-        : (lost?.photoUrls.isNotEmpty == true ? lost!.photoUrls.first : null);
-    final title = found?.title ?? lost?.title ?? 'Barang';
-    final code = found?.id.isNotEmpty == true ? found!.id : lost?.id;
+    final photos = claim.targetsFound ? found?.photoUrls : lost?.photoUrls;
+    final photo = photos?.isNotEmpty == true ? photos!.first : null;
+    final title = (claim.targetsFound ? found?.title : lost?.title) ?? 'Barang';
+    final code = claim.targetsFound ? found?.code : lost?.code;
     final createdAt = claim.createdAt ?? DateTime.now();
-    final isRejected = claim.status == ClaimStatus.rejected;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Claim')),
@@ -133,7 +137,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                   ?.copyWith(color: AppColors.textSecondary),
             ),
           ],
-          if (isRejected && claim.adminNote != null) ...[
+          if (claim.rejectedByAdmin) ...[
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -161,8 +165,12 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             icon: const Icon(Icons.chat_bubble_outline, size: 18),
             label: const Text('Buka Chat'),
           ),
-          // TODO(ui-gap): tombol "Barang Sudah Diserahkan" dan "Batalkan Claim"
-          // menunggu endpoint Claim Dua Arah.
+          ClaimActions(
+            claim: claim,
+            userId: context.watch<AuthProvider>().user?.id,
+            api: _apiClient,
+            onReloaded: (fresh) => setState(() => _claim = fresh),
+          ),
           if (claim.transferredAt != null) ...[
             const SizedBox(height: 24),
             Text(

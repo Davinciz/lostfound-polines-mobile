@@ -247,6 +247,7 @@ class ConversationListScreenState extends State<ConversationListScreen> {
                                 MaterialPageRoute(
                                   builder: (_) => ChatScreen(
                                     conversationId: conversation.id,
+                                    claimId: conversation.claimId,
                                     otherUser: conversation.otherUser,
                                     reportContext: conversation.reportContext,
                                   ),

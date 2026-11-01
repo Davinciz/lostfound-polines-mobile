@@ -119,6 +119,7 @@ void main() {
                 data: [
                   {
                     'id': 'conversation-one',
+                    'claim_id': 'claim-one',
                     'other_user': {'id': 'other', 'name': 'Pelapor'},
                     'report_context': {
                       'id': 'report-one',
@@ -129,6 +130,24 @@ void main() {
                     },
                   },
                 ],
+              ),
+            );
+          } else if (options.path == '/claims/claim-one') {
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'id': 'claim-one',
+                  'claimant_id': 'other',
+                  'status': 'pending',
+                  'reason': 'Cocok',
+                  'found_report': {
+                    'id': 'report-one',
+                    'reporter_id': 'user-one',
+                    'title': reference.title,
+                  },
+                },
               ),
             );
           } else {
@@ -303,6 +322,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ChatScreen), findsOneWidget);
     expect(find.text(reference.title), findsOneWidget);
+    expect(find.text('Cocok'), findsOneWidget);
+    expect(find.byTooltip('Detail Claim'), findsOneWidget);
+    expect(
+      tester.widget<ChatScreen>(find.byType(ChatScreen)).claimId,
+      'claim-one',
+    );
     expect(tester.takeException(), isNull);
   });
 }

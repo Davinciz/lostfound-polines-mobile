@@ -6,7 +6,6 @@ import '../../api/api_client.dart';
 import '../../models/claim.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
-import '../auth/auth_provider.dart';
 import 'claim_detail_screen.dart';
 
 /// Claim Saya (Design.md §5.12).
@@ -18,7 +17,7 @@ class MyClaimsScreen extends StatefulWidget {
 }
 
 class _MyClaimsScreenState extends State<MyClaimsScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient = context.read<ApiClient>();
   List<Claim> _claims = [];
   bool _isLoading = true;
   String? _error;
@@ -35,17 +34,10 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
       _error = null;
     });
     try {
-      final userId = context.read<AuthProvider>().user?.id ?? '';
       final response = await _apiClient.getClaims();
       if (!mounted) return;
       setState(() {
-        // ponytail: backend /claims bisa mengembalikan semua claim; filter
-        // milik sendiri di klien. Hapus filter bila endpoint sudah scoped.
-        _claims = userId.isEmpty
-            ? response.data
-            : response.data
-                .where((c) => c.claimantId.isEmpty || c.claimantId == userId)
-                .toList();
+        _claims = response.data;
         _isLoading = false;
       });
     } catch (_) {
@@ -61,10 +53,7 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Claim Saya')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: _buildBody(),
-      ),
+      body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
     );
   }
 
@@ -100,7 +89,7 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
           EmptyState(
             icon: Icons.assignment_outlined,
             title: 'Belum ada claim',
-            message: 'Claim yang kamu ajukan akan tampil di sini.',
+            message: 'Claim yang kamu ajukan atau terima akan tampil di sini.',
           ),
         ],
       );
@@ -112,11 +101,14 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, i) => _ClaimCard(
         claim: _claims[i],
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ClaimDetailScreen(claim: _claims[i]),
-          ),
-        ),
+        onTap: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ClaimDetailScreen(claim: _claims[i]),
+            ),
+          );
+          if (mounted) _load();
+        },
       ),
     );
   }
@@ -132,11 +124,11 @@ class _ClaimCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final found = claim.foundReport;
     final lost = claim.lostReport;
-    final photo = found?.photoUrls.isNotEmpty == true
-        ? found!.photoUrls.first
-        : (lost?.photoUrls.isNotEmpty == true ? lost!.photoUrls.first : null);
-    final title = found?.title ?? lost?.title ?? 'Barang';
-    final date = DateFormat('dd MMM yyyy').format(claim.createdAt ?? DateTime.now());
+    final photos = claim.targetsFound ? found?.photoUrls : lost?.photoUrls;
+    final photo = photos?.isNotEmpty == true ? photos!.first : null;
+    final title = (claim.targetsFound ? found?.title : lost?.title) ?? 'Barang';
+    final date = DateFormat('dd MMM yyyy')
+        .format(claim.createdAt ?? DateTime.now());
 
     return InkWell(
       onTap: onTap,
@@ -177,10 +169,7 @@ class _ClaimCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    date,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  Text(date, style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),
