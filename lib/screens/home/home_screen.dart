@@ -300,19 +300,19 @@ class _HomeScreenState extends State<HomeScreen> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 24),
         children: [
-          FilterChipPill(
+          _FeedTab(
             label: 'Terbaru',
             selected: _filter == 'all',
             onTap: () => setState(() => _filter = 'all'),
           ),
           const SizedBox(width: 8),
-          FilterChipPill(
+          _FeedTab(
             label: 'Hilang',
             selected: _filter == 'lost',
             onTap: () => setState(() => _filter = 'lost'),
           ),
           const SizedBox(width: 8),
-          FilterChipPill(
+          _FeedTab(
             label: 'Ditemukan',
             selected: _filter == 'found',
             onTap: () => setState(() => _filter = 'found'),
@@ -398,13 +398,14 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, row) {
-          if (row == 0)
+          if (row == 0) {
             return Reveal(
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 22),
                 child: card(items.first, featured: true),
               ),
             );
+          }
           final index = 1 + (row - 1) * 2;
           return Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -453,4 +454,47 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _FeedTab extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _FeedTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+              color: selected ? AppColors.text : AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 7),
+          AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            height: 3,
+            width: selected ? 54 : 0,
+            decoration: BoxDecoration(
+              color: AppColors.accentYellow,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

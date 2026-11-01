@@ -575,9 +575,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                           ? (data.isLost
                                 ? 'Aku Menemukan Barang Ini'
                                 : 'Ajukan Claim')
-                          : 'Status: ' +
-                                (AppColors.reportStatusLabels[data.status] ??
-                                    data.status),
+                          : 'Status: ${AppColors.reportStatusLabels[data.status] ?? data.status}',
                       textAlign: TextAlign.center,
                     ),
                   ),
