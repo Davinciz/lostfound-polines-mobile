@@ -207,9 +207,10 @@ class ApiClient {
   }
 
   Future<Claim> markTransferred(String id, File proofPhoto) async {
-    final response = await _dio.patch(
+    final response = await _dio.post(
       '/claims/$id/mark-transferred',
       data: FormData.fromMap({
+        '_method': 'PATCH',
         'proof_photo': await MultipartFile.fromFile(proofPhoto.path),
       }),
       options: Options(contentType: 'multipart/form-data'),
