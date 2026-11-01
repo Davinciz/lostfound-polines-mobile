@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
@@ -6,6 +7,7 @@ import '../../models/lost_report.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
+import '../../widgets/app_logo.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 import '../profil/notification_screen.dart';
@@ -80,7 +82,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient = context.read<ApiClient>();
 
   /// Nilai chip terpilih: 'all', 'lost', 'found', atau key kategori.
   String _filter = 'all';
@@ -162,8 +164,12 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Gabungkan kedua sumber, urutkan created_at terbaru, lalu terapkan filter.
   List<_HomeItem> get _items {
     final all = <_HomeItem>[
-      ..._lostReports.map(_HomeItem.fromLost),
-      ..._foundReports.map(_HomeItem.fromFound),
+      ..._lostReports
+          .where((r) => r.status.toJson() == 'pending')
+          .map(_HomeItem.fromLost),
+      ..._foundReports
+          .where((r) => r.status.toJson() == 'pending')
+          .map(_HomeItem.fromFound),
     ];
     all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -213,13 +219,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       children: [
                         const Expanded(
-                          child: Text(
-                            'Polines · Lost&Found',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: AppLogo(),
                           ),
                         ),
                         IconButton.filledTonal(
@@ -378,7 +380,7 @@ class _HomeScreenState extends State<HomeScreen> {
           title: 'Belum ada laporan',
           message: 'Lapor barang hilang atau ditemukan untuk memulai',
           action: ElevatedButton(
-            onPressed: () => showLaporSheet(context),
+            onPressed: () => openReportForm(context),
             child: const Text('Buat Laporan'),
           ),
         );

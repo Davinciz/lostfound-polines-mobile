@@ -5,6 +5,7 @@ class Conversation {
   final String id;
   final User otherUser;
   final ChatMessage? lastMessage;
+  final ConversationReport? reportContext;
   final int unreadCount;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -13,6 +14,7 @@ class Conversation {
     required this.id,
     required this.otherUser,
     this.lastMessage,
+    this.reportContext,
     required this.unreadCount,
     required this.createdAt,
     required this.updatedAt,
@@ -53,8 +55,9 @@ class Conversation {
 
     return Conversation(
       id: json['id'] as String? ?? '',
-      otherUser: other ??
-          User(id: '', name: 'Unknown', email: 'unknown@example.invalid'),
+      reportContext: ConversationReport.tryParse(json['report_context']),
+      otherUser:
+          other ?? User(id: '', name: 'Unknown', email: 'unknown@example.invalid'),
       lastMessage: json['last_message'] != null
           ? ChatMessage.fromJson(json['last_message'] as Map<String, dynamic>)
           : null,
@@ -65,6 +68,45 @@ class Conversation {
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'] as String).toLocal()
           : DateTime.now(),
+    );
+  }
+}
+
+/// Minimal server-provided reference to the report this conversation concerns.
+class ConversationReport {
+  final String id;
+  final bool isLost;
+  final String title;
+  final String? code;
+  final String? location;
+  final String? photoUrl;
+
+  const ConversationReport({
+    required this.id,
+    required this.isLost,
+    required this.title,
+    this.code,
+    this.location,
+    this.photoUrl,
+  });
+
+  static ConversationReport? tryParse(dynamic value) {
+    if (value is! Map ||
+        value['id'] is! String ||
+        (value['id'] as String).isEmpty ||
+        value['title'] is! String ||
+        !['lost', 'found'].contains(value['type'])) {
+      return null;
+    }
+    return ConversationReport(
+      id: value['id'],
+      isLost: value['type'] == 'lost',
+      title: value['title'],
+      code: value['code'] is String ? value['code'] : null,
+      location: value['location_name'] is String
+          ? value['location_name']
+          : null,
+      photoUrl: value['photo_url'] is String ? value['photo_url'] : null,
     );
   }
 }

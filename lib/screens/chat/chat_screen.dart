@@ -1,23 +1,31 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
 import '../../api/api_client.dart';
 import '../../models/chat_message.dart';
 import '../../models/user.dart';
+import '../../models/conversation.dart';
 import '../../services/chat_service.dart';
 import '../../services/message_store.dart';
 import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
+import '../../widgets/chat_report_reference.dart';
+import '../laporan/found_report_detail_screen.dart';
+import '../laporan/lost_report_detail_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
   final User otherUser;
+  final ConversationReport? reportContext;
 
   const ChatScreen({
     super.key,
     required this.conversationId,
     required this.otherUser,
+    this.reportContext,
   });
 
   @override
@@ -25,7 +33,7 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient = context.read<ApiClient>();
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
@@ -37,6 +45,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Message ids already PATCHed in this session, to avoid resending.
   final Set<String> _readSent = {};
+
+  ConversationReport? _reportContext;
+  bool _openingReport = false;
 
   bool _isLoading = true;
   bool _isSending = false;
@@ -51,7 +62,37 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _reportContext = widget.reportContext;
     _initialize();
+  }
+
+  Future<void> _openReport() async {
+    final reference = _reportContext;
+    if (reference == null || _openingReport) return;
+    setState(() => _openingReport = true);
+    try {
+      final Widget screen;
+      if (reference.isLost) {
+        final report = await _apiClient.getLostReport(reference.id);
+        screen = LostReportDetailScreen(report: report);
+      } else {
+        final report = await _apiClient.getFoundReport(reference.id);
+        screen = FoundReportDetailScreen(report: report);
+      }
+      if (!mounted) return;
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => screen));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Detail barang tidak dapat dimuat. Coba lagi.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingReport = false);
+    }
   }
 
   Future<void> _initialize() async {
@@ -125,8 +166,9 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Merge a resync batch silently: no scroll jump; mark-read only for
   /// messages that were actually new.
   void _handleSyncedMessages(List<ChatMessage> messages) {
-    final relevant =
-        messages.where((m) => m.conversationId == widget.conversationId);
+    final relevant = messages.where(
+      (m) => m.conversationId == widget.conversationId,
+    );
     final added = relevant.where((m) => !_store.contains(m.id)).toList();
     if (added.isEmpty) return;
     setState(() => _store.merge(added));
@@ -202,9 +244,8 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSending = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengirim pesan: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal mengirim pesan: $e')));
       }
     }
   }
@@ -233,7 +274,7 @@ class _ChatScreenState extends State<ChatScreen> {
             Text(
               message.message,
               style: TextStyle(
-                color: isMine ? Colors.white : AppColors.text,
+                color: isMine ? AppColors.onPrimary : AppColors.text,
                 fontSize: 14,
               ),
             ),
@@ -244,9 +285,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 Text(
                   _formatMessageTime(message.createdAt),
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: isMine
-                        ? Colors.white.withValues(alpha: 0.7)
+                        ? AppColors.onPrimary.withValues(alpha: 0.7)
                         : AppColors.textSecondary,
                   ),
                 ),
@@ -255,8 +296,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   Text(
                     '· terbaca',
                     style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.7),
+                      fontSize: 12,
+                      color: AppColors.onPrimary.withValues(alpha: 0.7),
                     ),
                   ),
                 ],
@@ -287,7 +328,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ? (widget.otherUser.name ?? '')[0].toUpperCase()
                     : '?',
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: AppColors.onPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -306,60 +347,65 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       body: Column(
         children: [
+          if (_reportContext != null)
+            ChatReportReferenceCard(
+              reference: _reportContext!,
+              onTap: _openingReport ? null : _openReport,
+            ),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.error_outline,
-                                size: 64, color: AppColors.textSecondary),
-                            const SizedBox(height: 16),
-                            Text('Gagal memuat pesan',
-                                style:
-                                    Theme.of(context).textTheme.titleMedium),
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: () => _loadMessages(),
-                              child: const Text('Coba Lagi'),
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 64,
+                          color: AppColors.textSecondary,
                         ),
-                      )
-                    : messages.isEmpty
-                        ? Center(
-                            child: Text(
-                              'Belum ada pesan\nKirim pesan pertamamu!',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(color: AppColors.textSecondary),
-                              textAlign: TextAlign.center,
-                            ),
-                          )
-                        : ListView.builder(
-                            controller: _scrollController,
-                            reverse: true,
-                            padding: const EdgeInsets.all(16),
-                            itemCount:
-                                messages.length + (_isLoadingMore ? 1 : 0),
-                            itemBuilder: (context, index) {
-                              if (_isLoadingMore && index == messages.length) {
-                                return const Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.all(8.0),
-                                    child: CircularProgressIndicator(),
-                                  ),
-                                );
-                              }
-                              final message = messages[index];
-                              final isMine =
-                                  message.senderId == _currentUserId;
-                              return _buildMessageBubble(message, isMine);
-                            },
+                        const SizedBox(height: 16),
+                        Text(
+                          'Gagal memuat pesan',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () => _loadMessages(),
+                          child: const Text('Coba Lagi'),
+                        ),
+                      ],
+                    ),
+                  )
+                : messages.isEmpty
+                ? Center(
+                    child: Text(
+                      'Belum ada pesan\nKirim pesan pertamamu!',
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: AppColors.textSecondary),
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scrollController,
+                    reverse: true,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: messages.length + (_isLoadingMore ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (_isLoadingMore && index == messages.length) {
+                        return const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(8.0),
+                            child: CircularProgressIndicator(),
                           ),
+                        );
+                      }
+                      final message = messages[index];
+                      final isMine = message.senderId == _currentUserId;
+                      return _buildMessageBubble(message, isMine);
+                    },
+                  ),
           ),
           Container(
             padding: const EdgeInsets.all(8),

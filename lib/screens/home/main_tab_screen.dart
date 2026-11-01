@@ -103,7 +103,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
               selectedIndex: _currentIndex,
               unreadCount: _unreadChat,
               onSelect: _selectTab,
-              onReport: () => showLaporSheet(context),
+              onReport: () => openReportForm(context),
             ),
     );
   }

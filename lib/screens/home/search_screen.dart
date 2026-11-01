@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
@@ -17,7 +19,7 @@ class SearchScreen extends StatefulWidget {
 }
 
 class SearchScreenState extends State<SearchScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient = context.read<ApiClient>();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
@@ -70,10 +72,11 @@ class SearchScreenState extends State<SearchScreen> {
     });
 
     try {
-      // Filter kategori/status/gedung/tanggal diterapkan di klien karena
+      // Filter kategori/gedung/tanggal diterapkan di klien karena
       // endpoint hanya mendukung satu nilai kategori (lihat catatan GAP).
       final lostRes = await _apiClient.getLostReports(
         search: query.isEmpty ? null : query,
+        status: 'pending',
       );
       final foundRes = await _apiClient.getFoundReports(
         search: query.isEmpty ? null : query,
@@ -104,30 +107,37 @@ class SearchScreenState extends State<SearchScreen> {
   List<LostReport> get _filteredLost => !_filter.allowsLost
       ? const []
       : _lostReports
-          .where((r) => _filter.matches(
-                category: r.category,
-                status: r.status.toJson(),
-                buildingId: r.buildingId,
-                date: r.lostDate,
-              ))
-          .toList();
+            .where(
+              (r) =>
+                  r.status.toJson() == 'pending' &&
+                  _filter.matches(
+                    category: r.category,
+                    status: r.status.toJson(),
+                    buildingId: r.buildingId,
+                    date: r.lostDate,
+                  ),
+            )
+            .toList();
 
   List<FoundReport> get _filteredFound => !_filter.allowsFound
       ? const []
       : _foundReports
-          .where((r) => _filter.matches(
-                category: r.category,
-                status: r.status.toJson(),
-                buildingId: r.buildingId,
-                date: r.foundDate,
-              ))
-          .toList();
+            .where(
+              (r) =>
+                  r.status.toJson() == 'pending' &&
+                  _filter.matches(
+                    category: r.category,
+                    status: r.status.toJson(),
+                    buildingId: r.buildingId,
+                    date: r.foundDate,
+                  ),
+            )
+            .toList();
 
   Future<void> _openFilterSheet() async {
     final draft = SearchCriteria(
       jenis: _filter.jenis,
       categories: {..._filter.categories},
-      status: _filter.status,
       buildingId: _filter.buildingId,
       dateRange: _filter.dateRange,
     );
@@ -200,29 +210,6 @@ class SearchScreenState extends State<SearchScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                _sheetLabel(ctx, 'Status'),
-                RadioGroup<String?>(
-                  groupValue: draft.status,
-                  onChanged: (v) => setSheet(() => draft.status = v),
-                  child: Column(
-                    children: [
-                      for (final entry in AppColors.reportStatusLabels.entries)
-                        RadioListTile<String?>(
-                          contentPadding: EdgeInsets.zero,
-                          dense: true,
-                          value: entry.key,
-                          title: Text(entry.value),
-                        ),
-                      const RadioListTile<String?>(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        value: null,
-                        title: Text('Semua'),
-                      ),
-                    ],
-                  ),
-                ),
                 if (buildings.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   _sheetLabel(ctx, 'Gedung'),
@@ -231,11 +218,14 @@ class SearchScreenState extends State<SearchScreen> {
                     decoration: const InputDecoration(hintText: 'Pilih gedung'),
                     items: [
                       const DropdownMenuItem(
-                          value: null, child: Text('Semua gedung')),
+                        value: null,
+                        child: Text('Semua gedung'),
+                      ),
                       for (final b in buildings)
                         DropdownMenuItem(
-                            value: b.id as String,
-                            child: Text(b.name as String)),
+                          value: b.id as String,
+                          child: Text(b.name as String),
+                        ),
                     ],
                     onChanged: (v) => setSheet(() => draft.buildingId = v),
                   ),
@@ -249,7 +239,9 @@ class SearchScreenState extends State<SearchScreen> {
                       firstDate: DateTime(2020),
                       lastDate: DateTime.now(),
                     );
-                    if (picked != null) setSheet(() => draft.dateRange = picked);
+                    if (picked != null) {
+                      setSheet(() => draft.dateRange = picked);
+                    }
                   },
                   icon: const Icon(Icons.date_range_outlined),
                   label: Text(
@@ -263,12 +255,13 @@ class SearchScreenState extends State<SearchScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => setSheet(() => draft
-                          ..jenis = null
-                          ..categories = {}
-                          ..status = null
-                          ..buildingId = null
-                          ..dateRange = null),
+                        onPressed: () => setSheet(
+                          () => draft
+                            ..jenis = null
+                            ..categories = {}
+                            ..buildingId = null
+                            ..dateRange = null,
+                        ),
                         child: const Text('Reset'),
                       ),
                     ),
@@ -294,9 +287,9 @@ class SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _sheetLabel(BuildContext ctx, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text, style: Theme.of(ctx).textTheme.titleMedium),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(text, style: Theme.of(ctx).textTheme.titleMedium),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -332,7 +325,9 @@ class SearchScreenState extends State<SearchScreen> {
                     onPressed: _openFilterSheet,
                     icon: Icon(
                       Icons.tune,
-                      color: _filter.isEmpty ? AppColors.text : AppColors.primary,
+                      color: _filter.isEmpty
+                          ? AppColors.text
+                          : AppColors.primary,
                     ),
                   ),
                 ],
@@ -358,8 +353,10 @@ class SearchScreenState extends State<SearchScreen> {
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Pencarian Terakhir',
-              style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'Pencarian Terakhir',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,

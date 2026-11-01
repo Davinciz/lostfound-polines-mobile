@@ -14,6 +14,7 @@ import 'package:campus_lostfound_mobile/screens/auth/auth_screen.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_detail_screen.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/widgets/figcraft_components.dart';
+import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -71,7 +72,8 @@ void main() {
         await pump(tester, const AuthScreen(), size, scale: scale);
         await tester.ensureVisible(find.text('Masuk dengan Google'));
         expect(tester.takeException(), isNull);
-        expect(find.text('Lost &\nFound'), findsOneWidget);
+        expect(find.byType(AppLogo), findsOneWidget);
+        expect(find.text('Lost &\nFound'), findsNothing);
         if (size.width == 390 &&
             scale == 1 &&
             const bool.fromEnvironment('UI_SCREENSHOTS')) {
@@ -152,6 +154,7 @@ void main() {
           scale: scale,
         );
         expect(find.text('Kategori'), findsNothing);
+        expect(find.text('Riwayat Status'), findsNothing);
         expect(find.text('Ajukan Claim'), findsOneWidget);
         await tester.scrollUntilVisible(find.text('Dilaporkan oleh'), 200);
         expect(find.text('Nama pelapor dengan beberapa kata'), findsOneWidget);

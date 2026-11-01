@@ -10,7 +10,6 @@ import '../../models/lost_report.dart';
 import '../../models/user.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
-import '../../utils/report_filters.dart';
 import '../../utils/time_ago.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
@@ -113,6 +112,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           builder: (_) => ChatScreen(
             conversationId: conversation.id,
             otherUser: conversation.otherUser,
+            reportContext: conversation.reportContext,
           ),
         ),
       );
@@ -172,7 +172,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
   @override
   Widget build(BuildContext context) {
     final photos = data.photoUrls;
-    final steps = reportTimeline(data.status);
     final canClaimFound = !data.isLost && !_isOwner && data.status == 'pending';
     final canClaimLost = data.isLost && !_isOwner && data.status == 'pending';
     final whatsapp = data.reporter?.whatsapp;
@@ -318,13 +317,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                       formatDate(data.eventDate, withTime: true),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Riwayat Status',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    ..._buildTimeline(context, steps),
                   ],
                 ),
               ),
@@ -476,66 +468,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
       ),
     ),
   );
-
-  List<Widget> _buildTimeline(
-    BuildContext context,
-    List<ReportTimelineStep> steps,
-  ) {
-    return [
-      for (var i = 0; i < steps.length; i++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Column(
-                children: [
-                  Container(
-                    width: 14,
-                    height: 14,
-                    margin: const EdgeInsets.only(top: 3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: steps[i].reached
-                          ? AppColors.primary
-                          : AppColors.surface,
-                      border: Border.all(
-                        color: steps[i].reached
-                            ? AppColors.primary
-                            : AppColors.border,
-                      ),
-                    ),
-                  ),
-                  if (i < steps.length - 1)
-                    Container(
-                      width: 2,
-                      height: 26,
-                      color: steps[i + 1].reached
-                          ? AppColors.primary
-                          : AppColors.border,
-                    ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  steps[i].label,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: steps[i].reached
-                        ? AppColors.text
-                        : AppColors.textSecondary,
-                    fontWeight: steps[i].reached
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-    ];
-  }
 
   Widget _buildBottomBar(
     bool canClaimFound,

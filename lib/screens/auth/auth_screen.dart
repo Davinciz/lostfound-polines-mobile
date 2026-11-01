@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../utils/app_colors.dart';
 import '../../widgets/figcraft_components.dart';
+import '../../widgets/app_logo.dart';
 import 'login_screen.dart';
 
 class AuthScreen extends StatelessWidget {
@@ -18,7 +19,7 @@ class AuthScreen extends StatelessWidget {
             children: [
               Container(
                 constraints: BoxConstraints(minHeight: 440 + topInset),
-                padding: EdgeInsets.fromLTRB(24, 80 + topInset, 24, 60),
+                padding: EdgeInsets.fromLTRB(32, 227 + topInset, 32, 48),
                 decoration: const BoxDecoration(
                   color: AppColors.accentYellow,
                   borderRadius: BorderRadius.vertical(
@@ -29,26 +30,8 @@ class AuthScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Icon(
-                          Icons.search,
-                          color: AppColors.accentYellow,
-                          size: 36,
-                        ),
-                      ),
-                      const SizedBox(height: 36),
-                      Text(
-                        'Lost &\nFound',
-                        style: Theme.of(context).textTheme.displayLarge
-                            ?.copyWith(height: 1.15),
-                      ),
-                      const SizedBox(height: 24),
+                      const AppLogo(width: 326),
+                      const SizedBox(height: 15),
                       const Text(
                         'Barang hilang di kampus, kembali ke pemiliknya.',
                         style: TextStyle(fontSize: 14, height: 1.6),

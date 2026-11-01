@@ -40,6 +40,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
           builder: (_) => ChatScreen(
             conversationId: conversation.id,
             otherUser: conversation.otherUser,
+            reportContext: conversation.reportContext,
           ),
         ),
       );
@@ -105,10 +106,8 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                         const SizedBox(height: 2),
                         Text(
                           code,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textSecondary),
                         ),
                       ],
                     ],
@@ -126,16 +125,11 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
           ),
           if (claim.reason.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text(
-              'Alasan klaim',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            Text('Alasan klaim', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 4),
             Text(
               claim.reason,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
+              style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: AppColors.textSecondary),
             ),
           ],
@@ -152,9 +146,8 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                 children: [
                   Text(
                     'Catatan admin',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: AppColors.danger,
-                        ),
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(color: AppColors.danger),
                   ),
                   const SizedBox(height: 4),
                   Text(claim.adminNote!),
@@ -202,9 +195,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
               'Diserahkan pada '
               '${DateFormat('dd MMM yyyy, HH:mm').format(claim.transferredAt!)}'
               '${claim.transferredBy?.name != null ? ' · Oleh: ${claim.transferredBy!.name}' : ''}',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
+              style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: AppColors.textSecondary),
             ),
           ],

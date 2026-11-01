@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
@@ -95,7 +96,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: AppColors.onPrimary,
                   ),
                 )
-              : const Icon(Icons.login, color: AppColors.onPrimary),
+              : SvgPicture.asset(
+                  'assets/images/logo/google-g.svg',
+                  width: 20,
+                  height: 20,
+                  semanticsLabel: 'Google',
+                ),
           label: Text(_isLoading ? 'Memproses...' : 'Masuk dengan Google'),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
