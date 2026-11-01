@@ -242,12 +242,30 @@ class ApiClient {
     return Conversation.fromJson(response.data, currentUserId: currentUserId);
   }
 
-  Future<List<Conversation>> getConversations() async {
-    final response = await _dio.get('/conversations');
-    return (response.data as List)
-        .map((e) => Conversation.fromJson(e))
-        .toList();
-  }
+  /// [archived] false → daftar normal; true → daftar arsip (`?archived=1`).
+    Future<List<Conversation>> getConversations({bool archived = false}) async {
+      final response = await _dio.get(
+        '/conversations',
+        queryParameters: archived ? {'archived': 1} : null,
+      );
+      return (response.data as List)
+          .map((e) => Conversation.fromJson(e))
+          .toList();
+    }
+
+    Future<void> archiveConversation(String id) async {
+      await _dio.patch('/conversations/$id/archive');
+    }
+
+    Future<void> unarchiveConversation(String id) async {
+      await _dio.patch('/conversations/$id/unarchive');
+    }
+
+    /// "Hapus untuk saya". Server membalas 409 bila claim terkait masih
+    /// pending/accepted — biarkan DioException naik ke pemanggil.
+    Future<void> deleteConversation(String id) async {
+      await _dio.delete('/conversations/$id');
+    }
 
   Future<List<ChatMessage>> getMessages(
     String conversationId, {

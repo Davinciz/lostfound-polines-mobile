@@ -1,9 +1,15 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../models/conversation.dart';
+import '../../services/chat_service.dart';
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/widgets.dart';
 import 'chat_screen.dart';
 
 class ConversationListScreen extends StatefulWidget {
@@ -17,54 +23,87 @@ class ConversationListScreen extends StatefulWidget {
   State<ConversationListScreen> createState() => ConversationListScreenState();
 }
 
-class ConversationListScreenState extends State<ConversationListScreen> {
+class ConversationListScreenState extends State<ConversationListScreen>
+    with SingleTickerProviderStateMixin {
   late final ApiClient _apiClient = context.read<ApiClient>();
-  List<Conversation> _conversations = [];
-  bool _isLoading = true;
-  bool _isRefreshing = false;
-  String? _error;
+  late final ChatService _chatService = context.read<ChatService>();
+  late final TabController _tabController = TabController(
+    length: 2,
+    vsync: this,
+  );
+
+  /// Dua daftar terpisah: normal (archived=false) dan arsip (archived=true).
+  final Map<bool, _ChatSection> _sections = {
+    false: _ChatSection(),
+    true: _ChatSection(),
+  };
+
+  /// Id conversation dengan aksi (arsip/hapus) berjalan — mencegah aksi ganda.
+  final Set<String> _busyIds = {};
+  bool _refreshing = false;
+  StreamSubscription<dynamic>? _messageSub;
 
   @override
   void initState() {
     super.initState();
-    _loadConversations();
+    _loadAll();
+    // Pesan baru bisa mengubah arsip di server (unarchive otomatis kedua
+    // pihak), jadi daftar ikut disegarkan saat event realtime masuk.
+    _messageSub = _chatService.messageStream.listen((_) => _loadAll());
+  }
+
+  @override
+  void dispose() {
+    _messageSub?.cancel();
+    _tabController.dispose();
+    super.dispose();
   }
 
   /// Reload triggered when the Chat tab is selected. Skips when a load is
   /// already in flight so rapid tab switches do not stack requests.
   Future<void> refresh() async {
-    if (_isRefreshing || _isLoading) return;
-    await _loadConversations();
+    await _loadAll();
   }
 
-  Future<void> _loadConversations() async {
-    _isRefreshing = true;
+  Future<void> _loadAll() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    for (final section in _sections.values) {
+      section.loading = true;
+      section.error = null;
+    }
+    if (mounted) setState(() {});
+
     try {
+      await Future.wait([_loadSection(false), _loadSection(true)]);
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  Future<void> _loadSection(bool archived) async {
+    final section = _sections[archived]!;
+    try {
+      final conversations = await _apiClient.getConversations(
+        archived: archived,
+      );
+      if (!mounted) return;
       setState(() {
-        _isLoading = true;
-        _error = null;
+        section.items = conversations;
+        section.loading = false;
+        section.error = null;
       });
-
-      final conversations = await _apiClient.getConversations();
-
-      if (mounted) {
-        setState(() {
-          _conversations = conversations;
-          _isLoading = false;
-        });
+      if (!archived) {
         widget.onUnreadChanged?.call(
           conversations.fold<int>(0, (sum, c) => sum + c.unreadCount),
         );
       }
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _isLoading = false;
-        });
-      }
-    } finally {
-      _isRefreshing = false;
+      if (!mounted) return;
+      setState(() {
+        section.loading = false;
+        section.error = apiErrorMessage(e);
+      });
     }
   }
 
@@ -91,173 +130,378 @@ class ConversationListScreenState extends State<ConversationListScreen> {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
+  void _openChat(Conversation conversation) {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => ChatScreen(
+              conversationId: conversation.id,
+              claimId: conversation.claimId,
+              otherUser: conversation.otherUser,
+              reportContext: conversation.reportContext,
+            ),
+          ),
+        )
+        .then((_) {
+      // Kembali dari chat: server bisa sudah mengubah arsip/urutan.
+      if (mounted) _loadAll();
+    });
+  }
+
+  Future<void> _showActions(Conversation conversation) async {
+    if (_busyIds.contains(conversation.id)) return;
+    final archived = conversation.isArchived;
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(
+                archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+              ),
+              title: Text(archived ? 'Buka arsip' : 'Arsipkan'),
+              onTap: () => Navigator.pop(sheetContext, 'toggle'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: AppColors.danger),
+              title: const Text(
+                'Hapus',
+                style: TextStyle(color: AppColors.danger),
+              ),
+              onTap: () => Navigator.pop(sheetContext, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted || action == null) return;
+    if (action == 'toggle') {
+      await _toggleArchive(conversation);
+    } else {
+      await _confirmAndDelete(conversation);
+    }
+  }
+
+  Future<void> _toggleArchive(Conversation conversation) async {
+    if (_busyIds.contains(conversation.id)) return;
+    setState(() => _busyIds.add(conversation.id));
+    final wasArchived = conversation.isArchived;
+    try {
+      if (wasArchived) {
+        await _apiClient.unarchiveConversation(conversation.id);
+      } else {
+        await _apiClient.archiveConversation(conversation.id);
+      }
+      if (!mounted) return;
+      AppSnackBar.success(
+        context,
+        wasArchived ? 'Chat dibuka dari arsip' : 'Chat diarsipkan',
+      );
+      // Kedua daftar diambil ulang dari server agar tidak ada item/status lama.
+      _refreshing = false;
+      await _loadAll();
+    } catch (e) {
+      if (mounted) AppSnackBar.error(context, apiErrorMessage(e));
+    } finally {
+      _busyIds.remove(conversation.id);
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// Dialog konfirmasi + DELETE. [removeOnSuccess] false dipakai swipe, yang
+  /// membiarkan Dismissible menghapus item di `onDismissed`.
+  Future<bool> _confirmAndDelete(
+    Conversation conversation, {
+    bool removeOnSuccess = true,
+  }) async {
+    if (_busyIds.contains(conversation.id)) return false;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus chat?'),
+        content: const Text(
+          'Chat ini dihapus dari daftar kamu. Lawan bicara tidak terpengaruh. '
+          'Riwayat pesan sebelum penghapusan tidak akan tampil lagi untuk kamu.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Hapus',
+              style: TextStyle(color: AppColors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return false;
+
+    setState(() => _busyIds.add(conversation.id));
+    try {
+      await _apiClient.deleteConversation(conversation.id);
+      if (!mounted) return false;
+      if (removeOnSuccess) _removeLocally(conversation.id);
+      AppSnackBar.success(context, 'Chat dihapus dari daftar kamu');
+      return true;
+    } on DioException catch (e) {
+      if (!mounted) return false;
+      if (e.response?.statusCode == 409) {
+        await _showDeleteBlockedDialog();
+      } else {
+        AppSnackBar.error(context, apiErrorMessage(e));
+      }
+      return false;
+    } catch (e) {
+      if (mounted) AppSnackBar.error(context, apiErrorMessage(e));
+      return false;
+    } finally {
+      _busyIds.remove(conversation.id);
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _removeLocally(String id) {
+    setState(() {
+      for (final section in _sections.values) {
+        section.items.removeWhere((c) => c.id == id);
+      }
+    });
+  }
+
+  Future<void> _showDeleteBlockedDialog() {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Chat belum bisa dihapus'),
+        content: const Text(
+          'Chat ini masih terkait claim aktif. Selesaikan atau batalkan claim '
+          'terlebih dahulu sebelum menghapus chat.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Mengerti'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Chat'),
         elevation: 0,
+        bottom: TabBar(
+          controller: _tabController,
+          labelColor: AppColors.primary,
+          indicatorColor: AppColors.accentYellow,
+          tabs: const [Tab(text: 'Chat'), Tab(text: 'Arsip')],
+        ),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.error_outline, size: 64, color: AppColors.textSecondary),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Gagal memuat percakapan',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _error!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: _loadConversations,
-                        child: const Text('Coba Lagi'),
-                      ),
-                    ],
-                  ),
-                )
-              : _conversations.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.chat_bubble_outline,
-                            size: 64,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Belum ada percakapan',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Chat akan muncul saat kamu ajukan claim\natau chat dengan pelapor',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadConversations,
-                      child: ListView.separated(
-                        itemCount: _conversations.length,
-                        separatorBuilder: (context, index) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final conversation = _conversations[index];
-                          final lastMessageTime = conversation.lastMessage != null
-                              ? _formatTime(conversation.lastMessage!.createdAt)
-                              : '';
-                          
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            leading: CircleAvatar(
-                              radius: 28,
-                              backgroundColor: AppColors.primary,
-                              child: Text(
-                                _getInitials(conversation.otherUser.name),
-                                style: const TextStyle(
-                                  color: AppColors.onPrimary,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              conversation.otherUser.name ?? 'Unknown',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: conversation.lastMessage != null
-                                ? Text(
-                                    conversation.lastMessage!.message,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 14,
-                                      fontWeight: conversation.unreadCount > 0
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                    ),
-                                  )
-                                : null,
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  lastMessageTime,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: conversation.unreadCount > 0
-                                        ? AppColors.primary
-                                        : AppColors.textSecondary,
-                                  ),
-                                ),
-                                if (conversation.unreadCount > 0) ...[
-                                  const SizedBox(height: 4),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.accentYellow,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    constraints: const BoxConstraints(minWidth: 20),
-                                    child: Text(
-                                      conversation.unreadCount.toString(),
-                                      style: const TextStyle(
-                                        color: AppColors.primary,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => ChatScreen(
-                                    conversationId: conversation.id,
-                                    claimId: conversation.claimId,
-                                    otherUser: conversation.otherUser,
-                                    reportContext: conversation.reportContext,
-                                  ),
-                                ),
-                              ).then((_) => _loadConversations());
-                            },
-                          );
-                        },
-                      ),
-                    ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildSection(archived: false),
+          _buildSection(archived: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSection({required bool archived}) {
+    final section = _sections[archived]!;
+
+    if (section.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (section.error != null) {
+      return EmptyState(
+        icon: Icons.error_outline,
+        title: 'Gagal memuat percakapan',
+        message: section.error,
+        action: ElevatedButton(
+          onPressed: _loadAll,
+          child: const Text('Coba Lagi'),
+        ),
+      );
+    }
+
+    if (section.items.isEmpty) {
+      return EmptyState(
+        icon: archived ? Icons.archive_outlined : Icons.chat_bubble_outline,
+        title: archived ? 'Belum ada chat diarsipkan' : 'Belum ada percakapan',
+        message: archived
+            ? 'Chat yang kamu arsipkan atau tidak aktif 14 hari muncul di sini'
+            : 'Chat akan muncul saat kamu ajukan claim\natau chat dengan pelapor',
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView.separated(
+        itemCount: section.items.length,
+        separatorBuilder: (context, index) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final conversation = section.items[index];
+          return Dismissible(
+            key: ValueKey('conversation-${conversation.id}'),
+            direction: _busyIds.contains(conversation.id)
+                ? DismissDirection.none
+                : DismissDirection.endToStart,
+            background: const _SwipeDeleteBackground(),
+            confirmDismiss: (_) =>
+                _confirmAndDelete(conversation, removeOnSuccess: false),
+            onDismissed: (_) => _removeLocally(conversation.id),
+            child: _buildTile(conversation),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildTile(Conversation conversation) {
+    final lastMessageTime = conversation.lastMessage != null
+        ? _formatTime(conversation.lastMessage!.createdAt)
+        : '';
+    final busy = _busyIds.contains(conversation.id);
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      enabled: !busy,
+      leading: CircleAvatar(
+        radius: 28,
+        backgroundColor: AppColors.primary,
+        child: Text(
+          _getInitials(conversation.otherUser.name),
+          style: const TextStyle(
+            color: AppColors.onPrimary,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              conversation.otherUser.name ?? 'Unknown',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (conversation.isArchived) ...[
+            const SizedBox(width: 6),
+            const _ArchivedBadge(),
+          ],
+        ],
+      ),
+      subtitle: conversation.lastMessage != null
+          ? Text(
+              conversation.lastMessage!.message,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 14,
+                fontWeight: conversation.unreadCount > 0
+                    ? FontWeight.w600
+                    : FontWeight.normal,
+              ),
+            )
+          : null,
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            lastMessageTime,
+            style: TextStyle(
+              fontSize: 12,
+              color: conversation.unreadCount > 0
+                  ? AppColors.primary
+                  : AppColors.textSecondary,
+            ),
+          ),
+          if (conversation.unreadCount > 0) ...[
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.accentYellow,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              constraints: const BoxConstraints(minWidth: 20),
+              child: Text(
+                conversation.unreadCount.toString(),
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+        ],
+      ),
+      onTap: busy ? null : () => _openChat(conversation),
+      onLongPress: busy ? null : () => _showActions(conversation),
+    );
+  }
+}
+
+class _ChatSection {
+  List<Conversation> items = [];
+  bool loading = true;
+  String? error;
+}
+
+class _ArchivedBadge extends StatelessWidget {
+  const _ArchivedBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.neutralSoft,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: const Text(
+        'Diarsipkan',
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+class _SwipeDeleteBackground extends StatelessWidget {
+  const _SwipeDeleteBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.danger,
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: const Icon(Icons.delete_outline, color: AppColors.onPrimary),
     );
   }
 }
