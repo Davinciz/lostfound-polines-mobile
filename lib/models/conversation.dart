@@ -8,19 +8,23 @@ class Conversation {
   final ChatMessage? lastMessage;
   final ConversationReport? reportContext;
   final int unreadCount;
-  final DateTime createdAt;
-  final DateTime updatedAt;
+    final DateTime createdAt;
+    final DateTime updatedAt;
 
-  Conversation({
-    required this.id,
-    this.claimId,
-    required this.otherUser,
-    this.lastMessage,
-    this.reportContext,
-    required this.unreadCount,
-    required this.createdAt,
-    required this.updatedAt,
-  });
+    /// Arsip per pengguna (manual atau otomatis) — server yang memutuskan.
+    final bool isArchived;
+
+    Conversation({
+      required this.id,
+      this.claimId,
+      required this.otherUser,
+      this.lastMessage,
+      this.reportContext,
+      required this.unreadCount,
+      required this.createdAt,
+      required this.updatedAt,
+      this.isArchived = false,
+    });
 
   /// Parses a conversation payload.
   ///
@@ -65,6 +69,7 @@ class Conversation {
           ? ChatMessage.fromJson(json['last_message'] as Map<String, dynamic>)
           : null,
       unreadCount: json['unread_count'] as int? ?? 0,
+      isArchived: json['is_archived'] == true,
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String).toLocal()
           : DateTime.now(),
