@@ -12,6 +12,12 @@ class AppColors {
   static const Color primarySoft = Color(0xFFFFF3B0);
   static const Color accentYellow = Color(0xFFF5C400);
 
+  static const Color navInactive = Color(0xFF4A443A);
+  static const Color photoPlaceholder = Color(0xFFE9E1D0);
+  static const Color labelLost = Color(0xFFB4472F);
+  // Present in FigCraft; final approval of this token is pending.
+  static const Color textOnInk = Color(0xFFCFCABF);
+
   // Status semantik
   static const Color success = Color(0xFF15803D);
   static const Color successSoft = Color(0xFFEAF7EE);
@@ -23,10 +29,10 @@ class AppColors {
   static const Color neutralSoft = Color(0xFFEEF0F3);
 
   // Dasar
-  static const Color bg = Color(0xFFFAFAFA);
+  static const Color bg = Color(0xFFF6F1E7);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color text = Color(0xFF0D0D0D);
-  static const Color textSecondary = Color(0xFF5C5C5C);
+  static const Color text = Color(0xFF111111);
+  static const Color textSecondary = Color(0xFF5A5347);
   static const Color border = Color(0xFFE5E5E5);
   static const Color disabled = Color(0xFFD9D9D9);
   static const Color onPrimary = Color(0xFFFFFFFF);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../utils/app_colors.dart';
 import '../utils/time_ago.dart';
 import '../screens/laporan/lost_report_form_screen.dart';
@@ -17,15 +18,17 @@ class AppSnackBar {
         backgroundColor: backgroundColor ?? AppColors.text,
         duration: duration,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
   }
 
   static void success(BuildContext context, String message) {
-    show(context: context, message: message, backgroundColor: AppColors.success);
+    show(
+      context: context,
+      message: message,
+      backgroundColor: AppColors.success,
+    );
   }
 
   static void error(BuildContext context, String message) {
@@ -33,7 +36,11 @@ class AppSnackBar {
   }
 
   static void info(BuildContext context, String message) {
-    show(context: context, message: message, backgroundColor: AppColors.primary);
+    show(
+      context: context,
+      message: message,
+      backgroundColor: AppColors.primary,
+    );
   }
 }
 
@@ -95,7 +102,8 @@ class CategoryChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.primary : AppColors.surface,
@@ -254,7 +262,7 @@ class ReportTypeLabel extends StatelessWidget {
       isLost ? 'KEHILANGAN' : 'MENEMUKAN',
       style: TextStyle(
         color: color,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.bold,
         letterSpacing: 0.5,
       ),
@@ -299,7 +307,7 @@ class InitialsAvatar extends StatelessWidget {
         style: TextStyle(
           color: AppColors.onPrimary,
           fontWeight: FontWeight.w600,
-          fontSize: size * 0.38,
+          fontSize: (size * 0.38).clamp(12, 40).toDouble(),
         ),
       ),
     );
@@ -364,15 +372,11 @@ class EmptyState extends StatelessWidget {
               Text(
                 message!,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: AppColors.textSecondary),
               ),
             ],
-            if (action != null) ...[
-              const SizedBox(height: 16),
-              action!,
-            ],
+            if (action != null) ...[const SizedBox(height: 16), action!],
           ],
         ),
       ),
@@ -440,10 +444,7 @@ class ReportCard extends StatelessWidget {
                     ),
                     if (code != null) ...[
                       const SizedBox(height: 2),
-                      Text(
-                        code!,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      Text(code!, style: Theme.of(context).textTheme.bodySmall),
                     ],
                     const SizedBox(height: 4),
                     ReportTypeLabel(isLost: isLost),
@@ -540,9 +541,7 @@ Future<void> showLaporSheet(BuildContext context) {
             onTap: () {
               Navigator.pop(ctx);
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const LostReportFormScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const LostReportFormScreen()),
               );
             },
           ),

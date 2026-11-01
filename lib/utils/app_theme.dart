@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+
 import '../utils/app_colors.dart';
 
 /// Tema terang aplikasi — sesuai Design.md §2.2, §2.3, §2.6.
 class AppTheme {
-  static const double radiusSm = 8; // input, button
-  static const double radiusMd = 12; // card
-  static const double radiusLg = 16; // bottom sheet, modal
+  static const double radiusSm = 999; // input, button
+  static const double radiusMd = 24; // card
+  static const double radiusLg = 28; // bottom sheet, modal
 
   static ThemeData get lightTheme {
-    GoogleFonts.config.allowRuntimeFetching = false; // bundel lokal, tanpa jaringan
     final textTheme = _textTheme();
 
     return ThemeData(
@@ -50,7 +49,8 @@ class AppTheme {
           foregroundColor: AppColors.onPrimary,
           disabledBackgroundColor: AppColors.disabled,
           disabledForegroundColor: AppColors.onPrimary,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          minimumSize: const Size(48, 56),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusSm),
           ),
@@ -77,8 +77,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
         hintStyle: textTheme.bodyMedium?.copyWith(
           color: AppColors.textSecondary,
         ),
@@ -142,15 +144,17 @@ class AppTheme {
 
   /// TextTheme — Plus Jakarta Sans (Design.md §2.2).
   static TextTheme _textTheme() {
-    TextStyle s(double size, FontWeight weight, Color color) =>
-        GoogleFonts.plusJakartaSans(
-          fontSize: size,
-          fontWeight: weight,
-          color: color,
-        );
+    TextStyle s(double size, FontWeight weight, Color color) => TextStyle(
+      fontFamily: 'Plus Jakarta Sans',
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+    );
 
     return TextTheme(
-      headlineLarge: s(26, FontWeight.bold, AppColors.text), // H1
+      headlineLarge: s(32, FontWeight.bold, AppColors.text), // H1
+      displayLarge: s(40, FontWeight.bold, AppColors.text),
+      headlineSmall: s(28, FontWeight.bold, AppColors.text),
       headlineMedium: s(20, FontWeight.w600, AppColors.text), // H2
       titleLarge: s(20, FontWeight.w600, AppColors.text), // H2 (section)
       titleMedium: s(16, FontWeight.w600, AppColors.text), // H3
@@ -160,7 +164,7 @@ class AppTheme {
       bodySmall: s(12, FontWeight.w500, AppColors.textSecondary), // caption
       labelLarge: s(14, FontWeight.w600, AppColors.text), // button
       labelMedium: s(12, FontWeight.w500, AppColors.textSecondary),
-      labelSmall: s(11, FontWeight.w500, AppColors.textSecondary),
+      labelSmall: s(12, FontWeight.w500, AppColors.textSecondary),
     );
   }
 }
