@@ -339,38 +339,38 @@ void main() {
     },
   );
 
-  test(
-    'four endpoint contracts include multipart PATCH and direct Claim response',
-    () async {
-      final calls = <RequestOptions>[];
-      final api = mockApi((o, h) {
-        calls.add(o);
-        h.resolve(Response(requestOptions: o, data: payload('returned')));
+  test('four endpoint contracts include multipart POST with PATCH override and direct Claim response', () async {
+    final calls = <RequestOptions>[];
+    final api = mockApi((o, h) {
+      calls.add(o);
+      h.resolve(Response(requestOptions: o, data: payload('returned')));
+    });
+    final directory = await Directory.systemTemp.createTemp('claim-test-');
+    try {
+      final file = await File('${directory.path}/proof.jpg')
+          .writeAsBytes([1, 2, 3]);
+      await api.acceptClaim('one');
+      await api.rejectClaim('one', 'Tidak cocok');
+      await api.withdrawClaim('one', 'Batal');
+      final result = await api.markTransferred('one', file);
+      expect(result.status, ClaimStatus.returned);
+      expect(calls.map((o) => '${o.method} ${o.path}'), [
+        'POST /claims/one/accept',
+        'POST /claims/one/reject',
+        'POST /claims/one/withdraw',
+        'POST /claims/one/mark-transferred',
+      ]);
+      expect(calls[1].data, {'reason': 'Tidak cocok'});
+      expect(calls[2].data, {'reason': 'Batal'});
+      expect(calls.last.contentType, startsWith('multipart/form-data'));
+      expect(Map.fromEntries((calls.last.data as FormData).fields), {
+        '_method': 'PATCH',
       });
-      final directory = await Directory.systemTemp.createTemp('claim-test-');
-      try {
-        final file = await File('${directory.path}/proof.jpg')
-            .writeAsBytes([1, 2, 3]);
-        await api.acceptClaim('one');
-        await api.rejectClaim('one', 'Tidak cocok');
-        await api.withdrawClaim('one', 'Batal');
-        final result = await api.markTransferred('one', file);
-        expect(result.status, ClaimStatus.returned);
-        expect(calls.map((o) => '${o.method} ${o.path}'), [
-          'POST /claims/one/accept',
-          'POST /claims/one/reject',
-          'POST /claims/one/withdraw',
-          'PATCH /claims/one/mark-transferred',
-        ]);
-        expect(calls[1].data, {'reason': 'Tidak cocok'});
-        expect(calls[2].data, {'reason': 'Batal'});
-        expect(calls.last.contentType, startsWith('multipart/form-data'));
-        expect((calls.last.data as FormData).files.single.key, 'proof_photo');
-      } finally {
-        await directory.delete(recursive: true);
-      }
-    },
-  );
+      expect((calls.last.data as FormData).files.single.key, 'proof_photo');
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
 
   test('403 and 422 translated to Indonesian', () {
     String message(int status, dynamic data) {
@@ -409,7 +409,25 @@ void main() {
           'proof_photo': ['The proof photo must be an image.'],
         },
       }),
-      contains('5 MB'),
+      'Foto bukti harus berupa gambar JPG, JPEG, PNG, atau WebP.',
     );
+    for (final validation in {
+      'The proof photo field is required.': 'Foto bukti belum diterima server. Pilih foto lalu coba kirim kembali.',
+      'The proof photo must be a file of type: jpg, jpeg, png, webp.':
+          'Foto bukti harus berupa gambar JPG, JPEG, PNG, atau WebP.',
+      'The proof photo field must not be greater than 5120 kilobytes.':
+          'Ukuran foto bukti maksimal 5 MB.',
+      'The proof photo failed to upload.':
+          'Foto bukti gagal diunggah. Coba kirim kembali.',
+    }.entries) {
+      expect(
+        message(422, {
+          'errors': {
+            'proof_photo': [validation.key],
+          },
+        }),
+        validation.value,
+      );
+    }
   });
 }

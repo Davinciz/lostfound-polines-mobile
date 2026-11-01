@@ -52,7 +52,19 @@ String _indonesianError(String message, int? status) {
       return 'Alasan wajib diisi.';
     }
     if (lower.contains('proof photo') || lower.contains('proof_photo')) {
-      return 'Foto bukti wajib berupa JPG, JPEG, PNG, atau WebP dengan ukuran maksimal 5 MB.';
+      if (lower.contains('required')) {
+        return 'Foto bukti belum diterima server. Pilih foto lalu coba kirim kembali.';
+      }
+      if (lower.contains('failed to upload')) {
+        return 'Foto bukti gagal diunggah. Coba kirim kembali.';
+      }
+      if (lower.contains('greater than') || lower.contains('too large')) {
+        return 'Ukuran foto bukti maksimal 5 MB.';
+      }
+      if (lower.contains('image') || lower.contains('file of type')) {
+        return 'Foto bukti harus berupa gambar JPG, JPEG, PNG, atau WebP.';
+      }
+      return 'Foto bukti tidak dapat diproses. Pilih foto lain lalu coba lagi.';
     }
     if (lower.startsWith('the ') || lower == 'the given data was invalid.') {
       return 'Data tidak valid. Periksa isian lalu coba lagi.';
