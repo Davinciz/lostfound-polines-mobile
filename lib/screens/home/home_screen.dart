@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
-import '../auth/auth_provider.dart';
+import '../../widgets/figcraft_components.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 import '../profil/notification_screen.dart';
@@ -41,32 +41,32 @@ class _HomeItem {
   });
 
   factory _HomeItem.fromLost(LostReport r) => _HomeItem(
-        id: r.id,
-        createdAt: r.createdAt,
-        title: r.title,
-        description: r.description,
-        category: r.category,
-        locationName: r.locationName,
-        photoUrls: r.photoUrls,
-        status: r.status,
-        isLost: true,
-        code: r.code,
-        lostReport: r,
-      );
+    id: r.id,
+    createdAt: r.createdAt,
+    title: r.title,
+    description: r.description,
+    category: r.category,
+    locationName: r.locationName,
+    photoUrls: r.photoUrls,
+    status: r.status,
+    isLost: true,
+    code: r.code,
+    lostReport: r,
+  );
 
   factory _HomeItem.fromFound(FoundReport r) => _HomeItem(
-        id: r.id,
-        createdAt: r.createdAt,
-        title: r.title,
-        description: r.description,
-        category: r.category,
-        locationName: r.locationName,
-        photoUrls: r.photoUrls,
-        status: r.status,
-        isLost: false,
-        code: r.code,
-        foundReport: r,
-      );
+    id: r.id,
+    createdAt: r.createdAt,
+    title: r.title,
+    description: r.description,
+    category: r.category,
+    locationName: r.locationName,
+    photoUrls: r.photoUrls,
+    status: r.status,
+    isLost: false,
+    code: r.code,
+    foundReport: r,
+  );
 }
 
 class HomeScreen extends StatefulWidget {
@@ -196,90 +196,112 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(context),
-            _buildSearchBar(context),
-            _buildFilterChips(),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Polines · Lost&Found',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        IconButton.filledTonal(
+                          tooltip: 'Notifikasi',
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.surface,
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const NotificationScreen(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.notifications_outlined),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    Reveal(
+                      child: Text(
+                        'Kehilangan sesuatu\nhari ini?',
+                        style: Theme.of(context).textTheme.headlineLarge
+                            ?.copyWith(height: 1.25, letterSpacing: -0.5),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    Material(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: widget.onOpenSearch,
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 16,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.search,
+                                size: 20,
+                                color: AppColors.textSecondary,
+                              ),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Cari barang...',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                  ],
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(child: _buildFilterChips()),
             if (_lostError != null || _foundError != null)
-              _buildErrorBanner(context),
-            Expanded(child: _buildBody()),
+              SliverToBoxAdapter(child: _buildErrorBanner(context)),
+            _buildBody(),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    final user = context.watch<AuthProvider>().user;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-      child: Row(
-              children: [
-                Image.asset(
-                  'assets/images/logo/lostfound-logo-simple.png',
-                  height: 32,
-                  fit: BoxFit.contain,
-                  semanticLabel: 'Campus Lost & Found',
-                ),
-                const Spacer(),
-          IconButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const NotificationScreen(),
-              ),
-            ),
-            icon: const Icon(Icons.notifications_outlined),
-            color: AppColors.text,
-          ),
-          const SizedBox(width: 4),
-          InitialsAvatar(name: user?.name),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearchBar(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: GestureDetector(
-        onTap: widget.onOpenSearch,
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: const [
-              Icon(Icons.search, size: 20, color: AppColors.textSecondary),
-              SizedBox(width: 8),
-              Text(
-                'Cari barang hilang atau ditemukan',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+    ),
+  );
 
   Widget _buildFilterChips() {
     return SizedBox(
       height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         children: [
           FilterChipPill(
-            label: 'Semua',
+            label: 'Terbaru',
             selected: _filter == 'all',
             onTap: () => setState(() => _filter = 'all'),
           ),
@@ -324,8 +346,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.warning_amber_rounded,
-              size: 18, color: AppColors.warning),
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 18,
+            color: AppColors.warning,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -333,10 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-          TextButton(
-            onPressed: _refresh,
-            child: const Text('Coba Lagi'),
-          ),
+          TextButton(onPressed: _refresh, child: const Text('Coba Lagi')),
         ],
       ),
     );
@@ -344,50 +366,62 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildBody() {
     final items = _items;
-
     if (items.isEmpty) {
+      final Widget state;
       if (_isAnyLoading) {
-        return const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+        state = const Center(child: CircularProgressIndicator());
+      } else if (_lostError != null && _foundError != null) {
+        state = _buildFullErrorState();
+      } else {
+        state = EmptyState(
+          icon: Icons.inbox_outlined,
+          title: 'Belum ada laporan',
+          message: 'Lapor barang hilang atau ditemukan untuk memulai',
+          action: ElevatedButton(
+            onPressed: () => showLaporSheet(context),
+            child: const Text('Buat Laporan'),
+          ),
         );
       }
-
-      if (_lostError != null && _foundError != null) {
-        return _buildFullErrorState();
-      }
-
-      return EmptyState(
-        icon: Icons.inbox_outlined,
-        title: 'Belum ada laporan',
-        message: 'Lapor barang hilang atau ditemukan untuk memulai',
-        action: ElevatedButton(
-          onPressed: () => showLaporSheet(context),
-          child: const Text('Buat Laporan'),
-        ),
-      );
+      return SliverFillRemaining(hasScrollBody: false, child: state);
     }
-
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        itemCount: items.length,
-        itemBuilder: (context, index) {
-          final item = items[index];
+    Widget card(_HomeItem item, {bool featured = false}) => FeedReportCard(
+      title: item.title,
+      isLost: item.isLost,
+      createdAt: item.createdAt,
+      location: item.locationName,
+      featured: featured,
+      photoUrl: item.photoUrls.isEmpty ? null : item.photoUrls.first,
+      onTap: () => _openDetail(context, item),
+    );
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
+      sliver: SliverList(
+        delegate: SliverChildBuilderDelegate((context, row) {
+          if (row == 0)
+            return Reveal(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 22),
+                child: card(items.first, featured: true),
+              ),
+            );
+          final index = 1 + (row - 1) * 2;
           return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: ReportCard(
-              title: item.title,
-              isLost: item.isLost,
-              status: item.status,
-              locationName: item.locationName,
-              createdAt: item.createdAt,
-              photoUrl: item.photoUrls.isNotEmpty ? item.photoUrls.first : null,
-              code: item.code,
-              onTap: () => _openDetail(context, item),
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: card(items[index])),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: index + 1 < items.length
+                      ? card(items[index + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
             ),
           );
-        },
+        }, childCount: 1 + ((items.length - 1) / 2).ceil()),
       ),
     );
   }
@@ -409,15 +443,11 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(
               'Periksa koneksi Anda dan coba lagi.',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _refresh,
-              child: const Text('Coba Lagi'),
-            ),
+            ElevatedButton(onPressed: _refresh, child: const Text('Coba Lagi')),
           ],
         ),
       ),
