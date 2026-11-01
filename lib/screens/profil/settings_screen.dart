@@ -92,9 +92,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _GroupCard(
             title: 'Notifikasi & Privasi',
             children: [
-              // TODO(ui-gap): toggle push disembunyikan. Belum ada cara mematikan
-              // FCM dari perangkat, jadi preferensi lokal tidak berpengaruh.
-              // Set _showPushToggle = true saat FCM bisa di-unsubscribe.
               if (_showPushToggle)
                 SwitchListTile(
                   value: pushValue,
@@ -106,8 +103,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 title: const Text('Izin lokasi'),
                 subtitle: const Text(
-                  // TODO(ui-gap): belum ada DependencyManager/service izin
-                  // lokasi terpusat; status izin belum bisa dibaca di sini.
                   'Diatur lewat dialog saat memilih lokasi laporan',
                 ),
                 trailing: const Icon(
@@ -135,6 +130,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _GroupCard(
             title: 'Lainnya',
             children: [
+              // 1. Kebijakan Privasi
               ListTile(
                 title: const Text('Kebijakan privasi'),
                 trailing: const Icon(
@@ -145,12 +141,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   MaterialPageRoute(
                     builder: (_) => const InfoPageScreen(
                       title: 'Kebijakan Privasi',
-                      body: PrivacyPolicyText.body,
+                      content: Text(
+                        PrivacyPolicyText.body,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.6,
+                          color: Color(0xFF333333),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
               const Divider(indent: 16, endIndent: 16),
+              // 2. Syarat & Ketentuan
               ListTile(
                 title: const Text('Syarat & ketentuan'),
                 trailing: const Icon(
@@ -161,7 +165,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   MaterialPageRoute(
                     builder: (_) => const InfoPageScreen(
                       title: 'Syarat & Ketentuan',
-                      body: TermsText.body,
+                      content: Text(
+                        TermsText.body,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.6,
+                          color: Color(0xFF333333),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -169,7 +180,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(indent: 16, endIndent: 16),
               const ListTile(
                 title: Text('Versi aplikasi'),
-                // TODO(ui-gap): ganti dengan PackageInfo saat dependensi tersedia.
                 trailing: Text(
                   '1.0.0',
                   style: TextStyle(color: AppColors.textSecondary),
@@ -203,4 +213,3 @@ class _GroupCard extends StatelessWidget {
     );
   }
 }
-
