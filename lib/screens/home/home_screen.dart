@@ -84,7 +84,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late final ApiClient _apiClient = context.read<ApiClient>();
 
-  /// Nilai chip terpilih: 'all', 'lost', 'found', atau key kategori.
+  /// Nilai tab terpilih: 'all', 'lost', atau 'found'.
   String _filter = 'all';
 
   // Data mentah per sumber.
@@ -179,9 +179,8 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'found':
         return all.where((i) => !i.isLost).toList();
       case 'all':
+      default:
         return all;
-      default: // key kategori
-        return all.where((i) => i.category == _filter).toList();
     }
   }
 
@@ -319,14 +318,6 @@ class _HomeScreenState extends State<HomeScreen> {
             selected: _filter == 'found',
             onTap: () => setState(() => _filter = 'found'),
           ),
-          for (final key in AppColors.categoryLabels.keys) ...[
-            const SizedBox(width: 8),
-            CategoryChip(
-              category: key,
-              selected: _filter == key,
-              onTap: () => setState(() => _filter = key),
-            ),
-          ],
           const SizedBox(width: 8),
         ],
       ),
