@@ -13,6 +13,7 @@ import '../../utils/app_colors.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/time_ago.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 import '../chat/chat_screen.dart';
 import '../claim/claim_screen.dart';
@@ -60,7 +61,7 @@ class ReportDetailView extends StatefulWidget {
 
   /// Wajib untuk laporan ditemukan (dipakai [ClaimScreen]).
   final FoundReport? foundReport;
-  
+
   /// Wajib untuk laporan hilang (dipakai [ClaimScreen]).
   final LostReport? lostReport;
 
@@ -155,9 +156,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     final lostReport = widget.lostReport;
     if (!mounted || lostReport == null) return;
     final result = await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ClaimScreen.forLostReport(lostReport),
-      ),
+      MaterialPageRoute(builder: (_) => ClaimScreen.forLostReport(lostReport)),
     );
     if (result == true && mounted) {
       AppSnackBar.success(context, 'Data diperbarui');
@@ -177,7 +176,8 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     final canClaimFound = !data.isLost && !_isOwner && data.status == 'pending';
     final canClaimLost = data.isLost && !_isOwner && data.status == 'pending';
     final whatsapp = data.reporter?.whatsapp;
-    final showWhatsApp = data.reporter?.waVisible == true &&
+    final showWhatsApp =
+        data.reporter?.waVisible == true &&
         whatsapp != null &&
         whatsapp.isNotEmpty;
 
@@ -186,132 +186,162 @@ class _ReportDetailViewState extends State<ReportDetailView> {
         slivers: [
           SliverAppBar(
             pinned: true,
-            expandedHeight: 260,
-            backgroundColor: AppColors.surface,
-            // TODO(ui-gap): ikon share disembunyikan. Tidak ada dependensi share;
-            // tambahkan actions: [IconButton(Icons.share_outlined)] saat tersedia.
+            expandedHeight: 306,
+            backgroundColor: AppColors.bg,
+            leadingWidth: 80,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 24, top: 6, bottom: 6),
+              child: IconButton.filled(
+                tooltip: 'Kembali',
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.surface,
+                  foregroundColor: AppColors.primary,
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back),
+              ),
+            ),
             flexibleSpace: FlexibleSpaceBar(
-              background: _buildGallery(photos),
+              background: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(36),
+                ),
+                child: _buildGallery(photos),
+              ),
             ),
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      ReportTypeLabel(isLost: data.isLost),
-                      const SizedBox(width: 8),
-                      StatusBadge(status: data.status),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    data.title,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  if (data.code != null && data.code!.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      data.code!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
-                            letterSpacing: 0.5,
-                          ),
+              padding: const EdgeInsets.all(24),
+              child: Reveal(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ReportKindBadge(isLost: data.isLost),
+                        StatusBadge(status: data.status),
+                      ],
                     ),
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.location_on_outlined,
-                        size: 18,
-                        color: AppColors.textSecondary,
+                    const SizedBox(height: 18),
+                    Text(
+                      data.title,
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(height: 1.28),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      [
+                        if (data.code?.isNotEmpty == true) data.code!,
+                        timeAgo(data.createdAt ?? data.eventDate),
+                      ].join(' · '),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 18),
+                    if (data.category.trim().isNotEmpty) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Kategori',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Text(
+                              AppColors.categoryLabels[data.category] ??
+                                  data.category,
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          data.locationName ?? 'Lokasi tidak diketahui',
-                          style:
-                              Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ),
+                      const SizedBox(height: 18),
                     ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.schedule,
-                        size: 18,
+                    Text(
+                      data.description,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.65,
                         color: AppColors.textSecondary,
                       ),
-                      const SizedBox(width: 6),
+                    ),
+                    const SizedBox(height: 18),
+                    if (_hasLocation)
+                      _buildMiniMap()
+                    else
                       Text(
-                        '${formatDate(data.eventDate, withTime: true)}'
-                        ' · ${timeAgo(data.createdAt ?? data.eventDate)}',
+                        data.locationName ?? 'Lokasi tidak diketahui',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ],
-                  ),
-                  if (_hasLocation) ...[
-                    const SizedBox(height: 16),
-                    _buildMiniMap(),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        InitialsAvatar(name: data.reporter?.name, size: 36),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Dilaporkan oleh',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              Text(
+                                data.reporter?.name ?? 'Nama tidak tersedia',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_isOwner) const _OwnerTag(),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      formatDate(data.eventDate, withTime: true),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'Riwayat Status',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    ..._buildTimeline(context, steps),
                   ],
-                  const SizedBox(height: 24),
-                  Text(
-                    'Deskripsi',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    data.description,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Dilaporkan oleh',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      InitialsAvatar(name: data.reporter?.name),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          data.reporter?.name ?? 'Anonim',
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                      ),
-                      if (_isOwner) const _OwnerTag(),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Riwayat Status',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  ..._buildTimeline(context, steps),
-                ],
+                ),
               ),
             ),
           ),
         ],
       ),
-      bottomNavigationBar: _isOwner ? null : _buildBottomBar(canClaimFound, canClaimLost, showWhatsApp),
+      bottomNavigationBar: _isOwner
+          ? null
+          : _buildBottomBar(canClaimFound, canClaimLost, showWhatsApp),
     );
   }
 
   Widget _buildGallery(List<String> photos) {
     if (photos.isEmpty) {
       return Container(
-        color: AppColors.neutralSoft,
+        color: AppColors.photoPlaceholder,
         child: const Center(
           child: Icon(
             Icons.image_not_supported_outlined,
@@ -333,7 +363,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
             photos[i],
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) => Container(
-              color: AppColors.neutralSoft,
+              color: AppColors.photoPlaceholder,
               child: const Center(
                 child: Icon(Icons.image_not_supported_outlined, size: 64),
               ),
@@ -366,43 +396,86 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     );
   }
 
-  Widget _buildMiniMap() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(
-        height: 160,
-        child: FlutterMap(
-          options: MapOptions(
-            initialCenter: LatLng(data.latitude, data.longitude),
-            initialZoom: 16,
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.none,
+  Widget _buildMiniMap() => ClipRRect(
+    borderRadius: BorderRadius.circular(24),
+    child: SizedBox(
+      height: 140,
+      child: Stack(
+        children: [
+          FlutterMap(
+            options: MapOptions(
+              initialCenter: LatLng(data.latitude, data.longitude),
+              initialZoom: 16,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.none,
+              ),
             ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.campuslostfound.mobile',
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: LatLng(data.latitude, data.longitude),
+                    width: 36,
+                    height: 36,
+                    child: const CircleAvatar(
+                      backgroundColor: AppColors.accentYellow,
+                      child: Icon(
+                        Icons.location_on_outlined,
+                        color: AppColors.primary,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.campuslostfound.mobile',
-            ),
-            MarkerLayer(
-              markers: [
-                Marker(
-                  point: LatLng(data.latitude, data.longitude),
-                  width: 40,
-                  height: 40,
-                  child: const Icon(
-                    Icons.location_on,
-                    color: AppColors.primary,
-                    size: 36,
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 26,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  data.locationName?.trim().isNotEmpty == true
+                      ? data.locationName!
+                      : 'Lokasi laporan',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
                   ),
                 ),
-              ],
+              ),
             ),
-          ],
-        ),
+          ),
+          const Positioned(
+            bottom: 2,
+            right: 6,
+            child: ColoredBox(
+              color: AppColors.surface,
+              child: Text(
+                '© OpenStreetMap contributors',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 
   List<Widget> _buildTimeline(
     BuildContext context,
@@ -449,12 +522,13 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                 child: Text(
                   steps[i].label,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: steps[i].reached
-                            ? AppColors.text
-                            : AppColors.textSecondary,
-                        fontWeight:
-                            steps[i].reached ? FontWeight.w600 : FontWeight.w400,
-                      ),
+                    color: steps[i].reached
+                        ? AppColors.text
+                        : AppColors.textSecondary,
+                    fontWeight: steps[i].reached
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                  ),
                 ),
               ),
             ],
@@ -463,68 +537,62 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     ];
   }
 
-  Widget _buildBottomBar(bool canClaimFound, bool canClaimLost, bool showWhatsApp) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: SafeArea(
+  Widget _buildBottomBar(
+    bool canClaimFound,
+    bool canClaimLost,
+    bool showWhatsApp,
+  ) {
+    final canClaim = data.isLost ? canClaimLost : canClaimFound;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
+                SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: OutlinedButton(
                     onPressed: _openChat,
-                    icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                    label: const Text('Chat'),
-                  ),
-                ),
-                if (showWhatsApp) ...[
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _openWhatsApp,
-                      icon: const Icon(Icons.chat_outlined, size: 18),
-                      label: const Text('WhatsApp'),
+                    style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+                    child: const Tooltip(
+                      message: 'Chat',
+                      child: Icon(Icons.chat_bubble_outline, size: 22),
                     ),
                   ),
-                ],
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: canClaim
+                        ? (data.isLost ? _openClaimForLost : _openClaimForFound)
+                        : null,
+                    child: Text(
+                      canClaim
+                          ? (data.isLost
+                                ? 'Aku Menemukan Barang Ini'
+                                : 'Ajukan Claim')
+                          : 'Status: ' +
+                                (AppColors.reportStatusLabels[data.status] ??
+                                    data.status),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
               ],
             ),
-            if (!data.isLost) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: canClaimFound ? _openClaimForFound : null,
-                  icon: const Icon(Icons.assignment_ind, size: 18),
-                  label: Text(
-                    canClaimFound
-                        ? 'Ini Barangku'
-                        : 'Status: ${AppColors.reportStatusLabels[data.status] ?? data.status}',
-                  ),
+            if (showWhatsApp)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  onPressed: _openWhatsApp,
+                  icon: const Icon(Icons.chat_outlined, size: 18),
+                  label: const Text('WhatsApp'),
                 ),
               ),
-            ],
-            if (data.isLost) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: canClaimLost ? _openClaimForLost : null,
-                  icon: const Icon(Icons.assignment_ind, size: 18),
-                  label: Text(
-                    canClaimLost
-                        ? 'Aku Menemukan Barang Ini'
-                        : 'Status: ${AppColors.reportStatusLabels[data.status] ?? data.status}',
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -547,7 +615,7 @@ class _OwnerTag extends StatelessWidget {
         'Laporan Anda',
         style: TextStyle(
           color: AppColors.primary,
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
       ),
