@@ -19,7 +19,9 @@ const int _chatTabIndex = 2;
 const int _searchTabIndex = 1;
 
 class MainTabScreen extends StatefulWidget {
-  const MainTabScreen({super.key});
+  final int initialIndex;
+
+  const MainTabScreen({super.key, this.initialIndex = 0});
 
   @override
   State<MainTabScreen> createState() => _MainTabScreenState();
@@ -49,6 +51,10 @@ class _MainTabScreenState extends State<MainTabScreen> {
   @override
   void initState() {
     super.initState();
+    _currentIndex = widget.initialIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<FcmService>().authenticatedScreenReady();
+    });
     _initializeServices();
     _loadUnread();
   }
@@ -56,16 +62,6 @@ class _MainTabScreenState extends State<MainTabScreen> {
   Future<void> _initializeServices() async {
     // Initialize the shared Pusher client once for the session.
     await context.read<ChatService>().ensureInitialized();
-
-    // Initialize FCM
-    final fcmService = FcmService();
-    await fcmService.initialize();
-
-    // Get FCM token and send to server
-    final token = await fcmService.getFcmToken();
-    if (token != null) {
-      await _apiClient.updateFcmToken(token);
-    }
   }
 
   /// Total pesan belum dibaca untuk badge ikon Chat (Design.md §5.6).
