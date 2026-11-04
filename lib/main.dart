@@ -88,7 +88,7 @@ class CampusLostFoundApp extends StatelessWidget {
           lazy: false,
           create: (context) {
             final auth = context.read<AuthProvider>();
-            return FcmService(
+            final fcmService = FcmService(
               apiClient: apiClient,
               auth: auth,
               router: NotificationRouter(
@@ -97,7 +97,9 @@ class CampusLostFoundApp extends StatelessWidget {
                 auth: auth,
               ),
               enabled: Platform.isAndroid || Platform.isIOS,
-            )..initialize();
+            );
+            auth.attachSessionLifecycle(fcmService);
+            return fcmService..initialize();
           },
           dispose: (_, service) => service.dispose(),
         ),

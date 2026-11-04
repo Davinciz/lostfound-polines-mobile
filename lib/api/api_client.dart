@@ -14,6 +14,17 @@ import '../models/conversation.dart';
 import '../models/chat_message.dart';
 import '../utils/json_utils.dart';
 
+/// In-memory authorization snapshot; never included in diagnostics.
+class FcmAuth {
+  FcmAuth(this._token);
+
+  final String _token;
+}
+
+const _fixedFcmAuth = 'fixedFcmAuth';
+const _skipSessionExpiry = 'skipSessionExpiry';
+const _sensitiveFcm = 'sensitiveFcm';
+
 class ApiClient {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -44,7 +55,7 @@ class ApiClient {
     if (kDebugMode) {
       // ponytail: log network only in debug; never print request headers.
       _dio.interceptors.add(
-        LogInterceptor(
+        _AppLogInterceptor(
           request: true,
           requestHeader: false,
           requestBody: false,
@@ -75,8 +86,44 @@ class ApiClient {
     return User.fromJson(response.data);
   }
 
-  Future<void> updateFcmToken(String fcmToken) async {
-    await _dio.put('/users/me/fcm-token', data: {'fcm_token': fcmToken});
+  Future<FcmAuth?> captureFcmAuth() async {
+    final token = await _storage.read(key: 'auth_token');
+    return token == null || token.isEmpty ? null : FcmAuth(token);
+  }
+
+  Options _fcmOptions(FcmAuth? auth, {bool cleanup = false}) => Options(
+    headers: auth == null ? null : {'Authorization': 'Bearer ${auth._token}'},
+    extra: {
+      _fixedFcmAuth: auth != null,
+      _skipSessionExpiry: cleanup,
+      _sensitiveFcm: true,
+    },
+  );
+
+  Future<void> updateFcmToken(
+    String fcmToken, {
+    FcmAuth? auth,
+    CancelToken? cancelToken,
+  }) async {
+    await _dio.put(
+      '/users/me/fcm-token',
+      data: {'fcm_token': fcmToken},
+      options: _fcmOptions(auth),
+      cancelToken: cancelToken,
+    );
+  }
+
+  Future<void> releaseFcmToken(
+    String fcmToken, {
+    required FcmAuth auth,
+    required CancelToken cancelToken,
+  }) async {
+    await _dio.delete<void>(
+      '/users/me/fcm-token',
+      data: {'fcm_token': fcmToken},
+      options: _fcmOptions(auth, cleanup: true),
+      cancelToken: cancelToken,
+    );
   }
 
   Future<void> updateWaVisibility(bool visible) async {
@@ -243,29 +290,29 @@ class ApiClient {
   }
 
   /// [archived] false → daftar normal; true → daftar arsip (`?archived=1`).
-    Future<List<Conversation>> getConversations({bool archived = false}) async {
-      final response = await _dio.get(
-        '/conversations',
-        queryParameters: archived ? {'archived': 1} : null,
-      );
-      return (response.data as List)
-          .map((e) => Conversation.fromJson(e))
-          .toList();
-    }
+  Future<List<Conversation>> getConversations({bool archived = false}) async {
+    final response = await _dio.get(
+      '/conversations',
+      queryParameters: archived ? {'archived': 1} : null,
+    );
+    return (response.data as List)
+        .map((e) => Conversation.fromJson(e))
+        .toList();
+  }
 
-    Future<void> archiveConversation(String id) async {
-      await _dio.patch('/conversations/$id/archive');
-    }
+  Future<void> archiveConversation(String id) async {
+    await _dio.patch('/conversations/$id/archive');
+  }
 
-    Future<void> unarchiveConversation(String id) async {
-      await _dio.patch('/conversations/$id/unarchive');
-    }
+  Future<void> unarchiveConversation(String id) async {
+    await _dio.patch('/conversations/$id/unarchive');
+  }
 
-    /// "Hapus untuk saya". Server membalas 409 bila claim terkait masih
-    /// pending/accepted — biarkan DioException naik ke pemanggil.
-    Future<void> deleteConversation(String id) async {
-      await _dio.delete('/conversations/$id');
-    }
+  /// "Hapus untuk saya". Server membalas 409 bila claim terkait masih
+  /// pending/accepted — biarkan DioException naik ke pemanggil.
+  Future<void> deleteConversation(String id) async {
+    await _dio.delete('/conversations/$id');
+  }
 
   Future<List<ChatMessage>> getMessages(
     String conversationId, {
@@ -331,6 +378,10 @@ class AuthInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    if (options.extra[_fixedFcmAuth] == true) {
+      handler.next(options);
+      return;
+    }
     final token = await _storage.read(key: 'auth_token');
     if (token != null) {
       options.headers['Authorization'] = 'Bearer $token';
@@ -344,7 +395,16 @@ class AuthInterceptor extends Interceptor {
     final path = err.requestOptions.path;
 
     // 401 di endpoint selain /auth/google → expired session
-    if (statusCode == 401 && !path.contains('/auth/google')) {
+    if (statusCode == 401 &&
+        !path.contains('/auth/google') &&
+        err.requestOptions.extra[_skipSessionExpiry] != true) {
+      final currentToken = await _storage.read(key: 'auth_token');
+      if (currentToken == null ||
+          err.requestOptions.headers['Authorization'] !=
+              'Bearer $currentToken') {
+        handler.next(err);
+        return;
+      }
       if (!_isHandling401) {
         _isHandling401 = true;
         await _storage.delete(key: 'auth_token');
@@ -357,6 +417,45 @@ class AuthInterceptor extends Interceptor {
 
   /// Reset flag setelah user berhasil login kembali.
   static void resetLogoutFlag() => _isHandling401 = false;
+}
+
+/// FCM errors may embed bearer/token payloads; silence only these requests.
+class _AppLogInterceptor extends LogInterceptor {
+  _AppLogInterceptor({
+    super.request,
+    super.requestHeader,
+    super.requestBody,
+    super.responseHeader,
+    super.responseBody,
+    super.error,
+  });
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    if (options.extra[_sensitiveFcm] == true) {
+      handler.next(options);
+    } else {
+      super.onRequest(options, handler);
+    }
+  }
+
+  @override
+  void onResponse(Response response, ResponseInterceptorHandler handler) {
+    if (response.requestOptions.extra[_sensitiveFcm] == true) {
+      handler.next(response);
+    } else {
+      super.onResponse(response, handler);
+    }
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    if (err.requestOptions.extra[_sensitiveFcm] == true) {
+      handler.next(err);
+    } else {
+      super.onError(err, handler);
+    }
+  }
 }
 
 class PaginatedResponse<T> {

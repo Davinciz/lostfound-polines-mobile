@@ -87,6 +87,13 @@ class NotificationRouter {
   OverlayEntry? _banner;
   Timer? _bannerTimer;
   bool _opening = false;
+  int _navigationGeneration = 0;
+
+  void cancelPending() {
+    _navigationGeneration++;
+    _opening = false;
+    dismissBanner();
+  }
 
   Future<void> open(
     NotificationTarget target, {
@@ -94,6 +101,7 @@ class NotificationRouter {
   }) async {
     if (_opening || !auth.isAuthenticated || !isCurrentSession()) return;
     _opening = true;
+    final generation = _navigationGeneration;
     try {
       final Widget screen;
       if (target.destination == NotificationDestination.claim) {
@@ -113,7 +121,11 @@ class NotificationRouter {
                 claimId: conversation.claimId,
               );
       }
-      if (!auth.isAuthenticated || !isCurrentSession()) return;
+      if (generation != _navigationGeneration ||
+          !auth.isAuthenticated ||
+          !isCurrentSession()) {
+        return;
+      }
       final navigator = navigatorKey.currentState;
       if (navigator == null || !navigator.mounted) return;
       if (screen is MainTabScreen) {
@@ -129,7 +141,11 @@ class NotificationRouter {
         );
       }
     } catch (error) {
-      if (!auth.isAuthenticated || !isCurrentSession()) return;
+      if (generation != _navigationGeneration ||
+          !auth.isAuthenticated ||
+          !isCurrentSession()) {
+        return;
+      }
       final context = navigatorKey.currentContext;
       if (context == null || !context.mounted) return;
       final message = error is DioException && error.response?.statusCode == 404
@@ -137,7 +153,7 @@ class NotificationRouter {
           : apiErrorMessage(error);
       AppSnackBar.error(context, message);
     } finally {
-      _opening = false;
+      if (generation == _navigationGeneration) _opening = false;
     }
   }
 

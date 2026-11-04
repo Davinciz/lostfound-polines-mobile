@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/widgets.dart';
@@ -40,14 +41,21 @@ class ProfilScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
 
     const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
-    final googleService = GoogleSignInService(serverClientId);
-    // Drop Pusher subscriptions before the token is cleared.
-    await context.read<ChatService>().disconnect();
-    await authProvider.logoutWithGoogle(googleService);
-    if (context.mounted) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const AuthScreen()),
+    final chatService = context.read<ChatService>();
+    Future<void> logout;
+    try {
+      logout = authProvider.logoutWithGoogle(
+        GoogleSignInService(serverClientId),
       );
+    } catch (_) {
+      logout = authProvider.logout();
+    }
+    // Start FCM shutdown immediately; Pusher teardown cannot delay its guard.
+    await Future.wait([logout, chatService.disconnect().catchError((_) {})]);
+    if (context.mounted && !authProvider.isAuthenticated) {
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => const AuthScreen()));
     }
   }
 
@@ -68,7 +76,10 @@ class ProfilScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Profil', style: Theme.of(context).textTheme.headlineMedium),
+                  Text(
+                    'Profil',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
                   const SizedBox(height: 24),
                   Center(child: InitialsAvatar(name: user.name, size: 88)),
                   const SizedBox(height: 12),
@@ -82,9 +93,8 @@ class ProfilScreen extends StatelessWidget {
                     Text(
                       user.email!,
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: AppColors.textSecondary),
                     ),
                   ],
                   if ((user.nim ?? '').isNotEmpty) ...[
@@ -98,7 +108,9 @@ class ProfilScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const EditProfileScreen(),
+                      ),
                     ),
                     child: const Text('Edit Profil'),
                   ),
@@ -111,7 +123,9 @@ class ProfilScreen extends StatelessWidget {
                           icon: Icons.assignment_outlined,
                           label: 'Laporan Saya',
                           onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const MyReportsScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const MyReportsScreen(),
+                            ),
                           ),
                         ),
                         const Divider(indent: 56),
@@ -119,7 +133,9 @@ class ProfilScreen extends StatelessWidget {
                           icon: Icons.handshake_outlined,
                           label: 'Claim Saya',
                           onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const MyClaimsScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const MyClaimsScreen(),
+                            ),
                           ),
                         ),
                         const Divider(indent: 56),
@@ -127,7 +143,9 @@ class ProfilScreen extends StatelessWidget {
                           icon: Icons.notifications_outlined,
                           label: 'Notifikasi',
                           onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const NotificationScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const NotificationScreen(),
+                            ),
                           ),
                         ),
                         const Divider(indent: 56),
@@ -135,7 +153,9 @@ class ProfilScreen extends StatelessWidget {
                           icon: Icons.settings_outlined,
                           label: 'Pengaturan',
                           onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const SettingsScreen(),
+                            ),
                           ),
                         ),
                         const Divider(indent: 56),
@@ -143,7 +163,9 @@ class ProfilScreen extends StatelessWidget {
                           icon: Icons.help_outline,
                           label: 'Bantuan',
                           onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const HelpScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const HelpScreen(),
+                            ),
                           ),
                         ),
                         const Divider(indent: 56),
@@ -151,7 +173,9 @@ class ProfilScreen extends StatelessWidget {
                           icon: Icons.info_outline,
                           label: 'Tentang Aplikasi',
                           onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const AboutScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const AboutScreen(),
+                            ),
                           ),
                         ),
                       ],
@@ -205,10 +229,7 @@ class _MenuTile extends StatelessWidget {
         child: Icon(icon, size: 18, color: AppColors.primary),
       ),
       title: Text(label, style: Theme.of(context).textTheme.bodyLarge),
-      trailing: const Icon(
-        Icons.chevron_right,
-        color: AppColors.textSecondary,
-      ),
+      trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
     );
   }
 }

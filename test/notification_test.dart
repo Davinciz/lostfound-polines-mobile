@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,6 +126,7 @@ void main() {
         router: router,
         messaging: messaging,
       );
+      auth.attachSessionLifecycle(service);
     });
     tearDown(() async {
       service.dispose();
@@ -283,7 +285,14 @@ class _Api extends ApiClient {
   bool failUpload = false;
 
   @override
-  Future<void> updateFcmToken(String fcmToken) async {
+  Future<FcmAuth?> captureFcmAuth() async => FcmAuth('dummy-notification-auth');
+
+  @override
+  Future<void> updateFcmToken(
+    String fcmToken, {
+    FcmAuth? auth,
+    CancelToken? cancelToken,
+  }) async {
     tokens.add(fcmToken);
     if (failUpload) throw Exception('Upload unavailable');
   }
