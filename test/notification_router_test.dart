@@ -173,6 +173,39 @@ void main() {
     },
   );
 
+  testWidgets(
+    'cancelled fetch from A cannot navigate over B or block B notification',
+    (tester) async {
+      await mount(tester);
+      final pendingA = Completer<Claim>();
+      api.pending = pendingA;
+      final first = router.open(
+        const NotificationTarget(NotificationDestination.claim, 'claim-A'),
+        isCurrentSession: () => true,
+      );
+      router.cancelPending();
+      auth.updateUser(User(id: 'B'));
+      api.pending = null;
+      await router.open(
+        const NotificationTarget(NotificationDestination.claim, 'claim-B'),
+        isCurrentSession: () => true,
+      );
+      await tester.pumpAndSettle();
+      pendingA.complete(
+        Claim(id: 'claim-A', status: ClaimStatus.pending, reason: 'Test'),
+      );
+      await first;
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ClaimDetailScreen>(find.byType(ClaimDetailScreen))
+            .claim
+            .id,
+        'claim-B',
+      );
+    },
+  );
+
   testWidgets('banner shows title/body and disappears after four seconds', (
     tester,
   ) async {
