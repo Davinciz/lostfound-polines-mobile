@@ -8,8 +8,7 @@ import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
 import 'info_screens.dart';
 
-/// Pengaturan (Design.md §5.19). Grup "Tampilan/Tema" sengaja dihilangkan
-/// (light mode saja).
+/// Pengaturan (Design.md §5.19) - Compact 1 Layar Pixel Perfect.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -19,11 +18,9 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   static const _pushKey = 'push_notifications_enabled';
-  // TODO(ui-gap): false sampai FCM bisa dimatikan dari perangkat.
-  static const _showPushToggle = false;
-
   bool _pushEnabled = true;
   bool _waVisible = false;
+  bool _locationPermission = true;
   bool _initialized = false;
   bool _isSavingWa = false;
 
@@ -42,14 +39,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _waVisible = waVisible;
       _initialized = true;
     });
-  }
-
-  Future<void> _setPush(bool value) async {
-    setState(() => _pushEnabled = value);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_pushKey, value);
-    if (!mounted) return;
-    AppSnackBar.info(context, 'Preferensi notifikasi push disimpan');
   }
 
   Future<void> _setWaVisible(bool value) async {
@@ -82,134 +71,277 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pushValue = _initialized ? _pushEnabled : true;
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _GroupCard(
-            title: 'Notifikasi & Privasi',
-            children: [
-              if (_showPushToggle)
-                SwitchListTile(
-                  value: pushValue,
-                  onChanged: _initialized ? _setPush : null,
-                  title: const Text('Notifikasi push'),
-                  subtitle: const Text('Simpan preferensi di perangkat'),
-                ),
-              if (_showPushToggle) const Divider(indent: 16, endIndent: 16),
-              ListTile(
-                title: const Text('Izin lokasi'),
-                subtitle: const Text(
-                  'Diatur lewat dialog saat memilih lokasi laporan',
-                ),
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  color: AppColors.textSecondary,
-                ),
-                onTap: () => AppSnackBar.info(
-                  context,
-                  'Izin lokasi diminta saat kamu memilih titik lokasi laporan.',
-                ),
-              ),
-              const Divider(indent: 16, endIndent: 16),
-              SwitchListTile(
-                value: _waVisible,
-                onChanged:
-                    _initialized && !_isSavingWa ? _setWaVisible : null,
-                title: const Text('Tampilkan nomor WhatsApp'),
-                subtitle: const Text(
-                  'Nomor tampil di detail laporan yang kamu buat',
-                ),
-              ),
-            ],
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        backgroundColor: AppColors.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.text),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: const Text(
+          'Pengaturan',
+          style: TextStyle(
+            color: AppColors.text,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
           ),
-          const SizedBox(height: 16),
-          _GroupCard(
-            title: 'Lainnya',
+        ),
+        titleSpacing: 0,
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Kebijakan Privasi
-              ListTile(
-                title: const Text('Kebijakan privasi'),
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  color: AppColors.textSecondary,
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const InfoPageScreen(
-                      title: 'Kebijakan Privasi',
-                      content: Text(
-                        PrivacyPolicyText.body,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.6,
-                          color: Color(0xFF333333),
+              const _SectionHeader(title: 'TAMPILAN'),
+              const SizedBox(height: 8),
+              _CardContainer(
+                children: [
+                  _SettingsTile(
+                    icon: Icons.palette_outlined,
+                    title: 'Tema Aplikasi',
+                    subtitle: 'Menyesuaikan tampilan sistem HP',
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Text(
+                          'Sistem',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textSecondary,
+                          size: 20,
+                        ),
+                      ],
+                    ),
+                    onTap: () => AppSnackBar.info(
+                      context,
+                      'Aplikasi saat ini menggunakan tema Light Mode.',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              const _SectionHeader(title: 'NOTIFIKASI & PRIVASI'),
+              const SizedBox(height: 8),
+              _CardContainer(
+                children: [
+                  _SettingsTile(
+                    icon: Icons.near_me_outlined,
+                    title: 'Izin Lokasi',
+                    subtitle:
+                        'Bantu deteksi lokasi barang di area kampus Polines secara akurat',
+                    trailing: Transform.scale(
+                      scale: 0.85,
+                      child: Switch(
+                        value: _locationPermission,
+                        activeColor: AppColors.surface,
+                        activeTrackColor: AppColors.primary,
+                        inactiveThumbColor: AppColors.surface,
+                        inactiveTrackColor: AppColors.disabled,
+                        onChanged: (val) {
+                          setState(() => _locationPermission = val);
+                          AppSnackBar.info(
+                            context,
+                            'Izin lokasi diminta saat kamu memilih titik lokasi laporan.',
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  const Divider(
+                      height: 1, indent: 64, endIndent: 16, color: AppColors.border),
+                  _SettingsTile(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    title: 'Tampilkan Nomor WhatsApp',
+                    subtitle:
+                        'Hanya terlihat oleh penemu/pemilik setelah klaim disetujui',
+                    trailing: Transform.scale(
+                      scale: 0.85,
+                      child: Switch(
+                        value: _waVisible,
+                        activeColor: AppColors.surface,
+                        activeTrackColor: AppColors.primary,
+                        inactiveThumbColor: AppColors.surface,
+                        inactiveTrackColor: AppColors.disabled,
+                        onChanged:
+                            _initialized && !_isSavingWa ? _setWaVisible : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              const _SectionHeader(title: 'LAINNYA'),
+              const SizedBox(height: 8),
+              _CardContainer(
+                children: [
+                  _SettingsTile(
+                    icon: Icons.article_outlined,
+                    title: 'Kebijakan Privasi',
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textSecondary,
+                      size: 20,
+                    ),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const InfoPageScreen(
+                          title: 'Kebijakan Privasi',
+                          content: PrivacyPolicyText(),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              const Divider(indent: 16, endIndent: 16),
-              // 2. Syarat & Ketentuan
-              ListTile(
-                title: const Text('Syarat & ketentuan'),
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  color: AppColors.textSecondary,
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const InfoPageScreen(
-                      title: 'Syarat & Ketentuan',
-                      content: Text(
-                        TermsText.body,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.6,
-                          color: Color(0xFF333333),
+                  const Divider(
+                      height: 1, indent: 64, endIndent: 16, color: AppColors.border),
+                  _SettingsTile(
+                    icon: Icons.description_outlined,
+                    title: 'Syarat & Ketentuan',
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textSecondary,
+                      size: 20,
+                    ),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const InfoPageScreen(
+                          title: 'Syarat & Ketentuan',
+                          content: TermsText(),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              const Divider(indent: 16, endIndent: 16),
-              const ListTile(
-                title: Text('Versi aplikasi'),
-                trailing: Text(
-                  '1.0.0',
-                  style: TextStyle(color: AppColors.textSecondary),
-                ),
+                  const Divider(
+                      height: 1, indent: 64, endIndent: 16, color: AppColors.border),
+                  const _SettingsTile(
+                    icon: Icons.info_outline_rounded,
+                    title: 'Versi Aplikasi',
+                    trailing: Text(
+                      '1.0.0',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _GroupCard extends StatelessWidget {
+class _SectionHeader extends StatelessWidget {
   final String title;
-  final List<Widget> children;
-
-  const _GroupCard({required this.title, required this.children});
+  const _SectionHeader({required this.title});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
+          letterSpacing: 0.5,
         ),
-        Card(clipBehavior: Clip.antiAlias, child: Column(children: children)),
-      ],
+      ),
+    );
+  }
+}
+
+class _CardContainer extends StatelessWidget {
+  final List<Widget> children;
+  const _CardContainer({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Column(children: children),
+      ),
+    );
+  }
+}
+
+class _SettingsTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  const _SettingsTile({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      onTap: onTap,
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: const BoxDecoration(
+          color: AppColors.bg,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          icon,
+          size: 19,
+          color: AppColors.text,
+        ),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: AppColors.text,
+        ),
+      ),
+      subtitle: subtitle != null
+          ? Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                subtitle!,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                  height: 1.3,
+                ),
+              ),
+            )
+          : null,
+      trailing: trailing,
     );
   }
 }

@@ -1,32 +1,38 @@
 import 'package:flutter/material.dart';
+import '../../utils/app_colors.dart';
 
 /// Halaman teks statis generik (clean & minimalis)
 class InfoPageScreen extends StatelessWidget {
   final String title;
   final Widget content;
 
-  const InfoPageScreen({super.key, required this.title, required this.content});
+  const InfoPageScreen({
+    super.key,
+    required this.title,
+    required this.content,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
         title: Text(
           title,
           style: const TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            color: AppColors.onPrimary,
           ),
         ),
-        backgroundColor: const Color(0xFF111111),
+        backgroundColor: AppColors.primary,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        iconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: const IconThemeData(color: AppColors.onPrimary),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: content,
       ),
     );
@@ -34,48 +40,138 @@ class InfoPageScreen extends StatelessWidget {
 }
 
 /// Teks Statis Kebijakan Privasi
-class PrivacyPolicyText {
+class PrivacyPolicyText extends StatelessWidget {
+  const PrivacyPolicyText({super.key});
+
   static const body = 'Kebijakan privasi belum tersedia. '
       'Aplikasi ini hanya menyimpan data akun Google yang kamu izinkan '
       '(nama, email, NIM, foto profil) dan data laporan yang kamu buat. '
       'Nomor WhatsApp hanya ditampilkan bila kamu mengaktifkannya.';
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(Icons.shield_outlined, color: AppColors.primary, size: 22),
+              SizedBox(width: 10),
+              Text(
+                'Perlindungan Data & Privasi',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.text,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: AppColors.border),
+          const SizedBox(height: 14),
+          const Text(
+            body,
+            style: TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Teks Statis Syarat & Ketentuan
-class TermsText {
+class TermsText extends StatelessWidget {
+  const TermsText({super.key});
+
   static const body = 'Syarat & ketentuan belum tersedia. '
       'Dengan menggunakan aplikasi ini, kamu setuju bahwa data laporan yang '
       'diisi benar dan dapat digunakan untuk proses pengembalian barang.';
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(Icons.gavel_outlined, color: AppColors.primary, size: 22),
+              SizedBox(width: 10),
+              Text(
+                'Ketentuan Penggunaan',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.text,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: AppColors.border),
+          const SizedBox(height: 14),
+          const Text(
+            body,
+            style: TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-/// Halaman Bantuan & FAQ (Layout Minimalis)
+/// Halaman Bantuan & FAQ
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return InfoPageScreen(
-      title: 'Bantuan',
+      title: 'Bantuan & FAQ',
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Panduan Penggunaan',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF111111),
-              letterSpacing: -0.3,
+          const Padding(
+            padding: EdgeInsets.only(left: 4, bottom: 12),
+            child: Text(
+              'Bantuan',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.text,
+              ),
             ),
           ),
-          const SizedBox(height: 16),
           _buildMinimalCard(
             icon: Icons.search_rounded,
             title: 'Laporan Hilang',
-            description: 'Buat laporan jika kamu kehilangan barang.',
+            description:
+                'Buat laporan jika kamu kehilangan barang.',
           ),
           _buildMinimalCard(
-            icon: Icons.back_hand_outlined,
+            icon: Icons.front_hand_outlined,
             title: 'Laporan Temuan',
             description:
                 'Laporkan barang yang kamu temukan agar dapat segera dikembalikan ke pemilik aslinya.',
@@ -92,30 +188,33 @@ class HelpScreen extends StatelessWidget {
             description:
                 'Hubungi penemu lewat tombol Chat atau WhatsApp di detail laporan.',
           ),
-          const SizedBox(height: 24),
-
-          // Banner Pengingat Kontak Pengelola
+          const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFFBEB),
-              borderRadius: BorderRadius.circular(12),
+              color: AppColors.primarySoft.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: const Color(0xFFF5C400).withOpacity(0.5),
+                color: AppColors.accentYellow.withValues(alpha: 0.8),
+                width: 1.2,
               ),
             ),
             child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Icon(Icons.info_outline, color: Color(0xFF111111), size: 20),
+                Icon(
+                  Icons.info_outline_rounded,
+                  color: AppColors.text,
+                  size: 20,
+                ),
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Masih ada kendala? Silakan hubungi pengelola Lost & Found.',
+                    'Masih ada kendala? Silakan hubungi pengelola aplikasi Lost & Found.',
                     style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF333333),
-                      height: 1.4,
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                      height: 1.35,
                     ),
                   ),
                 ),
@@ -136,14 +235,17 @@ class HelpScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFEEEEEE)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: const Color(0xFF111111), size: 22),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, color: AppColors.text, size: 20),
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -152,18 +254,18 @@ class HelpScreen extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.bold,
                     fontSize: 14,
-                    color: Color(0xFF111111),
+                    color: AppColors.text,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   description,
                   style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF666666),
-                    height: 1.4,
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                    height: 1.35,
                   ),
                 ),
               ],
@@ -175,7 +277,7 @@ class HelpScreen extends StatelessWidget {
   }
 }
 
-/// Halaman Tentang Aplikasi (Layout Minimalis)
+/// Halaman Tentang Aplikasi
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
@@ -186,18 +288,18 @@ class AboutScreen extends StatelessWidget {
       content: Center(
         child: Column(
           children: [
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
             Container(
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: const Color(0xFF111111),
-                borderRadius: BorderRadius.circular(16),
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(18),
               ),
               child: const Icon(
                 Icons.search_rounded,
                 size: 36,
-                color: Color(0xFFF5C400),
+                color: AppColors.accentYellow,
               ),
             ),
             const SizedBox(height: 16),
@@ -206,29 +308,32 @@ class AboutScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF111111),
+                color: AppColors.text,
               ),
             ),
             const SizedBox(height: 4),
             const Text(
               'Versi 1.0.0',
-              style: TextStyle(fontSize: 13, color: Color(0xFF888888)),
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
             Container(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFEEEEEE)),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
               ),
               child: const Text(
-                'Aplikasi pelaporan dan pengembalian barang hilang di lingkungan kampus. Dirancang untuk membantu civitas akademika menemukan atau mengembalikan barang secara cepat dan transparan.',
+                'Aplikasi pelaporan dan pengembalian barang hilang di lingkungan kampus. Dirancang untuk membantu warga kampus menemukan atau mengembalikan barang secara cepat dan transparan.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
-                  color: Color(0xFF555555),
-                  height: 1.5,
+                  color: AppColors.textSecondary,
+                  height: 1.45,
                 ),
               ),
             ),
