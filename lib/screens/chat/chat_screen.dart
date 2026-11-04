@@ -13,6 +13,7 @@ import '../../models/user.dart';
 import '../../models/conversation.dart';
 import '../../services/chat_service.dart';
 import '../../services/message_store.dart';
+import '../../services/notification_router.dart';
 import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
 import '../claim/claim_detail_screen.dart';
@@ -38,7 +39,31 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with RouteAware {
+  ModalRoute<dynamic>? _notificationRoute;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route == _notificationRoute) return;
+    notificationRouteObserver.unsubscribe(this);
+    _notificationRoute = route;
+    if (route != null) notificationRouteObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPush() => activeChatTracker.activate(this, widget.conversationId);
+
+  @override
+  void didPopNext() => activeChatTracker.activate(this, widget.conversationId);
+
+  @override
+  void didPushNext() => activeChatTracker.deactivate(this);
+
+  @override
+  void didPop() => activeChatTracker.deactivate(this);
+
   late final ApiClient _apiClient = context.read<ApiClient>();
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -525,6 +550,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    notificationRouteObserver.unsubscribe(this);
+    activeChatTracker.deactivate(this);
     _messageSubscription?.cancel();
     _syncSubscription?.cancel();
     _chatService?.unsubscribe(widget.conversationId);

@@ -1,13 +1,17 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:intl/date_symbol_data_local.dart';
+
 import 'api/api_client.dart';
 import 'screens/auth/auth_provider.dart';
 import 'screens/auth/auth_screen.dart';
 import 'services/chat_service.dart';
+import 'services/fcm_service.dart';
+import 'services/notification_router.dart';
 import 'utils/app_theme.dart';
 import 'screens/auth/intro_screen.dart';
 
@@ -18,7 +22,6 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
-  debugPrint('Background FCM: ${message.notification?.title}');
 }
 
 /// Dipanggil AuthInterceptor saat token expired (401 non-login).
@@ -66,7 +69,7 @@ void main() async {
 
 class CampusLostFoundApp extends StatelessWidget {
   final ApiClient apiClient;
-  
+
   const CampusLostFoundApp({super.key, required this.apiClient});
 
   @override
@@ -81,11 +84,29 @@ class CampusLostFoundApp extends StatelessWidget {
           create: (_) => ChatService(apiClient),
           dispose: (_, service) => service.dispose(),
         ),
+        Provider<FcmService>(
+          lazy: false,
+          create: (context) {
+            final auth = context.read<AuthProvider>();
+            return FcmService(
+              apiClient: apiClient,
+              auth: auth,
+              router: NotificationRouter(
+                navigatorKey: navigatorKey,
+                apiClient: apiClient,
+                auth: auth,
+              ),
+              enabled: Platform.isAndroid || Platform.isIOS,
+            )..initialize();
+          },
+          dispose: (_, service) => service.dispose(),
+        ),
       ],
       child: MaterialApp(
         title: 'Campus Lost & Found',
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
+        navigatorObservers: [notificationRouteObserver],
         theme: AppTheme.lightTheme,
         home: const IntroScreen(),
       ),
