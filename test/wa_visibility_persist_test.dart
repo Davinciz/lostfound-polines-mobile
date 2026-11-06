@@ -1,8 +1,6 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,15 +120,11 @@ void main() {
       await tester.pumpWidget(_host(const EditProfileScreen(), api, auth));
       await tester.pump();
 
-      await tester.runAsync(() async {
-        await tester.tap(find.byType(SwitchListTile));
-        await tester.pump();
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
+      await tester.tap(find.byType(SwitchListTile));
       await tester.pumpAndSettle();
 
       // Storage ikut diperbarui, bukan hanya provider.
-      final stored = await tester.runAsync(() => api.getCachedUser());
+      final stored = await api.getCachedUser();
       expect(stored?.waVisible, isTrue);
       expect(auth.user?.waVisible, isTrue);
 
@@ -150,22 +144,23 @@ void main() {
       await tester.pumpWidget(_host(const SettingsScreen(), api, auth));
       await tester.pumpAndSettle();
 
-      await tester.runAsync(() async {
-        await tester.tap(
-          find.widgetWithText(SwitchListTile, 'Tampilkan nomor WhatsApp'),
-        );
-        await tester.pump();
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
+      final waSwitch = find.descendant(
+        of: find.widgetWithText(ListTile, 'Tampilkan Nomor WhatsApp'),
+        matching: find.byType(Switch),
+      );
+      expect(tester.widget<Switch>(waSwitch).value, isFalse);
+      await tester.tap(waSwitch);
       await tester.pumpAndSettle();
 
-      final stored = await tester.runAsync(() => api.getCachedUser());
+      final stored = await api.getCachedUser();
       expect(stored?.waVisible, isTrue);
+      expect(auth.user?.waVisible, isTrue);
 
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(_host(const SettingsScreen(), api, auth));
+      final reloadedAuth = AuthProvider(api)..updateUser(stored!);
+      await tester.pumpWidget(_host(const SettingsScreen(), api, reloadedAuth));
       await tester.pumpAndSettle();
-      expect(_switchValue(tester), isTrue);
+      expect(tester.widget<Switch>(waSwitch).value, isTrue);
     });
 
     test('saveCachedUser + copyWith mempertahankan field lain', () async {

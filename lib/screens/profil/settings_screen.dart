@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
@@ -17,28 +16,14 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  static const _pushKey = 'push_notifications_enabled';
-  bool _pushEnabled = true;
-  bool _waVisible = false;
+  late bool _waVisible;
   bool _locationPermission = true;
-  bool _initialized = false;
   bool _isSavingWa = false;
 
   @override
   void initState() {
     super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final waVisible = context.read<AuthProvider>().user?.waVisible ?? false;
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _pushEnabled = prefs.getBool(_pushKey) ?? true;
-      _waVisible = waVisible;
-      _initialized = true;
-    });
+    _waVisible = context.read<AuthProvider>().user?.waVisible ?? false;
   }
 
   Future<void> _setWaVisible(bool value) async {
@@ -144,7 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       scale: 0.85,
                       child: Switch(
                         value: _locationPermission,
-                        activeColor: AppColors.surface,
+                        activeThumbColor: AppColors.surface,
                         activeTrackColor: AppColors.primary,
                         inactiveThumbColor: AppColors.surface,
                         inactiveTrackColor: AppColors.disabled,
@@ -169,12 +154,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       scale: 0.85,
                       child: Switch(
                         value: _waVisible,
-                        activeColor: AppColors.surface,
+                        activeThumbColor: AppColors.surface,
                         activeTrackColor: AppColors.primary,
                         inactiveThumbColor: AppColors.surface,
                         inactiveTrackColor: AppColors.disabled,
-                        onChanged:
-                            _initialized && !_isSavingWa ? _setWaVisible : null,
+                        onChanged: _isSavingWa ? null : _setWaVisible,
                       ),
                     ),
                   ),
@@ -280,7 +264,10 @@ class _CardContainer extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: Column(children: children),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(children: children),
+        ),
       ),
     );
   }
