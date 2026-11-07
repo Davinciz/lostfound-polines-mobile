@@ -8,8 +8,7 @@ import '../auth/auth_provider.dart';
 
 /// Edit Profil (Design.md §5.18).
 ///
-/// Backend hanya menyediakan `PUT /users/me/wa-visibility`; field lain
-/// ditampilkan hanya-baca (tidak ada tombol Simpan palsu).
+/// WhatsApp dapat diperbarui lewat backend; field profil lain masih hanya-baca.
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -21,13 +20,49 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _waVisible = false;
   bool _initialized = false;
   bool _isSavingWa = false;
+  final _whatsappController = TextEditingController();
+
+  @override
+  void dispose() {
+    _whatsappController.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
-    _waVisible = context.read<AuthProvider>().user?.waVisible ?? false;
+    final user = context.read<AuthProvider>().user;
+    _waVisible = user?.waVisible ?? false;
+    _whatsappController.text = user?.whatsapp ?? '';
     _initialized = true;
+  }
+
+  Future<void> _saveWhatsApp() async {
+    final phoneNumber = _whatsappController.text.trim();
+    final digitCount = phoneNumber.replaceAll(RegExp(r'\D'), '').length;
+    if (phoneNumber.isNotEmpty && (digitCount < 8 || digitCount > 15)) {
+      AppSnackBar.error(context, 'Nomor WhatsApp harus berisi 8–15 angka.');
+      return;
+    }
+
+    setState(() => _isSavingWa = true);
+    try {
+      final apiClient = context.read<ApiClient>();
+      final authProvider = context.read<AuthProvider>();
+      final updatedUser = await apiClient.updateWhatsApp(
+        phoneNumber.isEmpty ? null : phoneNumber,
+      );
+      await apiClient.saveCachedUser(updatedUser);
+      authProvider.updateUser(updatedUser);
+      if (!mounted) return;
+      setState(() => _isSavingWa = false);
+      AppSnackBar.success(context, 'Nomor WhatsApp berhasil disimpan.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSavingWa = false);
+      AppSnackBar.error(context, 'Gagal menyimpan nomor. Coba lagi.');
+    }
   }
 
   Future<void> _toggleWaVisibility(bool value) async {
@@ -87,7 +122,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             _ReadOnlyField(label: 'NIM', value: user.nim),
           ],
           const SizedBox(height: 12),
-          _ReadOnlyField(label: 'No. WhatsApp', value: user.whatsapp),
+          TextField(
+            controller: _whatsappController,
+            enabled: !_isSavingWa,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: 'No. WhatsApp',
+              hintText: 'Contoh: 08xxxxxxxxxx',
+              helperText: 'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _isSavingWa ? null : _saveWhatsApp,
+            child: _isSavingWa
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Simpan nomor WhatsApp'),
+          ),
           const SizedBox(height: 12),
           _ReadOnlyField(label: 'Email', value: user.email),
           const SizedBox(height: 8),
@@ -116,10 +171,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            // TODO(ui-gap): tombol simpan + ubah nama/foto menunggu endpoint
-            // update profil (saat ini hanya visibilitas WhatsApp yang bisa diubah).
-            'Nama, NIM, nomor WhatsApp, dan foto profil belum dapat diubah '
-            'dari aplikasi.',
+            'Nama, NIM, dan foto profil belum dapat diubah dari aplikasi.',
             style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
         ],

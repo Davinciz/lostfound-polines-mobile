@@ -130,6 +130,14 @@ class ApiClient {
     await _dio.put('/users/me/wa-visibility', data: {'wa_visible': visible});
   }
 
+  Future<User> updateWhatsApp(String? phoneNumber) async {
+    final response = await _dio.put(
+      '/users/me/whatsapp',
+      data: {'whatsapp': phoneNumber},
+    );
+    return User.fromJson(response.data);
+  }
+
   // Lost Reports
   Future<PaginatedResponse<LostReport>> getLostReports({
     String? category,
