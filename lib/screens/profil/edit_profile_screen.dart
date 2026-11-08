@@ -47,18 +47,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
 
+    final authProvider = context.read<AuthProvider>();
+    final sessionRevision = authProvider.sessionRevision;
+    if (!authProvider.isSessionActive(sessionRevision)) return;
     setState(() {
       _isSavingWa = true;
     });
     try {
       final apiClient = context.read<ApiClient>();
-      final authProvider = context.read<AuthProvider>();
       final updatedUser = await apiClient.updateWhatsApp(
         phoneNumber.isEmpty ? null : phoneNumber,
       );
-      await apiClient.saveCachedUser(updatedUser);
+      final saved = await authProvider.saveUserForSession(
+        updatedUser,
+        sessionRevision,
+      );
+      if (!saved || !authProvider.isSessionActive(sessionRevision)) return;
       authProvider.updateUser(updatedUser);
-      if (!mounted) return;
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
       setState(() {
         _whatsappController.text = updatedUser.whatsapp ?? '';
         _waVisible = updatedUser.waVisible;
@@ -66,7 +72,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       });
       AppSnackBar.success(context, 'Nomor WhatsApp berhasil disimpan.');
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
       setState(() {
         _isSavingWa = false;
       });
@@ -76,21 +82,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _toggleWaVisibility(bool value) async {
     final previous = _waVisible;
+    final authProvider = context.read<AuthProvider>();
+    final sessionRevision = authProvider.sessionRevision;
+    if (!authProvider.isSessionActive(sessionRevision)) return;
     setState(() {
       _waVisible = value;
       _isSavingWa = true;
     });
     try {
       final apiClient = context.read<ApiClient>();
-      final authProvider = context.read<AuthProvider>();
       await apiClient.updateWaVisibility(value);
+      if (!authProvider.isSessionActive(sessionRevision)) return;
       final current = authProvider.user;
       if (current != null) {
         final updatedUser = current.copyWith(waVisible: value);
-        await apiClient.saveCachedUser(updatedUser);
+        final saved = await authProvider.saveUserForSession(
+          updatedUser,
+          sessionRevision,
+        );
+        if (!saved || !authProvider.isSessionActive(sessionRevision)) return;
         authProvider.updateUser(updatedUser);
       }
-      if (!mounted) return;
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
       setState(() {
         _isSavingWa = false;
       });
@@ -99,7 +112,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         value ? 'Nomor WhatsApp ditampilkan' : 'Nomor WhatsApp disembunyikan',
       );
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
       setState(() {
         _waVisible = previous;
         _isSavingWa = false;
@@ -145,7 +158,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             decoration: const InputDecoration(
               labelText: 'No. WhatsApp',
               hintText: 'Contoh: 08xxxxxxxxxx',
-              helperText: 'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
+              helperText:
+                  'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
             ),
           ),
           const SizedBox(height: 8),
