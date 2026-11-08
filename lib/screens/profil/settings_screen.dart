@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
@@ -43,19 +44,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         authProvider.updateUser(updatedUser);
       }
       if (!mounted) return;
-      setState(() => _isSavingWa = false);
-    } catch (_) {
+      setState(() {
+        _isSavingWa = false;
+      });
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _waVisible = previous;
         _isSavingWa = false;
       });
-      AppSnackBar.error(context, 'Gagal menyimpan preferensi. Coba lagi.');
+      AppSnackBar.error(context, apiErrorMessage(e));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    final hasWhatsApp = (user?.whatsapp ?? '').trim().isNotEmpty;
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -134,7 +139,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         inactiveThumbColor: AppColors.surface,
                         inactiveTrackColor: AppColors.disabled,
                         onChanged: (val) {
-                          setState(() => _locationPermission = val);
+                          setState(() {
+                            _locationPermission = val;
+                          });
                           AppSnackBar.info(
                             context,
                             'Izin lokasi diminta saat kamu memilih titik lokasi laporan.',
@@ -149,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.chat_bubble_outline_rounded,
                     title: 'Tampilkan Nomor WhatsApp',
                     subtitle:
-                        'Hanya terlihat oleh penemu/pemilik setelah klaim disetujui',
+                        'Nomor tampil ke lawan klaim setelah klaim diterima.',
                     trailing: Transform.scale(
                       scale: 0.85,
                       child: Switch(
@@ -158,7 +165,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         activeTrackColor: AppColors.primary,
                         inactiveThumbColor: AppColors.surface,
                         inactiveTrackColor: AppColors.disabled,
-                        onChanged: _isSavingWa ? null : _setWaVisible,
+                        onChanged: _isSavingWa || !hasWhatsApp
+                            ? null
+                            : _setWaVisible,
                       ),
                     ),
                   ),

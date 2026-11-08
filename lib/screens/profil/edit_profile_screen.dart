@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/api_error.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
 
@@ -46,7 +47,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
 
-    setState(() => _isSavingWa = true);
+    setState(() {
+      _isSavingWa = true;
+    });
     try {
       final apiClient = context.read<ApiClient>();
       final authProvider = context.read<AuthProvider>();
@@ -56,12 +59,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       await apiClient.saveCachedUser(updatedUser);
       authProvider.updateUser(updatedUser);
       if (!mounted) return;
-      setState(() => _isSavingWa = false);
+      setState(() {
+        _whatsappController.text = updatedUser.whatsapp ?? '';
+        _waVisible = updatedUser.waVisible;
+        _isSavingWa = false;
+      });
       AppSnackBar.success(context, 'Nomor WhatsApp berhasil disimpan.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _isSavingWa = false);
-      AppSnackBar.error(context, 'Gagal menyimpan nomor. Coba lagi.');
+      setState(() {
+        _isSavingWa = false;
+      });
+      AppSnackBar.error(context, apiErrorMessage(e));
     }
   }
 
@@ -82,24 +91,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         authProvider.updateUser(updatedUser);
       }
       if (!mounted) return;
-      setState(() => _isSavingWa = false);
+      setState(() {
+        _isSavingWa = false;
+      });
       AppSnackBar.success(
         context,
         value ? 'Nomor WhatsApp ditampilkan' : 'Nomor WhatsApp disembunyikan',
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _waVisible = previous;
         _isSavingWa = false;
       });
-      AppSnackBar.error(context, 'Gagal menyimpan preferensi. Coba lagi.');
+      AppSnackBar.error(context, apiErrorMessage(e));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
+    final hasSavedWhatsApp = (user?.whatsapp ?? '').trim().isNotEmpty;
+    final hasDraftWhatsApp = _whatsappController.text.trim().isNotEmpty;
 
     if (user == null) {
       return Scaffold(
@@ -125,6 +138,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           TextField(
             controller: _whatsappController,
             enabled: !_isSavingWa,
+            onChanged: (_) {
+              setState(() {});
+            },
             keyboardType: TextInputType.phone,
             decoration: const InputDecoration(
               labelText: 'No. WhatsApp',
@@ -154,11 +170,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           Card(
             child: SwitchListTile(
               value: _waVisible,
-              onChanged: _isSavingWa ? null : _toggleWaVisibility,
+              onChanged: _isSavingWa || !hasSavedWhatsApp || !hasDraftWhatsApp
+                  ? null
+                  : _toggleWaVisibility,
               title: const Text('Tampilkan nomor WhatsApp'),
               subtitle: const Text(
-                'Nomor WhatsApp hanya terlihat oleh pengguna yang membuka '
-                'detail laporanmu.',
+                'Nomor tampil ke lawan klaim setelah klaim diterima.',
               ),
               secondary: _isSavingWa
                   ? const SizedBox(
