@@ -31,6 +31,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final previous = _waVisible;
     final authProvider = context.read<AuthProvider>();
     final sessionRevision = authProvider.sessionRevision;
+    if (!authProvider.isSessionActive(sessionRevision)) return;
     setState(() {
       _waVisible = value;
       _isSavingWa = true;
