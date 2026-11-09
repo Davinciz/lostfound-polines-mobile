@@ -51,6 +51,7 @@ class Claim {
   final String reason;
   final DateTime? acceptedAt;
   final String? closedReason;
+  final String? counterpartWhatsapp;
   final String? closedBy;
   final String? adminNote;
   final String? proofOfTransferPhotoUrl;
@@ -71,6 +72,7 @@ class Claim {
     required this.reason,
     this.acceptedAt,
     this.closedReason,
+    this.counterpartWhatsapp,
     this.closedBy,
     this.adminNote,
     this.proofOfTransferPhotoUrl,
@@ -97,6 +99,12 @@ class Claim {
       acceptedAt: DateTime.tryParse(json['accepted_at']?.toString() ?? ''),
       closedReason: json['closed_reason'] is String
           ? json['closed_reason']
+          : null,
+      counterpartWhatsapp:
+          json['counterpart_whatsapp'] is String &&
+              RegExp(r'^628\d{8,11}$')
+                  .hasMatch(json['counterpart_whatsapp'] as String)
+          ? json['counterpart_whatsapp'] as String
           : null,
       closedBy: json['closed_by'] is String ? json['closed_by'] : null,
       adminNote: json['admin_note'] as String?,

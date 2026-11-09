@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/claim.dart';
+import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../utils/api_error.dart';
@@ -25,8 +26,45 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
   late final ApiClient _apiClient = context.read<ApiClient>();
   late Claim _claim = widget.claim;
   bool _isOpeningChat = false;
+  int _claimRequestVersion = 0;
 
   Claim get claim => _claim;
+
+  @override
+  void initState() {
+    super.initState();
+    _reloadClaim();
+  }
+
+  void _setClaim(Claim fresh) {
+    _claimRequestVersion++;
+    if (mounted) setState(() => _claim = fresh);
+  }
+
+  Future<void> _reloadClaim() async {
+    final requestVersion = ++_claimRequestVersion;
+    try {
+      final fresh = await _apiClient.getClaim(claim.id);
+      if (mounted && requestVersion == _claimRequestVersion) {
+        setState(() => _claim = fresh);
+      }
+    } catch (_) {
+      // Keep the data passed from the index visible if this refresh fails.
+    }
+  }
+
+  Future<void> _openWhatsApp(String title, String? code) async {
+    final phone = claim.counterpartWhatsapp;
+    if (phone == null) return;
+    final claimCode = code?.isNotEmpty == true ? ' ($code)' : '';
+    await WhatsAppService.openWhatsApp(
+      context: context,
+      phoneNumber: phone,
+      message:
+          'Halo, saya ingin membahas claim barang "$title"'
+          '$claimCode di Lost&Found.',
+    );
+  }
 
   Future<void> _openChat() async {
     if (_isOpeningChat) return;
@@ -48,8 +86,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
           ),
         ),
       );
-      final fresh = await _apiClient.getClaim(claim.id);
-      if (mounted) setState(() => _claim = fresh);
+      await _reloadClaim();
     } catch (e) {
       if (mounted) AppSnackBar.error(context, apiErrorMessage(e));
     } finally {
@@ -165,11 +202,17 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             icon: const Icon(Icons.chat_bubble_outline, size: 18),
             label: const Text('Buka Chat'),
           ),
+          if (claim.counterpartWhatsapp != null)
+            OutlinedButton.icon(
+              onPressed: () => _openWhatsApp(title, code),
+              icon: const Icon(Icons.chat_outlined, size: 18),
+              label: const Text('WhatsApp'),
+            ),
           ClaimActions(
             claim: claim,
             userId: context.watch<AuthProvider>().user?.id,
             api: _apiClient,
-            onReloaded: (fresh) => setState(() => _claim = fresh),
+            onReloaded: _setClaim,
           ),
           if (claim.transferredAt != null) ...[
             const SizedBox(height: 24),
