@@ -20,6 +20,16 @@ const _storageChannel = MethodChannel(
 
 /// Storage secure in-memory untuk mock channel flutter_secure_storage.
 final Map<String, String> _store = {};
+Completer<void>? _blockedUserWrite;
+Completer<void>? _userWriteStarted;
+Completer<void>? _blockedUserWriteFinished;
+
+Completer<void> _holdNextUserWrite() {
+  _blockedUserWrite = Completer<void>();
+  _userWriteStarted = Completer<void>();
+  _blockedUserWriteFinished = Completer<void>();
+  return _blockedUserWrite!;
+}
 
 void _mockSecureStorage() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -28,7 +38,20 @@ void _mockSecureStorage() {
         final key = args['key'] as String?;
         switch (call.method) {
           case 'write':
+            if (key == 'user' && _blockedUserWrite != null) {
+              final blockedWrite = _blockedUserWrite!;
+              _blockedUserWrite = null;
+              if (!_userWriteStarted!.isCompleted) {
+                _userWriteStarted!.complete();
+              }
+              await blockedWrite.future;
+            }
             _store[key!] = args['value'] as String;
+            if (key == 'user' &&
+                _blockedUserWriteFinished != null &&
+                !_blockedUserWriteFinished!.isCompleted) {
+              _blockedUserWriteFinished!.complete();
+            }
             return null;
           case 'read':
             return _store[key];
@@ -49,6 +72,10 @@ class _OkAdapter implements HttpClientAdapter {
   final bool rejectWhatsApp;
   Completer<ResponseBody>? pendingWhatsApp;
   Completer<ResponseBody>? pendingVisibility;
+  Completer<void>? whatsappRequestStarted;
+  Completer<void>? visibilityRequestStarted;
+  Completer<void>? googleLoginStarted;
+  int visibilityRequests = 0;
 
   Map<String, dynamic> _userJson({
     required String id,
@@ -81,7 +108,13 @@ class _OkAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     if (options.path.endsWith('/users/me/whatsapp')) {
-      if (pendingWhatsApp != null) return pendingWhatsApp!.future;
+      if (pendingWhatsApp != null) {
+        if (whatsappRequestStarted != null &&
+            !whatsappRequestStarted!.isCompleted) {
+          whatsappRequestStarted!.complete();
+        }
+        return pendingWhatsApp!.future;
+      }
       if (rejectWhatsApp) {
         return ResponseBody.fromString(
           jsonEncode({
@@ -107,10 +140,20 @@ class _OkAdapter implements HttpClientAdapter {
         waVisible: normalized != null,
       );
     }
-    if (options.path.endsWith('/wa-visibility') && pendingVisibility != null) {
-      return pendingVisibility!.future;
+    if (options.path.endsWith('/wa-visibility')) {
+      visibilityRequests++;
+      if (pendingVisibility != null) {
+        if (visibilityRequestStarted != null &&
+            !visibilityRequestStarted!.isCompleted) {
+          visibilityRequestStarted!.complete();
+        }
+        return pendingVisibility!.future;
+      }
     }
     if (options.path.endsWith('/auth/google')) {
+      if (googleLoginStarted != null && !googleLoginStarted!.isCompleted) {
+        googleLoginStarted!.complete();
+      }
       final token = (options.data as Map)['id_token'] as String;
       final id = token == 'account-b' ? 'u2' : 'u1';
       return ResponseBody.fromString(
@@ -185,11 +228,20 @@ Finder _whatsAppField() => find.byWidgetPredicate(
       widget is TextField && widget.decoration?.labelText == 'No. WhatsApp',
 );
 
+Future<void> _pumpAsyncRequest(WidgetTester tester) async {
+  for (var frame = 0; frame < 12; frame++) {
+    await tester.pump(const Duration(milliseconds: 1));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
     _store.clear();
+    _blockedUserWrite = null;
+    _userWriteStarted = null;
+    _blockedUserWriteFinished = null;
     SharedPreferences.setMockInitialValues({});
     _mockSecureStorage();
   });
@@ -358,114 +410,258 @@ void main() {
     });
   });
 
-  group('Respons WhatsApp dari sesi lama diabaikan', () {
-    test('logout saat simpan tertunda mempertahankan cache kosong', () async {
+  group('Respons WhatsApp sesi lama melalui widget handler diabaikan', () {
+    testWidgets('logout saja saat simpan Edit Profil tertunda', (tester) async {
       final api = _apiClient();
       final auth = AuthProvider(api)..updateUser(_user(waVisible: false));
-      await api.saveCachedUser(_user(waVisible: false));
-      final pending = _adapter(api).pendingWhatsApp = Completer<ResponseBody>();
-      final session = auth.sessionRevision;
-      final request = api.updateWhatsApp('081000000003');
-      await Future<void>.delayed(Duration.zero);
+      await _seedUser(_user(waVisible: false));
+      final adapter = _adapter(api);
+      final pending = adapter.pendingWhatsApp = Completer<ResponseBody>();
+      adapter.whatsappRequestStarted = Completer<void>();
+      await tester.pumpWidget(_host(const EditProfileScreen(), api, auth));
+      await tester.pump();
+      await tester.enterText(_whatsAppField(), '081000000003');
+      await tester.tap(find.text('Simpan nomor WhatsApp'));
+      await _pumpAsyncRequest(tester);
+      await adapter.whatsappRequestStarted!.future;
       await auth.logout();
-      expect(await api.getCachedUser(), isNull);
       pending.complete(
         _adapter(
           api,
         )._userResponse(id: 'u1', whatsapp: '6281000000003', waVisible: true),
       );
-      final response = await request;
-      final saved = await auth.saveUserForSession(response, session);
-      if (saved && auth.isSessionActive(session)) auth.updateUser(response);
+      await _pumpAsyncRequest(tester);
+
+      expect(auth.user, isNull);
+      expect(await api.getCachedUser(), isNull);
+      expect(find.text('Nomor WhatsApp berhasil disimpan.'), findsNothing);
+      auth.dispose();
+    });
+
+    testWidgets('switch Edit Profil mengabaikan respons setelah ganti akun', (
+      tester,
+    ) async {
+      final api = _apiClient();
+      final auth = AuthProvider(api)..updateUser(_user(waVisible: false));
+      await _seedUser(_user(waVisible: false));
+      final adapter = _adapter(api);
+      final pending = adapter.pendingVisibility = Completer<ResponseBody>();
+      adapter.visibilityRequestStarted = Completer<void>();
+      await tester.pumpWidget(_host(const EditProfileScreen(), api, auth));
+      await tester.pump();
+      await tester.tap(find.byType(SwitchListTile));
+      await _pumpAsyncRequest(tester);
+      await adapter.visibilityRequestStarted!.future;
+      final login = auth.googleLogin('account-b');
+      await _pumpAsyncRequest(tester);
+      final newSession = await login;
+      final switchBeforeResponse = tester
+          .widget<SwitchListTile>(find.byType(SwitchListTile))
+          .value;
+      pending.complete(_visibilityResponse());
+      await _pumpAsyncRequest(tester);
+
+      expect(newSession.user.id, 'u2');
+      expect(auth.user?.id, 'u2');
+      expect((await api.getCachedUser())?.id, 'u2');
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        switchBeforeResponse,
+      );
+      auth.dispose();
+    });
+
+    testWidgets(
+      'switch Pengaturan mengabaikan respons setelah login ulang ID sama',
+      (tester) async {
+        final api = _apiClient();
+        final auth = AuthProvider(api)..updateUser(_user(waVisible: false));
+        await _seedUser(_user(waVisible: false));
+        final adapter = _adapter(api);
+        final pending = adapter.pendingVisibility = Completer<ResponseBody>();
+        adapter.visibilityRequestStarted = Completer<void>();
+        await tester.pumpWidget(_host(const SettingsScreen(), api, auth));
+        await tester.pumpAndSettle();
+        final waSwitch = find.descendant(
+          of: find.widgetWithText(ListTile, 'Tampilkan Nomor WhatsApp'),
+          matching: find.byType(Switch),
+        );
+        await tester.tap(waSwitch);
+        await _pumpAsyncRequest(tester);
+        await adapter.visibilityRequestStarted!.future;
+        final login = auth.googleLogin('account-a');
+        await _pumpAsyncRequest(tester);
+        final newSession = await login;
+        final switchBeforeResponse = tester.widget<Switch>(waSwitch).value;
+        pending.complete(_visibilityResponse());
+        await _pumpAsyncRequest(tester);
+
+        expect(newSession.user.id, 'u1');
+        expect(auth.user?.id, 'u1');
+        expect(auth.user?.waVisible, isFalse);
+        expect((await api.getCachedUser())?.id, 'u1');
+        expect((await api.getCachedUser())?.waVisible, isFalse);
+        expect(tester.widget<Switch>(waSwitch).value, switchBeforeResponse);
+        auth.dispose();
+      },
+    );
+
+    testWidgets(
+      '422 sesi lama tidak menampilkan pesan atau rollback di sesi baru',
+      (tester) async {
+        final api = _apiClient();
+        final auth = AuthProvider(api)..updateUser(_user(waVisible: false));
+        await _seedUser(_user(waVisible: false));
+        final adapter = _adapter(api);
+        final pending = adapter.pendingWhatsApp = Completer<ResponseBody>();
+        adapter.whatsappRequestStarted = Completer<void>();
+        await tester.pumpWidget(_host(const EditProfileScreen(), api, auth));
+        await tester.pump();
+        await tester.enterText(_whatsAppField(), '081000000003');
+        await tester.tap(find.text('Simpan nomor WhatsApp'));
+        await _pumpAsyncRequest(tester);
+        await adapter.whatsappRequestStarted!.future;
+        final login = auth.googleLogin('account-b');
+        await _pumpAsyncRequest(tester);
+        await login;
+        final controllerBeforeResponse = tester
+            .widget<TextField>(_whatsAppField())
+            .controller!
+            .text;
+        pending.complete(_whatsAppErrorResponse());
+        await _pumpAsyncRequest(tester);
+
+        expect(find.text('Nomor WhatsApp tidak valid.'), findsNothing);
+        expect(
+          tester.widget<TextField>(_whatsAppField()).controller!.text,
+          controllerBeforeResponse,
+        );
+        expect(auth.user?.id, 'u2');
+        expect((await api.getCachedUser())?.id, 'u2');
+        auth.dispose();
+      },
+    );
+  });
+
+  group('Tulis cache profil terkoordinasi dengan sesi', () {
+    testWidgets('logout menunggu tulis cache dan menghapus profil akhirnya', (
+      tester,
+    ) async {
+      final api = _apiClient();
+      final auth = AuthProvider(api)..updateUser(_user(waVisible: false));
+      await _seedUser(_user(waVisible: false));
+      final blockedWrite = _holdNextUserWrite();
+      await tester.pumpWidget(_host(const EditProfileScreen(), api, auth));
+      await tester.pump();
+      await tester.enterText(_whatsAppField(), '081000000003');
+      await tester.tap(find.text('Simpan nomor WhatsApp'));
+      await _pumpAsyncRequest(tester);
+      await _userWriteStarted!.future;
+      final logout = auth.logout();
+      var logoutFinished = false;
+      unawaited(logout.then((_) => logoutFinished = true));
+      await _pumpAsyncRequest(tester);
+      expect(logoutFinished, isFalse);
+      blockedWrite.complete();
+      await _blockedUserWriteFinished!.future;
+      await logout;
+      await tester.pump();
 
       expect(auth.user, isNull);
       expect(await api.getCachedUser(), isNull);
       auth.dispose();
     });
 
-    test(
-      'simpan lama tidak menimpa akun baru atau login ulang akun sama',
-      () async {
-        for (final replacementId in ['u2', 'u1']) {
-          final api = _apiClient();
-          final auth = AuthProvider(api)..updateUser(_user(waVisible: false));
-          await api.saveCachedUser(_user(waVisible: false));
-          final pending = _adapter(api).pendingWhatsApp =
-              Completer<ResponseBody>();
-          final session = auth.sessionRevision;
-          final request = api.updateWhatsApp('081000000003');
-          await Future<void>.delayed(Duration.zero);
-          await auth.logout();
-          final replacement = User(
-            id: replacementId,
-            name: 'Akun $replacementId',
-            email: '$replacementId@students.example',
-            whatsapp: '081000000002',
-            waVisible: false,
-          );
-          auth.updateUser(replacement);
-          await api.saveCachedUser(replacement);
-          pending.complete(
-            _adapter(api)._userResponse(
-              id: 'u1',
-              whatsapp: '6281000000003',
-              waVisible: true,
-            ),
-          );
-          final response = await request;
-          final saved = await auth.saveUserForSession(response, session);
-          if (saved && auth.isSessionActive(session)) auth.updateUser(response);
-
-          expect(auth.user?.id, replacement.id);
-          expect(auth.user?.whatsapp, replacement.whatsapp);
-          expect((await api.getCachedUser())?.id, replacement.id);
-          expect((await api.getCachedUser())?.whatsapp, replacement.whatsapp);
-          auth.dispose();
-        }
-      },
-    );
-
-    test('toggle visibilitas tertunda tidak mengubah sesi baru', () async {
+    testWidgets('login menunggu tulis cache lalu menyimpan profil akun baru', (
+      tester,
+    ) async {
       final api = _apiClient();
-      final oldUser = _user(waVisible: false);
-      final auth = AuthProvider(api)..updateUser(oldUser);
-      await api.saveCachedUser(oldUser);
-      final pending = _adapter(api).pendingVisibility =
-          Completer<ResponseBody>();
-      final session = auth.sessionRevision;
-      final request = api.updateWaVisibility(true);
-      await Future<void>.delayed(Duration.zero);
-      await auth.logout();
-      final replacement = User(
-        id: 'u2',
-        name: 'Akun u2',
-        email: 'demo10@example.test',
-        whatsapp: '081000000002',
-        waVisible: false,
-      );
-      auth.updateUser(replacement);
-      await api.saveCachedUser(replacement);
-      pending.complete(
-        ResponseBody.fromString(
-          jsonEncode({'message': 'WhatsApp visibility updated'}),
-          200,
-          headers: {
-            Headers.contentTypeHeader: [Headers.jsonContentType],
-          },
-        ),
-      );
-      await request;
-      if (auth.isSessionActive(session)) {
-        final updated = auth.user!.copyWith(waVisible: true);
-        final saved = await auth.saveUserForSession(updated, session);
-        if (saved && auth.isSessionActive(session)) auth.updateUser(updated);
-      }
+      final auth = AuthProvider(api)..updateUser(_user(waVisible: false));
+      await _seedUser(_user(waVisible: false));
+      final blockedWrite = _holdNextUserWrite();
+      await tester.pumpWidget(_host(const EditProfileScreen(), api, auth));
+      await tester.pump();
+      await tester.enterText(_whatsAppField(), '081000000003');
+      await tester.tap(find.text('Simpan nomor WhatsApp'));
+      await _pumpAsyncRequest(tester);
+      await _userWriteStarted!.future;
+      final adapter = _adapter(api);
+      adapter.googleLoginStarted = Completer<void>();
+      final login = auth.googleLogin('account-b');
+      await _pumpAsyncRequest(tester);
+      final loginStartedBeforeCacheWriteFinished =
+          adapter.googleLoginStarted!.isCompleted;
+      blockedWrite.complete();
+      await _blockedUserWriteFinished!.future;
+      await _pumpAsyncRequest(tester);
+      final newSession = await login;
+      await tester.pump();
 
-      expect(auth.user?.id, replacement.id);
-      expect(auth.user?.waVisible, isFalse);
-      expect((await api.getCachedUser())?.id, replacement.id);
-      expect((await api.getCachedUser())?.waVisible, isFalse);
+      expect(newSession.user.id, 'u2');
+      expect(loginStartedBeforeCacheWriteFinished, isFalse);
+      expect(auth.user?.id, 'u2');
+      expect((await api.getCachedUser())?.id, 'u2');
+      expect((await api.getCachedUser())?.whatsapp, '081000000002');
       auth.dispose();
     });
   });
+
+  testWidgets('toggle Pengaturan saat logout berjalan tidak mengirim request', (
+    tester,
+  ) async {
+    final api = _apiClient();
+    final auth = AuthProvider(api)..updateUser(_user(waVisible: false));
+    final lifecycle = _BlockingLifecycle();
+    auth.attachSessionLifecycle(lifecycle);
+    final adapter = _adapter(api);
+    await tester.pumpWidget(_host(const SettingsScreen(), api, auth));
+    await tester.pumpAndSettle();
+    final waSwitch = find.descendant(
+      of: find.widgetWithText(ListTile, 'Tampilkan Nomor WhatsApp'),
+      matching: find.byType(Switch),
+    );
+    final logout = auth.logout();
+    final valueDuringLogout = tester.widget<Switch>(waSwitch).value;
+    await tester.tap(waSwitch);
+    await _pumpAsyncRequest(tester);
+
+    expect(adapter.visibilityRequests, 0);
+    expect(tester.widget<Switch>(waSwitch).value, valueDuringLogout);
+    lifecycle.finish();
+    await logout;
+    auth.dispose();
+  });
+}
+
+ResponseBody _visibilityResponse() => ResponseBody.fromString(
+  jsonEncode({'message': 'WhatsApp visibility updated'}),
+  200,
+  headers: {
+    Headers.contentTypeHeader: [Headers.jsonContentType],
+  },
+);
+
+ResponseBody _whatsAppErrorResponse() => ResponseBody.fromString(
+  jsonEncode({
+    'message': 'The given data was invalid.',
+    'errors': {
+      'whatsapp': ['Nomor WhatsApp tidak valid.'],
+    },
+  }),
+  422,
+  headers: {
+    Headers.contentTypeHeader: [Headers.jsonContentType],
+  },
+);
+
+class _BlockingLifecycle implements AuthSessionLifecycle {
+  final Completer<void> _end = Completer<void>();
+
+  @override
+  Future<void> endSession() => _end.future;
+
+  @override
+  void invalidateSession() {}
+
+  void finish() => _end.complete();
 }
