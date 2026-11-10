@@ -76,6 +76,7 @@ class _OkAdapter implements HttpClientAdapter {
   Completer<void>? visibilityRequestStarted;
   Completer<void>? googleLoginStarted;
   int visibilityRequests = 0;
+  bool accountBWaVisible = false;
 
   Map<String, dynamic> _userJson({
     required String id,
@@ -162,6 +163,7 @@ class _OkAdapter implements HttpClientAdapter {
           'user': _userJson(
             id: id,
             whatsapp: id == 'u1' ? '081000000001' : '081000000002',
+            waVisible: id == 'u2' ? accountBWaVisible : false,
           ),
         }),
         200,
@@ -463,11 +465,15 @@ void main() {
 
       expect(newSession.user.id, 'u2');
       expect(auth.user?.id, 'u2');
+      expect(auth.user?.waVisible, isFalse);
       expect((await api.getCachedUser())?.id, 'u2');
+      expect((await api.getCachedUser())?.waVisible, isFalse);
       expect(
         tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
         switchBeforeResponse,
       );
+      expect(find.text('Nomor WhatsApp ditampilkan'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       auth.dispose();
     });
 
@@ -538,6 +544,47 @@ void main() {
         );
         expect(auth.user?.id, 'u2');
         expect((await api.getCachedUser())?.id, 'u2');
+        auth.dispose();
+      },
+    );
+
+    testWidgets(
+      '422 toggle Edit Profil sesi lama tidak menampilkan pesan atau rollback',
+      (tester) async {
+        final api = _apiClient();
+        final auth = AuthProvider(api)..updateUser(_user(waVisible: true));
+        await _seedUser(_user(waVisible: true));
+        final adapter = _adapter(api);
+        final pending = adapter.pendingVisibility = Completer<ResponseBody>();
+        adapter.visibilityRequestStarted = Completer<void>();
+        await tester.pumpWidget(_host(const EditProfileScreen(), api, auth));
+        await tester.pump();
+
+        final waSwitch = find.byType(SwitchListTile);
+        expect(tester.widget<SwitchListTile>(waSwitch).value, isTrue);
+        await tester.tap(waSwitch);
+        await _pumpAsyncRequest(tester);
+        await adapter.visibilityRequestStarted!.future;
+
+        adapter.accountBWaVisible = false;
+        final login = auth.googleLogin('account-b');
+        await _pumpAsyncRequest(tester);
+        final newSession = await login;
+        final switchBeforeResponse =
+            tester.widget<SwitchListTile>(waSwitch).value;
+        expect(newSession.user.id, 'u2');
+        expect(newSession.user.waVisible, isFalse);
+        expect(switchBeforeResponse, isFalse);
+
+        pending.complete(_visibilityErrorResponse());
+        await _pumpAsyncRequest(tester);
+
+        expect(find.byType(SnackBar), findsNothing);
+        expect(tester.widget<SwitchListTile>(waSwitch).value, isFalse);
+        expect(auth.user?.id, 'u2');
+        expect(auth.user?.waVisible, isFalse);
+        expect((await api.getCachedUser())?.id, 'u2');
+        expect((await api.getCachedUser())?.waVisible, isFalse);
         auth.dispose();
       },
     );
@@ -636,6 +683,19 @@ void main() {
 ResponseBody _visibilityResponse() => ResponseBody.fromString(
   jsonEncode({'message': 'WhatsApp visibility updated'}),
   200,
+  headers: {
+    Headers.contentTypeHeader: [Headers.jsonContentType],
+  },
+);
+
+ResponseBody _visibilityErrorResponse() => ResponseBody.fromString(
+  jsonEncode({
+    'message': 'The given data was invalid.',
+    'errors': {
+      'wa_visible': ['WhatsApp tidak dapat ditampilkan.'],
+    },
+  }),
+  422,
   headers: {
     Headers.contentTypeHeader: [Headers.jsonContentType],
   },
