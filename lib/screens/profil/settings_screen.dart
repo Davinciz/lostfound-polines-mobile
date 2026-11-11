@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
@@ -28,34 +29,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _setWaVisible(bool value) async {
     final previous = _waVisible;
+    final authProvider = context.read<AuthProvider>();
+    final sessionRevision = authProvider.sessionRevision;
+    if (!authProvider.isSessionActive(sessionRevision)) return;
     setState(() {
       _waVisible = value;
       _isSavingWa = true;
     });
     try {
       final apiClient = context.read<ApiClient>();
-      final authProvider = context.read<AuthProvider>();
       await apiClient.updateWaVisibility(value);
+      if (!authProvider.isSessionActive(sessionRevision)) return;
       final current = authProvider.user;
       if (current != null) {
         final updatedUser = current.copyWith(waVisible: value);
-        await apiClient.saveCachedUser(updatedUser);
+        final saved = await authProvider.saveUserForSession(
+          updatedUser,
+          sessionRevision,
+        );
+        if (!saved || !authProvider.isSessionActive(sessionRevision)) return;
         authProvider.updateUser(updatedUser);
       }
-      if (!mounted) return;
-      setState(() => _isSavingWa = false);
-    } catch (_) {
-      if (!mounted) return;
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
+      setState(() {
+        _isSavingWa = false;
+      });
+    } catch (e) {
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
       setState(() {
         _waVisible = previous;
         _isSavingWa = false;
       });
-      AppSnackBar.error(context, 'Gagal menyimpan preferensi. Coba lagi.');
+      AppSnackBar.error(context, apiErrorMessage(e));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    final hasWhatsApp = (user?.whatsapp ?? '').trim().isNotEmpty;
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -123,8 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _SettingsTile(
                     icon: Icons.near_me_outlined,
                     title: 'Izin Lokasi',
-                    subtitle:
-                        'Bantu deteksi lokasi barang di area kampus Polines secara akurat',
+                    subtitle: 'Bantu deteksi lokasi barang di area kampus Polines secara akurat',
                     trailing: Transform.scale(
                       scale: 0.85,
                       child: Switch(
@@ -134,7 +145,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         inactiveThumbColor: AppColors.surface,
                         inactiveTrackColor: AppColors.disabled,
                         onChanged: (val) {
-                          setState(() => _locationPermission = val);
+                          setState(() {
+                            _locationPermission = val;
+                          });
                           AppSnackBar.info(
                             context,
                             'Izin lokasi diminta saat kamu memilih titik lokasi laporan.',
@@ -144,12 +157,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const Divider(
-                      height: 1, indent: 64, endIndent: 16, color: AppColors.border),
+                    height: 1,
+                    indent: 64,
+                    endIndent: 16,
+                    color: AppColors.border,
+                  ),
                   _SettingsTile(
                     icon: Icons.chat_bubble_outline_rounded,
                     title: 'Tampilkan Nomor WhatsApp',
                     subtitle:
-                        'Hanya terlihat oleh penemu/pemilik setelah klaim disetujui',
+                        'Nomor tampil ke lawan klaim setelah klaim diterima.',
                     trailing: Transform.scale(
                       scale: 0.85,
                       child: Switch(
@@ -158,7 +175,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         activeTrackColor: AppColors.primary,
                         inactiveThumbColor: AppColors.surface,
                         inactiveTrackColor: AppColors.disabled,
-                        onChanged: _isSavingWa ? null : _setWaVisible,
+                        onChanged: _isSavingWa || !hasWhatsApp
+                            ? null
+                            : _setWaVisible,
                       ),
                     ),
                   ),
@@ -187,7 +206,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const Divider(
-                      height: 1, indent: 64, endIndent: 16, color: AppColors.border),
+                    height: 1,
+                    indent: 64,
+                    endIndent: 16,
+                    color: AppColors.border,
+                  ),
                   _SettingsTile(
                     icon: Icons.description_outlined,
                     title: 'Syarat & Ketentuan',
@@ -206,7 +229,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const Divider(
-                      height: 1, indent: 64, endIndent: 16, color: AppColors.border),
+                    height: 1,
+                    indent: 64,
+                    endIndent: 16,
+                    color: AppColors.border,
+                  ),
                   const _SettingsTile(
                     icon: Icons.info_outline_rounded,
                     title: 'Versi Aplikasi',
@@ -301,11 +328,7 @@ class _SettingsTile extends StatelessWidget {
           color: AppColors.bg,
           shape: BoxShape.circle,
         ),
-        child: Icon(
-          icon,
-          size: 19,
-          color: AppColors.text,
-        ),
+        child: Icon(icon, size: 19, color: AppColors.text),
       ),
       title: Text(
         title,

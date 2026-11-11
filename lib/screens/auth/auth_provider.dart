@@ -21,6 +21,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void>? _logoutFuture;
   bool _isLoggingOut = false;
   int _authRevision = 0;
+  Future<void> _profileCacheWrite = Future<void>.value();
 
   AuthProvider(this._apiClient);
 
@@ -29,6 +30,20 @@ class AuthProvider extends ChangeNotifier {
   String? get error => _error;
   bool get isAuthenticated => _user != null;
   bool get isLoggingOut => _isLoggingOut;
+  int get sessionRevision => _authRevision;
+
+  bool isSessionActive(int revision) =>
+      revision == _authRevision && _user != null && !_isLoggingOut;
+
+  Future<bool> saveUserForSession(User user, int revision) {
+    final write = _profileCacheWrite.then((_) async {
+      if (!isSessionActive(revision)) return false;
+      await _apiClient.saveCachedUser(user);
+      return isSessionActive(revision);
+    });
+    _profileCacheWrite = write.then<void>((_) {}, onError: (_) {});
+    return write;
+  }
 
   void attachSessionLifecycle(AuthSessionLifecycle lifecycle) {
     _sessionLifecycle = lifecycle;
@@ -67,6 +82,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      await _profileCacheWrite;
       final response = await _apiClient.googleLogin(idToken);
       _user = response.user;
       _isLoading = false;
@@ -123,6 +139,7 @@ class AuthProvider extends ChangeNotifier {
         }
         if (revision != _authRevision) return;
         try {
+          await _profileCacheWrite;
           await _apiClient.logout();
         } catch (_) {
           // Still clear in-memory auth if local storage is unavailable.
