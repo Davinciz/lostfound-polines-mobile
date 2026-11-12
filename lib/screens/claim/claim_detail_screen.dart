@@ -27,6 +27,8 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
   late Claim _claim = widget.claim;
   bool _isOpeningChat = false;
   int _claimRequestVersion = 0;
+  int? _actionRequestVersion;
+  String? _counterpartWhatsapp;
 
   Claim get claim => _claim;
 
@@ -36,25 +38,62 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
     _reloadClaim();
   }
 
-  void _setClaim(Claim fresh) {
-    _claimRequestVersion++;
-    if (mounted) setState(() => _claim = fresh);
+  int _beginClaimRequest() {
+    final requestVersion = ++_claimRequestVersion;
+    if (_counterpartWhatsapp != null) {
+      setState(() => _counterpartWhatsapp = null);
+    }
+    return requestVersion;
+  }
+
+  void _beginActionRequest() {
+    _actionRequestVersion = _beginClaimRequest();
+  }
+
+  void _applyActionClaim(Claim fresh) {
+    final requestVersion = _actionRequestVersion;
+    if (requestVersion == null ||
+        !mounted ||
+        requestVersion != _claimRequestVersion) {
+      return;
+    }
+    setState(() {
+      _claim = fresh;
+      _counterpartWhatsapp = null;
+    });
+  }
+
+  void _applyActionRefresh(Claim fresh) {
+    final requestVersion = _actionRequestVersion;
+    if (requestVersion == null ||
+        !mounted ||
+        requestVersion != _claimRequestVersion) {
+      return;
+    }
+    setState(() {
+      _claim = fresh;
+      _counterpartWhatsapp = fresh.counterpartWhatsapp;
+    });
   }
 
   Future<void> _reloadClaim() async {
-    final requestVersion = ++_claimRequestVersion;
+    final requestVersion = _beginClaimRequest();
     try {
       final fresh = await _apiClient.getClaim(claim.id);
-      if (mounted && requestVersion == _claimRequestVersion) {
-        setState(() => _claim = fresh);
-      }
+      if (!mounted || requestVersion != _claimRequestVersion) return;
+      setState(() {
+        _claim = fresh;
+        _counterpartWhatsapp = fresh.counterpartWhatsapp;
+      });
     } catch (_) {
-      // Keep the data passed from the index visible if this refresh fails.
+      if (mounted && requestVersion == _claimRequestVersion) {
+        setState(() => _counterpartWhatsapp = null);
+      }
     }
   }
 
   Future<void> _openWhatsApp(String title, String? code) async {
-    final phone = claim.counterpartWhatsapp;
+    final phone = _counterpartWhatsapp;
     if (phone == null) return;
     final claimCode = code?.isNotEmpty == true ? ' ($code)' : '';
     await WhatsAppService.openWhatsApp(
@@ -202,7 +241,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             icon: const Icon(Icons.chat_bubble_outline, size: 18),
             label: const Text('Buka Chat'),
           ),
-          if (claim.counterpartWhatsapp != null)
+          if (_counterpartWhatsapp != null)
             OutlinedButton.icon(
               onPressed: () => _openWhatsApp(title, code),
               icon: const Icon(Icons.chat_outlined, size: 18),
@@ -212,7 +251,9 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             claim: claim,
             userId: context.watch<AuthProvider>().user?.id,
             api: _apiClient,
-            onReloaded: _setClaim,
+            onReloaded: _applyActionClaim,
+            onReloadStarted: _beginActionRequest,
+            onReloadedFromGet: _applyActionRefresh,
           ),
           if (claim.transferredAt != null) ...[
             const SizedBox(height: 24),
