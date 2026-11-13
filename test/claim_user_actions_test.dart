@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'support/fake_http_client_adapter.dart';
+
 Map<String, dynamic> payload(String status, {bool found = true}) => {
   'id': 'claim-one',
   'claimant_id': 'sender',
@@ -42,12 +44,10 @@ Map<String, dynamic> payload(String status, {bool found = true}) => {
         },
 };
 
-ApiClient mockApi(
-  void Function(RequestOptions, RequestInterceptorHandler) request,
-) {
+ApiClient mockApi(FakeRequestCallback request) {
   final api = ApiClient();
   api.dio.interceptors.clear();
-  api.dio.interceptors.add(InterceptorsWrapper(onRequest: request));
+  api.dio.httpClientAdapter = FakeHttpClientAdapter(request);
   return api;
 }
 
@@ -154,14 +154,15 @@ void main() {
       '$action requires non-whitespace reason, POST then GET refresh',
       (tester) async {
         final calls = <RequestOptions>[];
+        var getCalls = 0;
         final api = mockApi((o, h) {
           calls.add(o);
-          h.resolve(
-            Response(
-              requestOptions: o,
-              data: payload(action == 'reject' ? 'rejected' : 'withdrawn'),
-            ),
-          );
+          final status = o.method == 'GET' && ++getCalls == 1
+              ? 'pending'
+              : action == 'reject'
+              ? 'rejected'
+              : 'withdrawn';
+          h.resolve(Response(requestOptions: o, data: payload(status)));
         });
         await pumpDetail(
           tester,
@@ -183,10 +184,11 @@ void main() {
         await tester.tap(confirm);
         await tester.pumpAndSettle();
         expect(calls.map((o) => '${o.method} ${o.path}'), [
+          'GET /claims/claim-one',
           'POST /claims/claim-one/$action',
           'GET /claims/claim-one',
         ]);
-        expect(calls.first.data, {'reason': 'Tidak sesuai'});
+        expect(calls[1].data, {'reason': 'Tidak sesuai'});
         expect(
           find.text(
             action == 'reject'
@@ -204,12 +206,16 @@ void main() {
   ) async {
     final pending = Completer<void>();
     var posts = 0;
+    var getCalls = 0;
     final api = mockApi((o, h) async {
       if (o.method == 'POST') {
         posts++;
         await pending.future;
       }
-      h.resolve(Response(requestOptions: o, data: payload('accepted')));
+      final status = o.method == 'GET' && ++getCalls == 1
+          ? 'pending'
+          : 'accepted';
+      h.resolve(Response(requestOptions: o, data: payload(status)));
     });
     await pumpDetail(
       tester,
@@ -282,18 +288,22 @@ void main() {
     (tester) async {
       var loads = 0;
       final api = mockApi((o, h) {
-        loads++;
-        h.resolve(
-          Response(
-            requestOptions: o,
-            data: {
-              'data': [payload(loads == 1 ? 'pending' : 'accepted')],
-              'current_page': 1,
-              'last_page': 1,
-              'total': 1,
-            },
-          ),
-        );
+        if (o.method == 'GET' && o.path == '/claims') {
+          loads++;
+          h.resolve(
+            Response(
+              requestOptions: o,
+              data: {
+                'data': [payload(loads == 1 ? 'pending' : 'accepted')],
+                'current_page': 1,
+                'last_page': 1,
+                'total': 1,
+              },
+            ),
+          );
+        } else {
+          h.resolve(Response(requestOptions: o, data: payload('pending')));
+        }
       });
       final auth = AuthProvider(api)..updateUser(User(id: 'receiver'));
       await tester.pumpWidget(

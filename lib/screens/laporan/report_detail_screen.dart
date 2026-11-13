@@ -2,13 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../models/user.dart';
-import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/time_ago.dart';
 import '../../utils/widgets.dart';
@@ -123,22 +121,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     }
   }
 
-  Future<void> _openWhatsApp() async {
-    final phone = data.reporter?.whatsapp;
-    if (phone == null || phone.isEmpty) return;
-    final link = WhatsAppService.generateChatLink(
-      phone,
-      'Halo, saya ingin bertanya tentang laporan "${data.title}".',
-    );
-    final ok = await launchUrl(
-      Uri.parse(link),
-      mode: LaunchMode.externalApplication,
-    );
-    if (!ok && mounted) {
-      AppSnackBar.error(context, 'Tidak bisa membuka WhatsApp');
-    }
-  }
-
   Future<void> _openClaimForFound() async {
     final foundReport = widget.foundReport;
     if (!mounted || foundReport == null) return;
@@ -174,11 +156,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     final photos = data.photoUrls;
     final canClaimFound = !data.isLost && !_isOwner && data.status == 'pending';
     final canClaimLost = data.isLost && !_isOwner && data.status == 'pending';
-    final whatsapp = data.reporter?.whatsapp;
-    final showWhatsApp =
-        data.reporter?.waVisible == true &&
-        whatsapp != null &&
-        whatsapp.isNotEmpty;
 
     return Scaffold(
       body: CustomScrollView(
@@ -326,7 +303,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
       ),
       bottomNavigationBar: _isOwner
           ? null
-          : _buildBottomBar(canClaimFound, canClaimLost, showWhatsApp),
+          : _buildBottomBar(canClaimFound, canClaimLost),
     );
   }
 
@@ -469,11 +446,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     ),
   );
 
-  Widget _buildBottomBar(
-    bool canClaimFound,
-    bool canClaimLost,
-    bool showWhatsApp,
-  ) {
+  Widget _buildBottomBar(bool canClaimFound, bool canClaimLost) {
     final canClaim = data.isLost ? canClaimLost : canClaimFound;
     return SafeArea(
       top: false,
@@ -514,15 +487,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                 ),
               ],
             ),
-            if (showWhatsApp)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: OutlinedButton.icon(
-                  onPressed: _openWhatsApp,
-                  icon: const Icon(Icons.chat_outlined, size: 18),
-                  label: const Text('WhatsApp'),
-                ),
-              ),
           ],
         ),
       ),

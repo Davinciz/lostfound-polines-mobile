@@ -15,12 +15,16 @@ class ClaimActions extends StatefulWidget {
   final String? userId;
   final ApiClient api;
   final ValueChanged<Claim> onReloaded;
+  final VoidCallback? onReloadStarted;
+  final ValueChanged<Claim>? onReloadedFromGet;
   const ClaimActions({
     super.key,
     required this.claim,
     required this.userId,
     required this.api,
     required this.onReloaded,
+    this.onReloadStarted,
+    this.onReloadedFromGet,
   });
   @override
   State<ClaimActions> createState() => _ClaimActionsState();
@@ -31,14 +35,19 @@ class _ClaimActionsState extends State<ClaimActions> {
   bool _submitting = false;
   Future<void> _run(Future<Claim> Function() action, String success) async {
     setState(() => _submitting = true);
+    widget.onReloadStarted?.call();
     try {
       final updated = await action();
       if (!mounted) return;
       widget.onReloaded(updated);
       AppSnackBar.success(context, success);
       try {
+        widget.onReloadStarted?.call();
         final fresh = await widget.api.getClaim(widget.claim.id);
-        if (mounted) widget.onReloaded(fresh);
+        if (mounted) {
+          widget.onReloaded(fresh);
+          widget.onReloadedFromGet?.call(fresh);
+        }
       } catch (e) {
         if (mounted) {
           AppSnackBar.error(

@@ -78,6 +78,36 @@ void main() {
     });
   });
 
+  group('Claim counterpart WhatsApp parsing', () {
+    test('accepts only a valid normalized Indonesian number', () {
+      Claim parse(Map<String, dynamic> extra) => Claim.fromJson({
+        'id': 'c-wa',
+        'status': 'accepted',
+        'reason': 'reason',
+        ...extra,
+      });
+
+      expect(
+        parse({'counterpart_whatsapp': '6281000000001'}).counterpartWhatsapp,
+        '6281000000001',
+      );
+      expect(parse({'counterpart_whatsapp': null}).counterpartWhatsapp, isNull);
+      expect(parse({}).counterpartWhatsapp, isNull);
+      expect(parse({'counterpart_whatsapp': ''}).counterpartWhatsapp, isNull);
+      for (final value in ['081000000001', '+6281000000001', '628123', 'abc']) {
+        expect(
+          parse({'counterpart_whatsapp': value}).counterpartWhatsapp,
+          isNull,
+          reason: '$value must not be exposed as a usable number',
+        );
+      }
+      expect(
+        parse({'counterpart_whatsapp': 6281000000001}).counterpartWhatsapp,
+        isNull,
+      );
+    });
+  });
+
   group('User.fromJson parsing', () {
     test('nim null, role user', () {
       final json = {
@@ -331,4 +361,3 @@ void main() {
     });
   });
 }
-
