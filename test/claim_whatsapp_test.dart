@@ -341,10 +341,12 @@ void main() {
       tester,
       () => find.text('GET chat terbaru').evaluate().isNotEmpty,
     );
+    expect(find.text('Diterima'), findsOneWidget);
     expect(find.text('WhatsApp'), findsNothing);
     releaseActionGet.complete();
     await tester.pumpAndSettle();
 
+    expect(find.text('Diterima'), findsOneWidget);
     expect(claimGets, 4);
     expect(find.text('GET chat terbaru'), findsOneWidget);
     expect(find.text('GET aksi lama'), findsNothing);
@@ -392,7 +394,7 @@ void main() {
             Response(
               requestOptions: request,
               data: claimResponse(
-                status: 'accepted',
+                status: 'pending',
                 phone: null,
                 reason: 'GET chat lama',
               ),
@@ -453,10 +455,12 @@ void main() {
     await _pumpUntil(tester, () => actionGetSeen.isCompleted);
     releaseActionGet.complete();
     await _pumpUntil(tester, () => find.text('WhatsApp').evaluate().isNotEmpty);
+    expect(find.text('Diterima'), findsOneWidget);
     expect(find.text('WhatsApp'), findsOneWidget);
     releaseChatGet.complete();
     await tester.pumpAndSettle();
 
+    expect(find.text('Diterima'), findsOneWidget);
     expect(claimGets, 4);
     expect(find.text('GET aksi terbaru'), findsOneWidget);
     expect(find.text('GET chat lama'), findsNothing);
