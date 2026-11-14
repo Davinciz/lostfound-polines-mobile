@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/claim.dart';
+import '../../services/unread_badge_notifier.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
@@ -125,6 +128,8 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
           ),
         ),
       );
+      if (!mounted) return;
+      unawaited(context.read<UnreadBadgeNotifier>().refresh());
       await _reloadClaim();
     } catch (e) {
       if (mounted) AppSnackBar.error(context, apiErrorMessage(e));

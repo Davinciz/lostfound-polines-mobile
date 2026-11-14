@@ -12,6 +12,7 @@ import 'screens/auth/auth_screen.dart';
 import 'services/chat_service.dart';
 import 'services/fcm_service.dart';
 import 'services/notification_router.dart';
+import 'services/unread_badge_notifier.dart';
 import 'utils/app_theme.dart';
 import 'screens/auth/intro_screen.dart';
 
@@ -80,6 +81,11 @@ class CampusLostFoundApp extends StatelessWidget {
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(apiClient),
         ),
+        ChangeNotifierProvider<UnreadBadgeNotifier>(
+          create: (_) => UnreadBadgeNotifier(
+            loadConversations: () => apiClient.getConversations(),
+          ),
+        ),
         Provider<ChatService>(
           create: (_) => ChatService(apiClient),
           dispose: (_, service) => service.dispose(),
@@ -91,6 +97,7 @@ class CampusLostFoundApp extends StatelessWidget {
             final fcmService = FcmService(
               apiClient: apiClient,
               auth: auth,
+              unreadBadgeNotifier: context.read<UnreadBadgeNotifier>(),
               router: NotificationRouter(
                 navigatorKey: navigatorKey,
                 apiClient: apiClient,

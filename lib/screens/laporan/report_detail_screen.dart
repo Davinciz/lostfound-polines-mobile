@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -7,6 +9,7 @@ import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../models/user.dart';
+import '../../services/unread_badge_notifier.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/time_ago.dart';
 import '../../utils/widgets.dart';
@@ -105,7 +108,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
       );
       if (!mounted) return;
       Navigator.of(context).pop();
-      Navigator.of(context).push(
+      await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => ChatScreen(
             conversationId: conversation.id,
@@ -114,6 +117,9 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           ),
         ),
       );
+      if (mounted) {
+        unawaited(context.read<UnreadBadgeNotifier>().refresh());
+      }
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop();

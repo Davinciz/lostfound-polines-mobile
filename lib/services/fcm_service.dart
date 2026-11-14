@@ -6,6 +6,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import '../api/api_client.dart';
 import '../screens/auth/auth_provider.dart';
 import 'notification_router.dart';
+import 'unread_badge_notifier.dart';
 
 abstract interface class FcmMessagingSource {
   Stream<RemoteMessage> get foregroundMessages;
@@ -51,6 +52,7 @@ class FcmService implements AuthSessionLifecycle {
     required this.apiClient,
     required this.auth,
     required this.router,
+    this.unreadBadgeNotifier,
     FcmMessagingSource? messaging,
     this.enabled = true,
     this.cleanupTimeout = const Duration(seconds: 5),
@@ -59,6 +61,7 @@ class FcmService implements AuthSessionLifecycle {
   final ApiClient apiClient;
   final AuthProvider auth;
   final NotificationRouter router;
+  final UnreadBadgeNotifier? unreadBadgeNotifier;
   final bool enabled;
   final Duration cleanupTimeout;
   final FcmMessagingSource _messaging;
@@ -230,6 +233,9 @@ class FcmService implements AuthSessionLifecycle {
   void _onForeground(RemoteMessage message) {
     if (!_navigationReady || !_isCurrentSession(_session)) return;
     final target = notificationTarget(message.data);
+    if (target?.destination == NotificationDestination.chat) {
+      unawaited(unreadBadgeNotifier?.refresh() ?? Future<void>.value());
+    }
     if (!shouldShowNotificationBanner(
       target,
       activeConversationId: activeChatTracker.conversationId,

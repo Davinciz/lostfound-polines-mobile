@@ -24,7 +24,7 @@ class _HomeItem {
   });
 }
 
-List<_HomeItem> buildAndSort(List<LostReport> lost, List<FoundReport> found,
+List<_HomeItem> _buildAndSort(List<LostReport> lost, List<FoundReport> found,
     _HomeFilter filter) {
   final all = <_HomeItem>[
     ...lost.map((r) => _HomeItem(
@@ -95,7 +95,7 @@ void main() {
       final found = [
         foundAt('fr-mid', '2024-02-01T00:00:00Z'),
       ];
-      final items = buildAndSort(lost, found, _HomeFilter.all);
+      final items = _buildAndSort(lost, found, _HomeFilter.all);
 
       expect(items.length, 3);
       // Terbaru di depan.
@@ -107,7 +107,7 @@ void main() {
     test('Filter Hilang: hanya lost', () {
       final lost = [lostAt('lr-1', '2024-01-01T00:00:00Z')];
       final found = [foundAt('fr-1', '2024-02-01T00:00:00Z')];
-      final items = buildAndSort(lost, found, _HomeFilter.lost);
+      final items = _buildAndSort(lost, found, _HomeFilter.lost);
 
       expect(items.length, 1);
       expect(items.every((i) => i.isLost), isTrue);
@@ -117,7 +117,7 @@ void main() {
     test('Filter Ditemukan: hanya found', () {
       final lost = [lostAt('lr-1', '2024-01-01T00:00:00Z')];
       final found = [foundAt('fr-1', '2024-02-01T00:00:00Z')];
-      final items = buildAndSort(lost, found, _HomeFilter.found);
+      final items = _buildAndSort(lost, found, _HomeFilter.found);
 
       expect(items.length, 1);
       expect(items.every((i) => !i.isLost), isTrue);
@@ -125,14 +125,14 @@ void main() {
     });
 
     test('Sumber hilang kosong tetap tampilkan found', () {
-      final items = buildAndSort([], [foundAt('fr-1', '2024-02-01T00:00:00Z')],
+      final items = _buildAndSort([], [foundAt('fr-1', '2024-02-01T00:00:00Z')],
           _HomeFilter.all);
       expect(items.length, 1);
       expect(items.first.isLost, isFalse);
     });
 
     test('Sumber ditemukan kosong tetap tampilkan lost', () {
-      final items = buildAndSort([lostAt('lr-1', '2024-02-01T00:00:00Z')], [],
+      final items = _buildAndSort([lostAt('lr-1', '2024-02-01T00:00:00Z')], [],
           _HomeFilter.all);
       expect(items.length, 1);
       expect(items.first.isLost, isTrue);

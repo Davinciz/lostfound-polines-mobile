@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../api/api_client.dart';
 import '../../services/chat_service.dart';
 import '../../services/fcm_service.dart';
+import '../../services/notification_router.dart';
+import '../../services/unread_badge_notifier.dart';
 import '../../widgets/figcraft_components.dart';
 import '../../utils/widgets.dart';
 import 'home_screen.dart';
@@ -27,14 +30,13 @@ class MainTabScreen extends StatefulWidget {
   State<MainTabScreen> createState() => _MainTabScreenState();
 }
 
-class _MainTabScreenState extends State<MainTabScreen> {
+class _MainTabScreenState extends State<MainTabScreen>
+    with WidgetsBindingObserver, RouteAware {
   int _currentIndex = 0;
 
-  final ApiClient _apiClient = ApiClient();
   final GlobalKey<ConversationListScreenState> _chatKey = GlobalKey();
   final GlobalKey<SearchScreenState> _searchKey = GlobalKey();
-
-  int _unreadChat = 0;
+  ModalRoute<dynamic>? _subscribedRoute;
 
   late final List<Widget> _screens = [
     HomeScreen(onOpenSearch: () => _selectTab(1)),
@@ -42,7 +44,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
     ConversationListScreen(
       key: _chatKey,
       onUnreadChanged: (n) {
-        if (mounted && n != _unreadChat) setState(() => _unreadChat = n);
+        if (mounted) context.read<UnreadBadgeNotifier>().updateCount(n);
       },
     ),
     const ProfilScreen(),
@@ -51,28 +53,50 @@ class _MainTabScreenState extends State<MainTabScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _currentIndex = widget.initialIndex;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<FcmService>().authenticatedScreenReady();
     });
     _initializeServices();
-    _loadUnread();
+    _refreshUnread();
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route == _subscribedRoute) return;
+    if (_subscribedRoute != null) {
+      notificationRouteObserver.unsubscribe(this);
+    }
+    _subscribedRoute = route;
+    if (route != null) notificationRouteObserver.subscribe(this, route);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    notificationRouteObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshUnread();
+  }
+
+  @override
+  void didPopNext() => _refreshUnread();
 
   Future<void> _initializeServices() async {
     // Initialize the shared Pusher client once for the session.
     await context.read<ChatService>().ensureInitialized();
   }
 
-  /// Total pesan belum dibaca untuk badge ikon Chat (Design.md §5.6).
-  Future<void> _loadUnread() async {
-    try {
-      final conversations = await _apiClient.getConversations();
-      final total = conversations.fold<int>(0, (sum, c) => sum + c.unreadCount);
-      if (mounted && total != _unreadChat) setState(() => _unreadChat = total);
-    } catch (_) {
-      // Badge tetap nilai terakhir; kegagalan jaringan tidak mengganggu nav.
-    }
+  void _refreshUnread() {
+    if (!mounted) return;
+    unawaited(context.read<UnreadBadgeNotifier>().refresh());
   }
 
   void _selectTab(int index) {
@@ -83,13 +107,14 @@ class _MainTabScreenState extends State<MainTabScreen> {
     if (enteringChat) _chatKey.currentState?.refresh();
     if (index == _searchTabIndex) _searchKey.currentState?.focusSearch();
     // Muat ulang badge saat masuk/keluar tab Chat.
-    if (enteringChat || leavingChat) _loadUnread();
+    if (enteringChat || leavingChat) _refreshUnread();
   }
 
   @override
   Widget build(BuildContext context) {
     // Keyboard terbuka → sembunyikan FAB agar tidak menutupi konten/input.
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+    final unreadCount = context.watch<UnreadBadgeNotifier>().count;
 
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _screens),
@@ -97,7 +122,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
           ? null
           : AppBottomNav(
               selectedIndex: _currentIndex,
-              unreadCount: _unreadChat,
+              unreadCount: unreadCount,
               onSelect: _selectTab,
               onReport: () => openReportForm(context),
             ),
