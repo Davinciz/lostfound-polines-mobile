@@ -139,6 +139,8 @@ class ConversationListScreenState extends State<ConversationListScreen>
               claimId: conversation.claimId,
               otherUser: conversation.otherUser,
               reportContext: conversation.reportContext,
+              canSend: conversation.canSend,
+              readonlyReason: conversation.readonlyReason,
             ),
           ),
         )

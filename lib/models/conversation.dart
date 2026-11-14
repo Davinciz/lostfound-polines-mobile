@@ -8,6 +8,8 @@ class Conversation {
   final ChatMessage? lastMessage;
   final ConversationReport? reportContext;
   final int unreadCount;
+  final bool canSend;
+  final String? readonlyReason;
     final DateTime createdAt;
     final DateTime updatedAt;
 
@@ -21,6 +23,8 @@ class Conversation {
       this.lastMessage,
       this.reportContext,
       required this.unreadCount,
+      this.canSend = true,
+      this.readonlyReason,
       required this.createdAt,
       required this.updatedAt,
       this.isArchived = false,
@@ -69,6 +73,10 @@ class Conversation {
           ? ChatMessage.fromJson(json['last_message'] as Map<String, dynamic>)
           : null,
       unreadCount: json['unread_count'] as int? ?? 0,
+      canSend: json['can_send'] is bool ? json['can_send'] as bool : true,
+      readonlyReason: json['readonly_reason'] is String
+          ? json['readonly_reason'] as String
+          : null,
       isArchived: json['is_archived'] == true,
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String).toLocal()

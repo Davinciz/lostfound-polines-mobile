@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:dio/dio.dart';
 
 import '../../api/api_client.dart';
 import '../../models/chat_message.dart';
@@ -26,6 +27,8 @@ class ChatScreen extends StatefulWidget {
   final String? claimId;
   final User otherUser;
   final ConversationReport? reportContext;
+  final bool canSend;
+  final String? readonlyReason;
 
   const ChatScreen({
     super.key,
@@ -33,6 +36,8 @@ class ChatScreen extends StatefulWidget {
     required this.otherUser,
     this.reportContext,
     this.claimId,
+    this.canSend = true,
+    this.readonlyReason,
   });
 
   @override
@@ -81,6 +86,7 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
   bool _openingReport = false;
   Claim? _claim;
   String? _claimError;
+  String? _serverReadonlyReason;
 
   bool _isLoading = true;
   bool _isSending = false;
@@ -90,6 +96,56 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
 
   static const int _messageLimit = 50;
   static const int _maxMessageLength = 2000;
+
+  String? get _effectiveReadonlyReason {
+    if (_serverReadonlyReason != null) return _serverReadonlyReason;
+    if (_claim?.status == ClaimStatus.rejected ||
+        _claim?.status == ClaimStatus.withdrawn) {
+      return 'claim_closed';
+    }
+    if (!widget.canSend) {
+      return widget.readonlyReason == 'user_blocked'
+          ? 'user_blocked'
+          : 'claim_closed';
+    }
+    return null;
+  }
+
+  String _readOnlyMessage(String reason) => reason == 'user_blocked'
+      ? 'Akunmu sedang dibatasi sehingga tidak bisa mengirim pesan.'
+      : 'Chat ini sudah ditutup karena claim telah ditolak atau dicabut.';
+
+  String? _readonlyReasonFromError(Object error) {
+    if (error is! DioException || error.response?.statusCode != 422) {
+      return null;
+    }
+    final data = error.response?.data;
+    final reason = data is Map ? data['reason'] : null;
+    return reason == 'claim_closed' || reason == 'user_blocked'
+        ? reason as String
+        : null;
+  }
+
+  Widget _buildReadOnlyBanner(String reason) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.neutralSoft,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            const Icon(Icons.lock_outline, color: AppColors.textSecondary),
+            const SizedBox(width: 10),
+            Expanded(child: Text(_readOnlyMessage(reason))),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -275,7 +331,11 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
 
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty || text.length > _maxMessageLength) return;
+    if (_effectiveReadonlyReason != null ||
+        text.isEmpty ||
+        text.length > _maxMessageLength) {
+      return;
+    }
 
     setState(() => _isSending = true);
 
@@ -291,9 +351,20 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isSending = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Gagal mengirim pesan: $e')));
+        final readonlyReason = _readonlyReasonFromError(e);
+        setState(() {
+          _isSending = false;
+          if (readonlyReason != null) {
+            _serverReadonlyReason = readonlyReason;
+          }
+        });
+        if (readonlyReason == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal mengirim pesan: ${apiErrorMessage(e)}'),
+            ),
+          );
+        }
       }
     }
   }
@@ -361,8 +432,12 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
   Widget build(BuildContext context) {
     final messages = _store.sortedDesc;
     final messageLength = _messageController.text.length;
+    final readonlyReason = _effectiveReadonlyReason;
     final canSend =
-        messageLength > 0 && messageLength <= _maxMessageLength && !_isSending;
+        readonlyReason == null &&
+        messageLength > 0 &&
+        messageLength <= _maxMessageLength &&
+        !_isSending;
 
     return Scaffold(
       appBar: AppBar(
@@ -419,7 +494,11 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
                   claim: _claim!,
                   userId: _currentUserId,
                   api: _apiClient,
-                  onReloaded: (fresh) => setState(() => _claim = fresh),
+                  onReloaded: (fresh) {
+                    setState(() {
+                      _claim = fresh;
+                    });
+                  },
                 ),
               ),
             ),
@@ -492,57 +571,60 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
                     },
                   ),
           ),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              border: Border(top: BorderSide(color: AppColors.border)),
-            ),
-            child: SafeArea(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _messageController,
-                      maxLines: null,
-                      maxLength: _maxMessageLength,
-                      decoration: InputDecoration(
-                        hintText: 'Ketik pesan...',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide(color: AppColors.border),
+          if (readonlyReason != null)
+            _buildReadOnlyBanner(readonlyReason)
+          else
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: SafeArea(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _messageController,
+                        maxLines: null,
+                        maxLength: _maxMessageLength,
+                        decoration: InputDecoration(
+                          hintText: 'Ketik pesan...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          counterText: messageLength > _maxMessageLength - 100
+                              ? '$messageLength/$_maxMessageLength'
+                              : '',
                         ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: canSend ? (_) => _sendMessage() : null,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: canSend
+                          ? AppColors.accentYellow
+                          : AppColors.textSecondary,
+                      child: IconButton(
+                        icon: Icon(
+                          _isSending ? Icons.hourglass_empty : Icons.send,
+                          color: AppColors.primary,
+                          size: 20,
                         ),
-                        counterText: messageLength > _maxMessageLength - 100
-                            ? '$messageLength/$_maxMessageLength'
-                            : '',
+                        onPressed: canSend ? _sendMessage : null,
                       ),
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: canSend ? (_) => _sendMessage() : null,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: canSend
-                        ? AppColors.accentYellow
-                        : AppColors.textSecondary,
-                    child: IconButton(
-                      icon: Icon(
-                        _isSending ? Icons.hourglass_empty : Icons.send,
-                        color: AppColors.primary,
-                        size: 20,
-                      ),
-                      onPressed: canSend ? _sendMessage : null,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
