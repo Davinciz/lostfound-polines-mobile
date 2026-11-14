@@ -119,6 +119,8 @@ class NotificationRouter {
                 otherUser: conversation.otherUser,
                 reportContext: conversation.reportContext,
                 claimId: conversation.claimId,
+                canSend: conversation.canSend,
+                readonlyReason: conversation.readonlyReason,
               );
       }
       if (generation != _navigationGeneration ||

@@ -122,6 +122,8 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             claimId: claim.id,
             otherUser: conversation.otherUser,
             reportContext: conversation.reportContext,
+            canSend: conversation.canSend,
+            readonlyReason: conversation.readonlyReason,
           ),
         ),
       );

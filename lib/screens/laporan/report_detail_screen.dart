@@ -111,6 +111,8 @@ class _ReportDetailViewState extends State<ReportDetailView> {
             conversationId: conversation.id,
             otherUser: conversation.otherUser,
             reportContext: conversation.reportContext,
+            canSend: conversation.canSend,
+            readonlyReason: conversation.readonlyReason,
           ),
         ),
       );
