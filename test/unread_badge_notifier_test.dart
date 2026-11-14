@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:campus_lostfound_mobile/models/conversation.dart';
@@ -60,6 +62,46 @@ void main() {
       shouldFail = true;
       await notifier.refresh();
       expect(notifier.count, 7);
+    });
+
+    test('reset ignores a request that completes for the previous session', () async {
+      final response = Completer<List<Conversation>>();
+      final notifier = UnreadBadgeNotifier(
+        loadConversations: () => response.future,
+      )..updateCount(5);
+      addTearDown(notifier.dispose);
+      var notificationsAfterReset = 0;
+
+      final refresh = notifier.refresh();
+      notifier.addListener(() => notificationsAfterReset++);
+      notifier.reset();
+      final notificationCount = notificationsAfterReset;
+      response.complete([_conversation(9)]);
+      await refresh;
+
+      expect(notifier.count, isNull);
+      expect(notificationsAfterReset, notificationCount);
+    });
+
+    test('a failed first refresh after account change keeps badge hidden', () async {
+      var account = 'A';
+      final notifier = UnreadBadgeNotifier(
+        loadConversations: () async {
+          if (account == 'B') throw Exception('network unavailable');
+          return [_conversation(6)];
+        },
+      );
+      addTearDown(notifier.dispose);
+
+      await notifier.refresh();
+      expect(notifier.count, 6);
+
+      account = 'B';
+      notifier.reset();
+      await notifier.refresh();
+
+      expect(notifier.count, isNull);
+      expect(formatUnreadBadgeCount(notifier.count), isNull);
     });
   });
 }

@@ -118,7 +118,12 @@ class _ReportDetailViewState extends State<ReportDetailView> {
         ),
       );
       if (mounted) {
-        unawaited(context.read<UnreadBadgeNotifier>().refresh());
+        final unreadBadge = context.read<UnreadBadgeNotifier>();
+        unawaited(() async {
+          try {
+            await unreadBadge.refresh();
+          } catch (_) {}
+        }());
       }
     } catch (e) {
       if (!mounted) return;

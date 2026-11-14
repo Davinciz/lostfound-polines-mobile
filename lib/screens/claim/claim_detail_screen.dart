@@ -129,7 +129,12 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
         ),
       );
       if (!mounted) return;
-      unawaited(context.read<UnreadBadgeNotifier>().refresh());
+      final unreadBadge = context.read<UnreadBadgeNotifier>();
+      unawaited(() async {
+        try {
+          await unreadBadge.refresh();
+        } catch (_) {}
+      }());
       await _reloadClaim();
     } catch (e) {
       if (mounted) AppSnackBar.error(context, apiErrorMessage(e));

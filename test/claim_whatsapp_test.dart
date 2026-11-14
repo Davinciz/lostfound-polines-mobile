@@ -7,6 +7,7 @@ import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/claim/claim_detail_screen.dart';
 import 'package:campus_lostfound_mobile/screens/chat/chat_screen.dart';
 import 'package:campus_lostfound_mobile/services/chat_service.dart';
+import 'package:campus_lostfound_mobile/services/unread_badge_notifier.dart';
 import 'package:campus_lostfound_mobile/services/whatsapp_service.dart';
 import 'package:campus_lostfound_mobile/widgets/claim_actions.dart';
 import 'package:dio/dio.dart';
@@ -66,12 +67,15 @@ Future<void> pumpClaim(
   String user = 'receiver',
 }) async {
   final auth = AuthProvider(api)..updateUser(User(id: user, name: user));
+  final unreadBadge = UnreadBadgeNotifier(loadConversations: () async => const []);
+  addTearDown(unreadBadge.dispose);
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         Provider<ApiClient>.value(value: api),
         Provider<ChatService>.value(value: ChatService(api)),
         ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider<UnreadBadgeNotifier>.value(value: unreadBadge),
       ],
       child: MaterialApp(
         home: ClaimDetailScreen(claim: initial ?? indexClaim()),

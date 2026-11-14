@@ -175,7 +175,7 @@ class FeedReportCard extends StatelessWidget {
 /// Five equally sized hit targets; reporting stays an action, not a route.
 class AppBottomNav extends StatelessWidget {
   final int selectedIndex;
-  final int unreadCount;
+  final int? unreadCount;
   final ValueChanged<int> onSelect;
   final VoidCallback onReport;
   const AppBottomNav({
