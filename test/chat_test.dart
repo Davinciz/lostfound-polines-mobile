@@ -91,6 +91,28 @@ void main() {
       expect(conversation.lastMessage, isNull);
       expect(conversation.unreadCount, 0);
       expect(conversation.otherUser.name, 'Unknown');
+      expect(conversation.canSend, isTrue);
+      expect(conversation.readonlyReason, isNull);
+    });
+
+    test('parses read-only fields and tolerates older response shapes', () {
+      final closed = Conversation.fromJson({
+        'id': 'closed',
+        'can_send': false,
+        'readonly_reason': 'claim_closed',
+      });
+      final blocked = Conversation.fromJson({
+        'id': 'blocked',
+        'can_send': false,
+        'readonly_reason': 'user_blocked',
+      });
+
+      expect(closed.canSend, isFalse);
+      expect(closed.readonlyReason, 'claim_closed');
+      expect(blocked.canSend, isFalse);
+      expect(blocked.readonlyReason, 'user_blocked');
+      expect(Conversation.fromJson({'id': 'old'}).canSend, isTrue);
+      expect(Conversation.fromJson({'id': 'old'}).readonlyReason, isNull);
     });
   });
 
