@@ -198,6 +198,7 @@ class ConversationListScreenState extends State<ConversationListScreen>
         await _apiClient.archiveConversation(conversation.id);
       }
       if (!mounted) return;
+      unawaited(context.read<UnreadBadgeNotifier>().refresh());
       AppSnackBar.success(
         context,
         wasArchived ? 'Chat dibuka dari arsip' : 'Chat diarsipkan',
