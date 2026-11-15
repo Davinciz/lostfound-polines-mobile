@@ -29,7 +29,6 @@ class UnreadBadgeNotifier extends ChangeNotifier {
   bool _disposed = false;
   bool _sessionEnded = false;
   int? _retryGeneration;
-  bool _followUpUsed = false;
   Future<void>? _inFlight;
 
   int? get count => _count;
@@ -58,7 +57,6 @@ class UnreadBadgeNotifier extends ChangeNotifier {
     _generation++;
     _latestRequest++;
     _retryGeneration = null;
-    _followUpUsed = false;
     _inFlight = null;
   }
 
@@ -85,13 +83,10 @@ class UnreadBadgeNotifier extends ChangeNotifier {
       return Future.value();
     }
     if (_inFlight != null) {
-      if (!_followUpUsed) {
-        _retryGeneration = _generation;
-      }
+      _retryGeneration = _generation;
       return _inFlight!;
     }
 
-    _followUpUsed = false;
     final completion = Completer<void>();
     final generation = _generation;
     _inFlight = completion.future;
@@ -112,13 +107,11 @@ class UnreadBadgeNotifier extends ChangeNotifier {
           identical(_inFlight, completion.future) &&
           _retryGeneration != null) {
         _retryGeneration = null;
-        _followUpUsed = true;
         await _refreshOnce(generation);
       }
     } finally {
       if (identical(_inFlight, completion.future)) {
         _retryGeneration = null;
-        _followUpUsed = false;
         _inFlight = null;
       }
       completion.complete();

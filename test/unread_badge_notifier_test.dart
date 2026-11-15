@@ -109,7 +109,7 @@ void main() {
       expect(notificationsAfterReset, notificationCount);
     });
 
-    test('coalesced refreshes wait for one follow-up request', () async {
+    test('coalesced refreshes use one follow-up per active request', () async {
       final responses = <Completer<List<Conversation>>>[];
       final notifier = UnreadBadgeNotifier(
         loadConversations: () {
@@ -123,20 +123,70 @@ void main() {
 
       final first = notifier.refresh();
       final coalesced = notifier.refresh();
+      notifier.refresh();
       expect(identical(first, coalesced), isTrue);
       expect(responses, hasLength(1));
 
       responses.first.complete([_conversation(1)]);
       await Future<void>.delayed(Duration.zero);
       expect(responses, hasLength(2));
-      final duringFollowUp = notifier.refresh();
-      expect(identical(first, duringFollowUp), isTrue);
+      notifier.refresh();
+      notifier.refresh();
+      expect(responses, hasLength(2));
 
       responses[1].complete([_conversation(4)]);
+      await Future<void>.delayed(Duration.zero);
+      expect(responses, hasLength(3));
+      responses[2].complete([_conversation(6)]);
       await first;
 
-      expect(notifier.count, 4);
-      expect(responses, hasLength(2));
+      expect(notifier.count, 6);
+      expect(responses, hasLength(3));
+    });
+
+    test('endSession cancels a queued follow-up request', () async {
+      final responses = <Completer<List<Conversation>>>[];
+      final notifier = UnreadBadgeNotifier(
+        loadConversations: () {
+          final response = Completer<List<Conversation>>();
+          responses.add(response);
+          return response.future;
+        },
+        isSessionActive: () => true,
+      );
+      addTearDown(notifier.dispose);
+
+      final refresh = notifier.refresh();
+      notifier.refresh();
+      notifier.endSession();
+      responses.first.complete([_conversation(3)]);
+      await refresh;
+
+      expect(responses, hasLength(1));
+      expect(notifier.count, isNull);
+    });
+
+    test('a stale request cannot overwrite a newer session response', () async {
+      final responses = <Completer<List<Conversation>>>[];
+      final notifier = UnreadBadgeNotifier(
+        loadConversations: () {
+          final response = Completer<List<Conversation>>();
+          responses.add(response);
+          return response.future;
+        },
+        isSessionActive: () => true,
+      );
+      addTearDown(notifier.dispose);
+
+      final staleRefresh = notifier.refresh();
+      notifier.startSession();
+      final latestRefresh = notifier.refresh();
+      responses[1].complete([_conversation(8)]);
+      await latestRefresh;
+      responses[0].complete([_conversation(2)]);
+      await staleRefresh;
+
+      expect(notifier.count, 8);
     });
 
     test('a newer count prevents an older request from overwriting it', () async {
