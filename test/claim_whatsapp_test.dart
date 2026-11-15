@@ -65,9 +65,15 @@ Future<void> pumpClaim(
   ApiClient api, {
   Claim? initial,
   String user = 'receiver',
+  bool failUnreadRefresh = false,
 }) async {
   final auth = AuthProvider(api)..updateUser(User(id: user, name: user));
-  final unreadBadge = UnreadBadgeNotifier(loadConversations: () async => const []);
+  final unreadBadge = UnreadBadgeNotifier(
+    loadConversations: () async {
+      if (failUnreadRefresh) throw StateError('offline');
+      return const [];
+    },
+  );
   addTearDown(unreadBadge.dispose);
   await tester.pumpWidget(
     MultiProvider(
@@ -224,7 +230,7 @@ void main() {
         handler.reject(DioException(requestOptions: request));
       }
     });
-    await pumpClaim(tester, api);
+    await pumpClaim(tester, api, failUnreadRefresh: true);
     await tester.pumpAndSettle();
     expect(find.text('WhatsApp'), findsOneWidget);
 

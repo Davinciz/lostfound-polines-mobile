@@ -110,6 +110,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
 
   Future<void> _openChat() async {
     if (_isOpeningChat) return;
+    final unreadBadge = context.read<UnreadBadgeNotifier>();
     setState(() => _isOpeningChat = true);
     try {
       final currentUserId = context.read<AuthProvider>().user?.id;
@@ -129,7 +130,6 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
         ),
       );
       if (!mounted) return;
-      final unreadBadge = context.read<UnreadBadgeNotifier>();
       unawaited(() async {
         try {
           await unreadBadge.refresh();
