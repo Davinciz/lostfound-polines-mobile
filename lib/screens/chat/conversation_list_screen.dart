@@ -365,7 +365,7 @@ class ConversationListScreenState extends State<ConversationListScreen>
             background: const _SwipeDeleteBackground(),
             confirmDismiss: (_) =>
                 _confirmAndDelete(conversation, removeOnSuccess: false),
-            onDismissed: (_) {},
+            onDismissed: (_) => _removeLocally(conversation.id),
             child: _buildTile(conversation),
           );
         },
