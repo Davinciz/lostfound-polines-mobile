@@ -23,7 +23,8 @@ void main() {
 
     test('null idToken should be cancellation', () {
       String? idToken;
-      expect(idToken, isNull);
+      final isCancelled = idToken == null;
+      expect(isCancelled, isTrue);
     });
   });
 }
