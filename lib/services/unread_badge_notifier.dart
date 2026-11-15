@@ -18,13 +18,16 @@ String? formatUnreadBadgeCount(int? count) {
 class UnreadBadgeNotifier extends ChangeNotifier {
   UnreadBadgeNotifier({
     required this.loadConversations,
+    required this.isSessionActive,
   });
 
   final Future<List<Conversation>> Function() loadConversations;
+  final bool Function() isSessionActive;
   int? _count;
   int _latestRequest = 0;
   int _generation = 0;
   bool _disposed = false;
+  bool _sessionEnded = false;
   int? _retryGeneration;
   bool _followUpUsed = false;
   Future<void>? _inFlight;
@@ -33,9 +36,33 @@ class UnreadBadgeNotifier extends ChangeNotifier {
 
   void reset() {
     if (_disposed) return;
+    _invalidateRequests();
+    _clearCount();
+  }
+
+  void endSession() {
+    if (_disposed) return;
+    _sessionEnded = true;
+    _invalidateRequests();
+    _clearCount();
+  }
+
+  void startSession() {
+    if (_disposed) return;
+    _sessionEnded = false;
+    _invalidateRequests();
+    _clearCount();
+  }
+
+  void _invalidateRequests() {
     _generation++;
     _latestRequest++;
     _retryGeneration = null;
+    _followUpUsed = false;
+    _inFlight = null;
+  }
+
+  void _clearCount() {
     final wasVisible = _count != null;
     _count = null;
     if (wasVisible) notifyListeners();
@@ -54,7 +81,9 @@ class UnreadBadgeNotifier extends ChangeNotifier {
   }
 
   Future<void> refresh() {
-    if (_disposed) return Future.value();
+    if (_disposed || _sessionEnded || !isSessionActive()) {
+      return Future.value();
+    }
     if (_inFlight != null) {
       if (!_followUpUsed) {
         _retryGeneration = _generation;
@@ -64,39 +93,57 @@ class UnreadBadgeNotifier extends ChangeNotifier {
 
     _followUpUsed = false;
     final completion = Completer<void>();
+    final generation = _generation;
     _inFlight = completion.future;
-    unawaited(_runRefresh(completion));
+    unawaited(_runRefresh(completion, generation));
     return completion.future;
   }
 
-  Future<void> _runRefresh(Completer<void> completion) async {
+  Future<void> _runRefresh(
+    Completer<void> completion,
+    int generation,
+  ) async {
     try {
-      await _refreshOnce();
-      while (!_disposed && _retryGeneration != null) {
+      await _refreshOnce(generation);
+      while (!_disposed &&
+          !_sessionEnded &&
+          isSessionActive() &&
+          generation == _generation &&
+          identical(_inFlight, completion.future) &&
+          _retryGeneration != null) {
         _retryGeneration = null;
         _followUpUsed = true;
-        await _refreshOnce();
+        await _refreshOnce(generation);
       }
     } finally {
-      _retryGeneration = null;
-      _followUpUsed = false;
-      _inFlight = null;
+      if (identical(_inFlight, completion.future)) {
+        _retryGeneration = null;
+        _followUpUsed = false;
+        _inFlight = null;
+      }
       completion.complete();
     }
   }
 
-  Future<void> _refreshOnce() async {
-    final generation = _generation;
+  Future<void> _refreshOnce(int generation) async {
     final request = ++_latestRequest;
     try {
       final conversations = await loadConversations();
-      if (_disposed || generation != _generation || request != _latestRequest) {
+      if (_disposed ||
+          _sessionEnded ||
+          !isSessionActive() ||
+          generation != _generation ||
+          request != _latestRequest) {
         return;
       }
       _setCount(sumUnreadCounts(conversations));
     } catch (_) {
       debugPrint('Gagal memperbarui jumlah pesan belum dibaca.');
-      if (_disposed || generation != _generation || request != _latestRequest) {
+      if (_disposed ||
+          _sessionEnded ||
+          !isSessionActive() ||
+          generation != _generation ||
+          request != _latestRequest) {
         return;
       }
     }

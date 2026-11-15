@@ -116,7 +116,7 @@ class FcmService implements AuthSessionLifecycle {
       if (userId == null) _pendingOpen = null;
       return;
     }
-    unreadBadgeNotifier?.reset();
+    unreadBadgeNotifier?.endSession();
     if (_userId != null) _pendingOpen = null;
     _putCancellation.cancel();
     _cleanupCancellation?.cancel();
@@ -131,6 +131,7 @@ class FcmService implements AuthSessionLifecycle {
       _pendingOpen = null;
       return;
     }
+    unreadBadgeNotifier?.startSession();
     _sessionStopped = false;
     _putCancellation = CancelToken();
     _tokenUpdates = Future<void>.value();
@@ -253,7 +254,7 @@ class FcmService implements AuthSessionLifecycle {
   }
 
   void _suspendSession({required bool cancelUploads}) {
-    unreadBadgeNotifier?.reset();
+    unreadBadgeNotifier?.endSession();
     _sessionStopped = true;
     _session++;
     _navigationReady = false;

@@ -35,6 +35,7 @@ void main() {
       var conversations = [_conversation(1)];
       final notifier = UnreadBadgeNotifier(
         loadConversations: () async => conversations,
+        isSessionActive: () => true,
       );
       addTearDown(notifier.dispose);
 
@@ -46,6 +47,29 @@ void main() {
       expect(notifier.count, 6);
     });
 
+    test('refresh does not load conversations without an active session', () async {
+      var isSessionActive = false;
+      var loads = 0;
+      final notifier = UnreadBadgeNotifier(
+        loadConversations: () async {
+          loads++;
+          return [_conversation(1)];
+        },
+        isSessionActive: () => isSessionActive,
+      );
+      addTearDown(notifier.dispose);
+
+      await notifier.refresh();
+      expect(loads, 0);
+      expect(notifier.count, isNull);
+
+      isSessionActive = true;
+      notifier.startSession();
+      await notifier.refresh();
+      expect(loads, 1);
+      expect(notifier.count, 1);
+    });
+
     test('failed refresh retains the last count', () async {
       var shouldFail = false;
       final notifier = UnreadBadgeNotifier(
@@ -53,6 +77,7 @@ void main() {
           if (shouldFail) throw Exception('network unavailable');
           return [_conversation(7)];
         },
+        isSessionActive: () => true,
       );
       addTearDown(notifier.dispose);
 
@@ -68,6 +93,7 @@ void main() {
       final response = Completer<List<Conversation>>();
       final notifier = UnreadBadgeNotifier(
         loadConversations: () => response.future,
+        isSessionActive: () => true,
       )..updateCount(5);
       addTearDown(notifier.dispose);
       var notificationsAfterReset = 0;
@@ -91,6 +117,7 @@ void main() {
           responses.add(response);
           return response.future;
         },
+        isSessionActive: () => true,
       );
       addTearDown(notifier.dispose);
 
@@ -116,6 +143,7 @@ void main() {
       final response = Completer<List<Conversation>>();
       final notifier = UnreadBadgeNotifier(
         loadConversations: () => response.future,
+        isSessionActive: () => true,
       );
       addTearDown(notifier.dispose);
 
@@ -134,6 +162,7 @@ void main() {
           if (account == 'B') throw Exception('network unavailable');
           return [_conversation(6)];
         },
+        isSessionActive: () => true,
       );
       addTearDown(notifier.dispose);
 

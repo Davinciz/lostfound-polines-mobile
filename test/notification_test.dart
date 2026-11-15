@@ -129,6 +129,8 @@ void main() {
           unreadLoadCount++;
           return [];
         },
+        isSessionActive: () =>
+            auth.isAuthenticated && !auth.isLoggingOut,
       );
       service = FcmService(
         apiClient: api,
