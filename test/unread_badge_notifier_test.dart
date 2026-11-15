@@ -83,6 +83,50 @@ void main() {
       expect(notificationsAfterReset, notificationCount);
     });
 
+    test('coalesced refreshes wait for one follow-up request', () async {
+      final responses = <Completer<List<Conversation>>>[];
+      final notifier = UnreadBadgeNotifier(
+        loadConversations: () {
+          final response = Completer<List<Conversation>>();
+          responses.add(response);
+          return response.future;
+        },
+      );
+      addTearDown(notifier.dispose);
+
+      final first = notifier.refresh();
+      final coalesced = notifier.refresh();
+      expect(identical(first, coalesced), isTrue);
+      expect(responses, hasLength(1));
+
+      responses.first.complete([_conversation(1)]);
+      await Future<void>.delayed(Duration.zero);
+      expect(responses, hasLength(2));
+      final duringFollowUp = notifier.refresh();
+      expect(identical(first, duringFollowUp), isTrue);
+
+      responses[1].complete([_conversation(4)]);
+      await first;
+
+      expect(notifier.count, 4);
+      expect(responses, hasLength(2));
+    });
+
+    test('a newer count prevents an older request from overwriting it', () async {
+      final response = Completer<List<Conversation>>();
+      final notifier = UnreadBadgeNotifier(
+        loadConversations: () => response.future,
+      );
+      addTearDown(notifier.dispose);
+
+      final refresh = notifier.refresh();
+      notifier.updateCount(8);
+      response.complete([_conversation(2)]);
+      await refresh;
+
+      expect(notifier.count, 8);
+    });
+
     test('a failed first refresh after account change keeps badge hidden', () async {
       var account = 'A';
       final notifier = UnreadBadgeNotifier(

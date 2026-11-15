@@ -19,6 +19,11 @@ import 'screens/auth/intro_screen.dart';
 /// Global navigator key — dipakai AuthInterceptor untuk navigasi tanpa context.
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
+UnreadBadgeNotifier createUnreadBadgeNotifier(ApiClient apiClient) =>
+    UnreadBadgeNotifier(
+      loadConversations: () => apiClient.getConversations(archived: false),
+    );
+
 // Top-level function untuk background FCM handler
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -82,9 +87,7 @@ class CampusLostFoundApp extends StatelessWidget {
           create: (_) => AuthProvider(apiClient),
         ),
         ChangeNotifierProvider<UnreadBadgeNotifier>(
-          create: (_) => UnreadBadgeNotifier(
-            loadConversations: () => apiClient.getConversations(),
-          ),
+          create: (_) => createUnreadBadgeNotifier(apiClient),
         ),
         Provider<ChatService>(
           create: (_) => ChatService(apiClient),

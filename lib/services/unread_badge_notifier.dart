@@ -25,7 +25,8 @@ class UnreadBadgeNotifier extends ChangeNotifier {
   int _latestRequest = 0;
   int _generation = 0;
   bool _disposed = false;
-  bool _needsRetry = false;
+  int? _retryGeneration;
+  bool _followUpUsed = false;
   Future<void>? _inFlight;
 
   int? get count => _count;
@@ -34,6 +35,7 @@ class UnreadBadgeNotifier extends ChangeNotifier {
     if (_disposed) return;
     _generation++;
     _latestRequest++;
+    _retryGeneration = null;
     final wasVisible = _count != null;
     _count = null;
     if (wasVisible) notifyListeners();
@@ -41,6 +43,11 @@ class UnreadBadgeNotifier extends ChangeNotifier {
 
   void updateCount(int count) {
     if (_disposed) return;
+    _latestRequest++;
+    _setCount(count);
+  }
+
+  void _setCount(int count) {
     if (count == _count) return;
     _count = count;
     notifyListeners();
@@ -49,37 +56,48 @@ class UnreadBadgeNotifier extends ChangeNotifier {
   Future<void> refresh() {
     if (_disposed) return Future.value();
     if (_inFlight != null) {
-      _needsRetry = true;
+      if (!_followUpUsed) {
+        _retryGeneration = _generation;
+      }
       return _inFlight!;
     }
 
-    final generation = _generation;
-    final request = ++_latestRequest;
-    final refreshFuture = _refreshOnce(generation: generation, request: request);
-    _inFlight = refreshFuture;
-    return refreshFuture;
+    _followUpUsed = false;
+    final completion = Completer<void>();
+    _inFlight = completion.future;
+    unawaited(_runRefresh(completion));
+    return completion.future;
   }
 
-  Future<void> _refreshOnce({
-    required int generation,
-    required int request,
-  }) async {
+  Future<void> _runRefresh(Completer<void> completion) async {
+    try {
+      await _refreshOnce();
+      while (!_disposed && _retryGeneration != null) {
+        _retryGeneration = null;
+        _followUpUsed = true;
+        await _refreshOnce();
+      }
+    } finally {
+      _retryGeneration = null;
+      _followUpUsed = false;
+      _inFlight = null;
+      completion.complete();
+    }
+  }
+
+  Future<void> _refreshOnce() async {
+    final generation = _generation;
+    final request = ++_latestRequest;
     try {
       final conversations = await loadConversations();
       if (_disposed || generation != _generation || request != _latestRequest) {
         return;
       }
-      updateCount(sumUnreadCounts(conversations));
+      _setCount(sumUnreadCounts(conversations));
     } catch (_) {
       debugPrint('Gagal memperbarui jumlah pesan belum dibaca.');
       if (_disposed || generation != _generation || request != _latestRequest) {
         return;
-      }
-    } finally {
-      _inFlight = null;
-      if (_needsRetry) {
-        _needsRetry = false;
-        unawaited(refresh());
       }
     }
   }

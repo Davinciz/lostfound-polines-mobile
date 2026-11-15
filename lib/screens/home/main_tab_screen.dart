@@ -41,12 +41,7 @@ class _MainTabScreenState extends State<MainTabScreen>
   late final List<Widget> _screens = [
     HomeScreen(onOpenSearch: () => _selectTab(1)),
     SearchScreen(key: _searchKey),
-    ConversationListScreen(
-      key: _chatKey,
-      onUnreadChanged: (n) {
-        if (mounted) context.read<UnreadBadgeNotifier>().updateCount(n);
-      },
-    ),
+    ConversationListScreen(key: _chatKey),
     const ProfilScreen(),
   ];
 
