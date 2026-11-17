@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 
 import '../../services/chat_service.dart';
 import '../../services/fcm_service.dart';
-import '../../services/notification_router.dart';
 import '../../services/unread_badge_notifier.dart';
 import '../../widgets/figcraft_components.dart';
 import '../../utils/widgets.dart';
@@ -20,6 +19,22 @@ const int _chatTabIndex = 2;
 
 /// Index of the Search tab.
 const int _searchTabIndex = 1;
+
+final mainTabRouteObserver = _MainTabRouteObserver();
+
+class _MainTabRouteObserver extends RouteObserver<ModalRoute<dynamic>> {
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) return;
+    super.didPop(route, previousRoute);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) return;
+    super.didRemove(route, previousRoute);
+  }
+}
 
 class MainTabScreen extends StatefulWidget {
   final int initialIndex;
@@ -63,16 +78,16 @@ class _MainTabScreenState extends State<MainTabScreen>
     final route = ModalRoute.of(context);
     if (route == _subscribedRoute) return;
     if (_subscribedRoute != null) {
-      notificationRouteObserver.unsubscribe(this);
+      mainTabRouteObserver.unsubscribe(this);
     }
     _subscribedRoute = route;
-    if (route != null) notificationRouteObserver.subscribe(this, route);
+    if (route != null) mainTabRouteObserver.subscribe(this, route);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    notificationRouteObserver.unsubscribe(this);
+    mainTabRouteObserver.unsubscribe(this);
     super.dispose();
   }
 

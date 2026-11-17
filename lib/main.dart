@@ -15,6 +15,7 @@ import 'services/notification_router.dart';
 import 'services/unread_badge_notifier.dart';
 import 'utils/app_theme.dart';
 import 'screens/auth/intro_screen.dart';
+import 'screens/home/main_tab_screen.dart';
 
 /// Global navigator key — dipakai AuthInterceptor untuk navigasi tanpa context.
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -126,7 +127,7 @@ class CampusLostFoundApp extends StatelessWidget {
         title: 'Campus Lost & Found',
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
-        navigatorObservers: [notificationRouteObserver],
+        navigatorObservers: [notificationRouteObserver, mainTabRouteObserver],
         theme: AppTheme.lightTheme,
         home: const IntroScreen(),
       ),
