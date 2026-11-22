@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -16,7 +15,6 @@ import '../../services/chat_service.dart';
 import '../../services/message_store.dart';
 import '../../services/notification_router.dart';
 import '../../utils/app_colors.dart';
-import '../../widgets/quick_reply_chips.dart';
 import '../auth/auth_provider.dart';
 import '../claim/claim_detail_screen.dart';
 import '../../widgets/chat_report_reference.dart';
@@ -68,7 +66,6 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
 
   late final ApiClient _apiClient = context.read<ApiClient>();
   final TextEditingController _messageController = TextEditingController();
-  final FocusNode _messageFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
 
   late final MessageStore _store = MessageStore(pageSize: _messageLimit);
@@ -87,18 +84,12 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
 
   bool _isLoading = true;
   bool _isSending = false;
-  bool _sendRejectedByServer = false;
   bool _isLoadingMore = false;
   String? _error;
   String? _currentUserId;
 
   static const int _messageLimit = 50;
   static const int _maxMessageLength = 2000;
-
-  bool get _isChatReadOnly =>
-      _sendRejectedByServer ||
-      _claim?.status == ClaimStatus.rejected ||
-      _claim?.status == ClaimStatus.withdrawn;
 
   @override
   void initState() {
@@ -116,7 +107,6 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
         setState(() {
           _claim = claim;
           _claimError = null;
-          _sendRejectedByServer = false;
         });
       }
     } catch (e) {
@@ -285,9 +275,7 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
 
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
-    if (_isChatReadOnly || text.isEmpty || text.length > _maxMessageLength) {
-      return;
-    }
+    if (text.isEmpty || text.length > _maxMessageLength) return;
 
     setState(() => _isSending = true);
 
@@ -303,27 +291,11 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
-          _isSending = false;
-          if (e is DioException && e.response?.statusCode == 422) {
-            _sendRejectedByServer = true;
-          }
-        });
+        setState(() => _isSending = false);
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Gagal mengirim pesan: $e')));
       }
     }
-  }
-
-  void _onQuickReplySelected(String template) {
-    final draft = _messageController.text;
-    final text = draft.isEmpty ? template : '$draft\n$template';
-    _messageController.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-    _messageFocusNode.requestFocus();
-    setState(() {});
   }
 
   String _formatMessageTime(DateTime dateTime) {
@@ -390,15 +362,7 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
     final messages = _store.sortedDesc;
     final messageLength = _messageController.text.length;
     final canSend =
-        !_isChatReadOnly &&
-        messageLength > 0 &&
-        messageLength <= _maxMessageLength &&
-        !_isSending;
-    final showQuickReplyChips =
-        _claim != null &&
-        _claim!.isReceiver(_currentUserId) &&
-        _claim!.status == ClaimStatus.pending &&
-        !_isChatReadOnly;
+        messageLength > 0 && messageLength <= _maxMessageLength && !_isSending;
 
     return Scaffold(
       appBar: AppBar(
@@ -528,85 +492,57 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
                     },
                   ),
           ),
-          if (_isChatReadOnly)
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
-              ),
-              child: SafeArea(
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text('Chat ini tidak dapat menerima pesan.'),
-                    ),
-                    if (widget.claimId != null)
-                      IconButton(
-                        tooltip: 'Muat ulang claim',
-                        onPressed: _loadClaim,
-                        icon: const Icon(Icons.refresh),
-                      ),
-                  ],
-                ),
-              ),
-            )
-          else ...[
-            if (showQuickReplyChips)
-              QuickReplyChips(onSelected: _onQuickReplySelected),
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
-              ),
-              child: SafeArea(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _messageController,
-                        focusNode: _messageFocusNode,
-                        maxLines: null,
-                        maxLength: _maxMessageLength,
-                        decoration: InputDecoration(
-                          hintText: 'Ketik pesan...',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide(color: AppColors.border),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          counterText: messageLength > _maxMessageLength - 100
-                              ? '$messageLength/$_maxMessageLength'
-                              : '',
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: SafeArea(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _messageController,
+                      maxLines: null,
+                      maxLength: _maxMessageLength,
+                      decoration: InputDecoration(
+                        hintText: 'Ketik pesan...',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide(color: AppColors.border),
                         ),
-                        onChanged: (_) => setState(() {}),
-                        onSubmitted: canSend ? (_) => _sendMessage() : null,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: canSend
-                          ? AppColors.accentYellow
-                          : AppColors.textSecondary,
-                      child: IconButton(
-                        icon: Icon(
-                          _isSending ? Icons.hourglass_empty : Icons.send,
-                          color: AppColors.primary,
-                          size: 20,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
                         ),
-                        onPressed: canSend ? _sendMessage : null,
+                        counterText: messageLength > _maxMessageLength - 100
+                            ? '$messageLength/$_maxMessageLength'
+                            : '',
                       ),
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: canSend ? (_) => _sendMessage() : null,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: canSend
+                        ? AppColors.accentYellow
+                        : AppColors.textSecondary,
+                    child: IconButton(
+                      icon: Icon(
+                        _isSending ? Icons.hourglass_empty : Icons.send,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                      onPressed: canSend ? _sendMessage : null,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -620,7 +556,6 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
     _syncSubscription?.cancel();
     _chatService?.unsubscribe(widget.conversationId);
     _messageController.dispose();
-    _messageFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
