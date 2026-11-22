@@ -100,6 +100,12 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
       _claim?.status == ClaimStatus.rejected ||
       _claim?.status == ClaimStatus.withdrawn;
 
+  bool get _showQuickReplies =>
+      _claim != null &&
+      _claim!.isReceiver(_currentUserId) &&
+      _claim!.status == ClaimStatus.pending &&
+      !_isChatReadOnly;
+
   @override
   void initState() {
     super.initState();
@@ -394,11 +400,6 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
         messageLength > 0 &&
         messageLength <= _maxMessageLength &&
         !_isSending;
-    final showQuickReplyChips =
-        _claim != null &&
-        _claim!.isReceiver(_currentUserId) &&
-        _claim!.status == ClaimStatus.pending &&
-        !_isChatReadOnly;
 
     return Scaffold(
       appBar: AppBar(
@@ -528,6 +529,8 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
                     },
                   ),
           ),
+          if (_showQuickReplies)
+            QuickReplyChips(onSelected: _onQuickReplySelected),
           if (_isChatReadOnly)
             Container(
               padding: const EdgeInsets.all(8),
@@ -552,8 +555,6 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
               ),
             )
           else ...[
-            if (showQuickReplyChips)
-              QuickReplyChips(onSelected: _onQuickReplySelected),
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
