@@ -68,8 +68,6 @@ class TypingController {
   void _stopLocalTyping() {
     _idleTimer?.cancel();
     _idleTimer = null;
-    _throttleTimer?.cancel();
-    _throttleTimer = null;
     if (_disposed || !_enabled || !_isTypingSent) {
       return;
     }
@@ -83,8 +81,6 @@ class TypingController {
       return;
     }
     _isTypingSent = false;
-    _throttleTimer?.cancel();
-    _throttleTimer = null;
     _dispatchSendTyping(false);
   }
 

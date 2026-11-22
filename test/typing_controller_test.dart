@@ -472,4 +472,102 @@ void main() {
       expect(sent, <bool>[true]);
     },
   );
+
+  testWidgets(
+    '15a. Clear tidak mereset throttle true untuk ketikan dalam kurang dari 3 detik',
+    (tester) async {
+      final sent = <bool>[];
+      final controller = TypingController(
+        myUserId: 'me',
+        sendTyping: (isTyping) async => sent.add(isTyping),
+      );
+      try {
+        controller.onTextChanged('a');
+        expect(sent, <bool>[true]);
+
+        await tester.pump(const Duration(seconds: 1));
+        controller.onCleared();
+        expect(sent, <bool>[true, false]);
+
+        await tester.pump(const Duration(seconds: 1));
+        controller.onTextChanged('b');
+        expect(sent, <bool>[true, false]);
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    '15b. Clear mengizinkan true kembali setelah 3 detik sejak true terakhir',
+    (tester) async {
+      final sent = <bool>[];
+      final controller = TypingController(
+        myUserId: 'me',
+        sendTyping: (isTyping) async => sent.add(isTyping),
+      );
+      try {
+        controller.onTextChanged('a');
+        expect(sent, <bool>[true]);
+
+        await tester.pump(const Duration(seconds: 1));
+        controller.onCleared();
+        expect(sent, <bool>[true, false]);
+
+        await tester.pump(const Duration(seconds: 2));
+        controller.onTextChanged('b');
+        expect(sent, <bool>[true, false, true]);
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    '15c. Send tidak mereset throttle true untuk ketikan dalam kurang dari 3 detik',
+    (tester) async {
+      final sent = <bool>[];
+      final controller = TypingController(
+        myUserId: 'me',
+        sendTyping: (isTyping) async => sent.add(isTyping),
+      );
+      try {
+        controller.onTextChanged('a');
+        expect(sent, <bool>[true]);
+
+        await tester.pump(const Duration(seconds: 1));
+        controller.onMessageSent();
+        expect(sent, <bool>[true, false]);
+
+        await tester.pump(const Duration(seconds: 1));
+        controller.onTextChanged('b');
+        expect(sent, <bool>[true, false]);
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+
+  testWidgets('15d. Clear tidak diikuti false ganda setelah 4 detik', (
+    tester,
+  ) async {
+    final sent = <bool>[];
+    final controller = TypingController(
+      myUserId: 'me',
+      sendTyping: (isTyping) async => sent.add(isTyping),
+    );
+    try {
+      controller.onTextChanged('a');
+      expect(sent, <bool>[true]);
+
+      await tester.pump(const Duration(seconds: 1));
+      controller.onCleared();
+      expect(sent, <bool>[true, false]);
+
+      await tester.pump(const Duration(seconds: 4));
+      expect(sent, <bool>[true, false]);
+    } finally {
+      controller.dispose();
+    }
+  });
 }
