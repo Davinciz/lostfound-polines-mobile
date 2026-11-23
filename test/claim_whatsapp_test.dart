@@ -473,20 +473,28 @@ void main() {
     (tester) async {
       final releaseRefresh = Completer<void>();
       final refreshSeen = Completer<void>();
+      final responseSent = Completer<void>();
       final api = fakeApi((request, handler) async {
+        expect(request.method, 'GET');
+        expect(request.path, '/claims/claim-wa');
         refreshSeen.complete();
         await releaseRefresh.future;
         handler.resolve(
           Response(requestOptions: request, data: claimResponse()),
         );
+        responseSent.complete();
       });
       await pumpClaim(tester, api);
+      final screenState = tester.state(find.byType(ClaimDetailScreen));
       await _pumpUntil(tester, () => refreshSeen.isCompleted);
+      expect(screenState.mounted, isTrue);
+      expect(responseSent.isCompleted, isFalse);
 
       await tester.pumpWidget(const SizedBox());
+      expect(screenState.mounted, isFalse);
       releaseRefresh.complete();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 1));
+      await _pumpUntil(tester, () => responseSent.isCompleted);
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },
   );
