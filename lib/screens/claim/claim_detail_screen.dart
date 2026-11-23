@@ -78,18 +78,22 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
 
   Future<void> _reloadClaim() async {
     final requestVersion = _beginClaimRequest();
+    final Claim fresh;
     try {
-      final fresh = await _apiClient.getClaim(claim.id);
-      if (!mounted || requestVersion != _claimRequestVersion) return;
-      setState(() {
-        _claim = fresh;
-        _counterpartWhatsapp = fresh.counterpartWhatsapp;
-      });
+      fresh = await _apiClient.getClaim(claim.id);
     } catch (_) {
       if (mounted && requestVersion == _claimRequestVersion) {
-        setState(() => _counterpartWhatsapp = null);
+        setState(() {
+          _counterpartWhatsapp = null;
+        });
       }
+      return;
     }
+    if (!mounted || requestVersion != _claimRequestVersion) return;
+    setState(() {
+      _claim = fresh;
+      _counterpartWhatsapp = fresh.counterpartWhatsapp;
+    });
   }
 
   Future<void> _openWhatsApp(String title, String? code) async {
