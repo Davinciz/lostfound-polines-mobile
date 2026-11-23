@@ -1,0 +1,254 @@
+import 'package:flutter/material.dart';
+
+import '../utils/app_colors.dart';
+import '../utils/time_ago.dart';
+
+/// A short entrance that also respects the system's reduced-motion setting.
+class Reveal extends StatelessWidget {
+  final Widget child;
+  const Reveal({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 360),
+    curve: Curves.easeOutCubic,
+    builder: (_, value, child) => Opacity(
+      opacity: value,
+      child: Transform.translate(
+        offset: Offset(0, 12 * (1 - value)),
+        child: child,
+      ),
+    ),
+    child: child,
+  );
+}
+
+class ReportKindBadge extends StatelessWidget {
+  final bool isLost;
+  const ReportKindBadge({super.key, required this.isLost});
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+    decoration: BoxDecoration(
+      color: AppColors.accentYellow,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      isLost ? 'Hilang' : 'Ditemukan',
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: AppColors.primary,
+      ),
+    ),
+  );
+}
+
+/// Data comes from the existing report response, including the original photo.
+class FeedReportCard extends StatelessWidget {
+  final String title;
+  final bool isLost;
+  final bool featured;
+  final String? photoUrl;
+  final String? location;
+  final DateTime createdAt;
+  final VoidCallback onTap;
+  const FeedReportCard({
+    super.key,
+    required this.title,
+    required this.isLost,
+    required this.createdAt,
+    required this.onTap,
+    this.featured = false,
+    this.photoUrl,
+    this.location,
+  });
+
+  Widget _photo() => ClipRRect(
+    borderRadius: BorderRadius.circular(16),
+    child: SizedBox(
+      height: 84,
+      width: double.infinity,
+      child: photoUrl != null && photoUrl!.isNotEmpty
+          ? Image.network(
+              photoUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _placeholder(),
+            )
+          : _placeholder(),
+    ),
+  );
+  Widget _placeholder() => const ColoredBox(
+    color: AppColors.photoPlaceholder,
+    child: Center(
+      child: Icon(Icons.image_outlined, color: AppColors.textSecondary),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: featured ? AppColors.primary : AppColors.surface,
+    borderRadius: BorderRadius.circular(featured ? 28 : 24),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.all(featured ? 20 : 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (featured) ...[
+              Row(
+                children: [
+                  ReportKindBadge(isLost: isLost),
+                  const Spacer(),
+                  if (photoUrl != null && photoUrl!.isNotEmpty)
+                    SizedBox(width: 84, child: _photo()),
+                ],
+              ),
+              const SizedBox(height: 24),
+            ] else ...[
+              _photo(),
+              const SizedBox(height: 6),
+              Text(
+                isLost ? 'Hilang' : 'Ditemukan',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isLost ? AppColors.labelLost : AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: featured ? 22 : 16,
+                          height: 1.28,
+                          fontWeight: FontWeight.bold,
+                          color: featured
+                              ? AppColors.onPrimary
+                              : AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${location?.trim().isNotEmpty == true ? location : 'Lokasi tidak diketahui'} · ${timeAgo(createdAt)}',
+                        style: TextStyle(
+                          fontSize: featured ? 13 : 12,
+                          color: featured
+                              ? AppColors.textOnInk
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (featured) ...[
+                  const SizedBox(width: 12),
+                  const CircleAvatar(
+                    radius: 22,
+                    backgroundColor: AppColors.accentYellow,
+                    child: Icon(Icons.arrow_outward, color: AppColors.primary),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Five equally sized hit targets; reporting stays an action, not a route.
+class AppBottomNav extends StatelessWidget {
+  final int selectedIndex;
+  final int unreadCount;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onReport;
+  const AppBottomNav({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.onReport,
+    this.unreadCount = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    minimum: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+    child: Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: 68,
+        child: Row(
+          children: [
+            _slot(context, 0, Icons.home_outlined, 'Beranda'),
+            _slot(context, 1, Icons.search, 'Cari'),
+            Expanded(
+              child: Center(
+                child: IconButton.filled(
+                  tooltip: 'Buat laporan',
+                  onPressed: onReport,
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.accentYellow,
+                    foregroundColor: AppColors.primary,
+                    fixedSize: const Size(56, 56),
+                  ),
+                  icon: const Icon(Icons.add, size: 28),
+                ),
+              ),
+            ),
+            _slot(context, 2, Icons.chat_bubble_outline, 'Chat'),
+            _slot(context, 3, Icons.person_outline, 'Profil'),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _slot(BuildContext context, int index, IconData icon, String label) =>
+      Expanded(
+        child: Center(
+          child: Semantics(
+            selected: selectedIndex == index,
+            child: IconButton(
+              tooltip: label,
+              onPressed: () => onSelect(index),
+              style: IconButton.styleFrom(
+                fixedSize: const Size(44, 44),
+                backgroundColor: selectedIndex == index
+                    ? AppColors.primary
+                    : AppColors.surface,
+                foregroundColor: selectedIndex == index
+                    ? AppColors.onPrimary
+                    : AppColors.navInactive,
+              ),
+              icon: Badge(
+                isLabelVisible: index == 2 && unreadCount > 0,
+                label: Text(
+                  unreadCount > 99 ? '99+' : '$unreadCount',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                backgroundColor: AppColors.accentYellow,
+                textColor: AppColors.primary,
+                child: Icon(icon, size: 24),
+              ),
+            ),
+          ),
+        ),
+      );
+}

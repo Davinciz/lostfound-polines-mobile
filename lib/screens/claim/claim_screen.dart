@@ -6,39 +6,43 @@ import '../../api/api_client.dart';
 import '../../models/claim.dart';
 import '../../models/lost_report.dart';
 import '../../models/found_report.dart';
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
-import '../auth/auth_provider.dart';
-import '../laporan/lost_report_form_screen.dart';
 
 class ClaimScreen extends StatefulWidget {
-  final FoundReport foundReport;
+  final FoundReport? foundReport;
+  final LostReport? lostReport;
 
-  const ClaimScreen({
-    super.key,
-    required this.foundReport,
-  });
+  const ClaimScreen.forFoundReport(this.foundReport, {super.key})
+      : lostReport = null,
+        assert(foundReport != null);
+
+  const ClaimScreen.forLostReport(this.lostReport, {super.key})
+      : foundReport = null,
+        assert(lostReport != null);
 
   @override
   State<ClaimScreen> createState() => _ClaimScreenState();
 }
 
 class _ClaimScreenState extends State<ClaimScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient;
 
   final _formKey = GlobalKey<FormState>();
   final _reasonController = TextEditingController();
   bool _isSubmitting = false;
-  bool _isLoadingLost = true;
+  bool _linkOwnReport = false;
+  bool _isLoadingOwn = false;
   String? _loadError;
-  List<LostReport> _myLostReports = [];
-  LostReport? _selectedLostReport;
+  List<dynamic> _myReports = [];
+  dynamic _selectedReport;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _loadMyLostReports();
+    _apiClient = context.read<ApiClient>();
   }
 
   @override
@@ -47,67 +51,72 @@ class _ClaimScreenState extends State<ClaimScreen> {
     super.dispose();
   }
 
-  // Endpoint: GET /lost-reports?status=pending (tidak ada endpoint "laporan saya").
-  // Filter di sisi Flutter berdasarkan reporterId == id user yang sedang login.
-  Future<void> _loadMyLostReports() async {
+  Future<void> _loadMyReports() async {
     setState(() {
-      _isLoadingLost = true;
+      _isLoadingOwn = true;
       _loadError = null;
     });
 
     try {
-      final authProvider = context.read<AuthProvider>();
-      final userId = authProvider.user?.id ?? '';
-
-      final response = await _apiClient.getLostReports(status: 'pending');
-      final mine = response.data.where((r) => r.reporterId == userId).toList();
+      final all = <dynamic>[];
+      var page = 1;
+      if (widget.foundReport != null) {
+        // Target = temuan, laporan sendiri = hilang
+        while (true) {
+          final response = await _apiClient.getLostReports(
+            mine: true,
+            status: 'pending',
+            page: page,
+            perPage: 50,
+          );
+          all.addAll(response.data);
+          if (page >= response.lastPage) break;
+          page++;
+        }
+      } else {
+        // Target = hilang, laporan sendiri = temuan
+        while (true) {
+          final response = await _apiClient.getFoundReports(
+            mine: true,
+            status: 'pending',
+            page: page,
+            perPage: 50,
+          );
+          all.addAll(response.data);
+          if (page >= response.lastPage) break;
+          page++;
+        }
+      }
 
       if (mounted) {
         setState(() {
-          _myLostReports = mine;
-          _isLoadingLost = false;
+          _myReports = all;
+          _isLoadingOwn = false;
         });
       }
     } on DioException catch (e) {
       if (mounted) {
         setState(() {
-          _loadError = _extractDioMessage(e);
-          _isLoadingLost = false;
+          _loadError = apiErrorMessage(e);
+          _isLoadingOwn = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _loadError = 'Gagal memuat laporan hilang. Silakan coba lagi.';
-          _isLoadingLost = false;
+          _loadError = 'Gagal memuat laporan. Silakan coba lagi.';
+          _isLoadingOwn = false;
         });
       }
     }
   }
 
-  String _extractDioMessage(DioException e) {
-    final data = e.response?.data;
-    if (data is Map) {
-      final message = data['message'];
-      if (message is String && message.isNotEmpty) {
-        return message;
-      }
-      // Laravel validation errors: data['errors'] adalah Map<String, List>
-      final errors = data['errors'];
-      if (errors is Map) {
-        for (final v in errors.values) {
-          if (v is List && v.isNotEmpty) {
-            return v.first.toString();
-          }
-        }
-      }
-    }
-    return e.message ?? 'Terjadi kesalahan jaringan. Silakan coba lagi.';
-  }
-
   Future<void> _submitClaim() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_selectedLostReport == null) return;
+    if (_linkOwnReport && _selectedReport == null) {
+      setState(() => _error = 'Pilih laporan atau matikan tautan laporan sendiri');
+      return;
+    }
 
     setState(() {
       _isSubmitting = true;
@@ -116,8 +125,16 @@ class _ClaimScreenState extends State<ClaimScreen> {
 
     try {
       final claim = Claim(
-        lostReportId: _selectedLostReport!.id,
-        foundReportId: widget.foundReport.id,
+        lostReportId: widget.foundReport != null
+            ? (_linkOwnReport && _selectedReport is LostReport
+                ? _selectedReport.id
+                : null)
+            : widget.lostReport!.id,
+        foundReportId: widget.foundReport != null
+            ? widget.foundReport!.id
+            : (_linkOwnReport && _selectedReport is FoundReport
+                ? _selectedReport.id
+                : null),
         reason: _reasonController.text.trim(),
         status: ClaimStatus.pending,
       );
@@ -129,7 +146,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
         Navigator.of(context).pop(true);
       }
     } on DioException catch (e) {
-      final msg = _extractDioMessage(e);
+      final msg = apiErrorMessage(e);
       if (mounted) {
         setState(() => _error = msg);
         AppSnackBar.error(context, msg);
@@ -149,58 +166,62 @@ class _ClaimScreenState extends State<ClaimScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasPendingLost = _myLostReports.isNotEmpty;
+    final targetReport = widget.foundReport ?? widget.lostReport;
+    final isTargetFound = widget.foundReport != null;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Ajukan Claim'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
+      appBar: AppBar(title: const Text('Ajukan Claim')),
+      body: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Kartu Barang Ditemukan
-              _buildFoundReportCard(context),
-              const SizedBox(height: 16),
-
-              // Pilih Laporan Hilang
-              const Text(
-                'Laporan Hilang Anda',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _buildLostReportSelector(context, hasPendingLost),
+              _buildTargetCard(context, targetReport!, isTargetFound),
               const SizedBox(height: 24),
-
-              // Alasan
-              const Text(
-                'Alasan Claim',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Jelaskan mengapa Anda mengklaim barang ini sebagai milik Anda',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Tautkan laporan ${isTargetFound ? 'hilang' : 'temuan'} milikku (opsional)',
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
+                  ),
+                  Switch(
+                    value: _linkOwnReport,
+                    onChanged: (v) {
+                      setState(() {
+                        _linkOwnReport = v;
+                        if (v && _myReports.isEmpty && !_isLoadingOwn) {
+                          _loadMyReports();
+                        }
+                        if (!v) {
+                          _selectedReport = null;
+                          _loadError = null;
+                        }
+                      });
+                    },
+                  ),
+                ],
+              ),
+              if (_linkOwnReport) ...[
+                const SizedBox(height: 8),
+                _buildOwnReportSelector(context),
+              ],
+              const SizedBox(height: 24),
+              Text(
+                'Jelaskan ciri khusus/alasan klaim',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _reasonController,
                 decoration: const InputDecoration(
-                  hintText: 'Contoh: Barang ini memiliki karakteristik yang sama...',
-                  prefixIcon: Icon(Icons.notes),
+                  hintText:
+                      'Contoh: Ada goresan di sudut kanan dan stiker di belakang...',
                 ),
-                maxLines: 4,
+                maxLines: 5,
                 maxLength: 1000,
                 validator: (value) {
                   final v = value?.trim() ?? '';
@@ -214,21 +235,38 @@ class _ClaimScreenState extends State<ClaimScreen> {
                 },
               ),
               if (_error != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 Text(
                   _error!,
-                  style: const TextStyle(color: AppColors.rejected),
+                  style: const TextStyle(color: AppColors.danger),
                 ),
               ],
-              const SizedBox(height: 32),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               LoadingButton(
-                text: 'Kirim Claim',
+                text: 'Kirim Pengajuan Claim',
                 onPressed: _isSubmitting ? () {} : _submitClaim,
                 isLoading: _isSubmitting,
-                disabled: _isSubmitting ||
-                    _isLoadingLost ||
-                    _loadError != null ||
-                    !hasPendingLost,
+                disabled: _isSubmitting,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Setelah diajukan, ruang chat dengan '
+                '${isTargetFound ? 'penemu' : 'pemilik'} terbuka otomatis di tab Chat.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
@@ -237,64 +275,72 @@ class _ClaimScreenState extends State<ClaimScreen> {
     );
   }
 
-  Widget _buildFoundReportCard(BuildContext context) {
-    final report = widget.foundReport;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+  Widget _buildTargetCard(BuildContext context, dynamic report, bool isFound) {
+    final title = isFound
+        ? (report as FoundReport).title
+        : (report as LostReport).title;
+    final code = isFound ? report.code : (report as LostReport).code;
+    final photoUrls =
+        isFound ? report.photoUrls : (report as LostReport).photoUrls;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.neutralSoft,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: photoUrls.isNotEmpty
+                  ? Image.network(
+                      photoUrls.first,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const _PhotoFallback(),
+                    )
+                  : const _PhotoFallback(),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.looks_two, color: AppColors.primaryLight),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Barang Ditemukan',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                      ),
-                      Text(
-                        report.title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
+                Text(
+                  isFound ? 'Barang ditemukan' : 'Barang hilang',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
+                const SizedBox(height: 2),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                if (code != null && code.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    code,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                  ),
+                ],
               ],
             ),
-            if (report.photoUrls.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  report.photoUrls.first,
-                  height: 120,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      height: 120,
-                      color: Colors.grey.shade200,
-                      child: const Icon(Icons.image_not_supported),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildLostReportSelector(BuildContext context, bool hasPendingLost) {
-    if (_isLoadingLost) {
+  Widget _buildOwnReportSelector(BuildContext context) {
+    if (_isLoadingOwn) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
         child: Center(
@@ -305,14 +351,15 @@ class _ClaimScreenState extends State<ClaimScreen> {
 
     if (_loadError != null) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             _loadError!,
-            style: const TextStyle(color: AppColors.rejected),
+            style: const TextStyle(color: AppColors.danger),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: _loadMyLostReports,
+            onPressed: _loadMyReports,
             icon: const Icon(Icons.refresh),
             label: const Text('Coba Lagi'),
           ),
@@ -320,131 +367,83 @@ class _ClaimScreenState extends State<ClaimScreen> {
       );
     }
 
-    if (!hasPendingLost) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.pending.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.pending.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline, color: AppColors.pending),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Anda harus membuat laporan hilang terlebih dahulu',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const LostReportFormScreen(),
-                ),
-              );
-            },
-            icon: const Icon(Icons.add),
-            label: const Text('Buat Laporan Hilang'),
-          ),
-        ],
+    if (_myReports.isEmpty) {
+      return Text(
+        'Kamu belum punya laporan ${widget.foundReport != null ? 'hilang' : 'temuan'} berstatus pending.',
+        style: Theme.of(context).textTheme.bodySmall,
       );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButtonFormField<LostReport>(
-          decoration: const InputDecoration(
-            hintText: 'Pilih Laporan Hilang Anda',
-            prefixIcon: Icon(Icons.search_off),
+        DropdownButtonFormField<dynamic>(
+          initialValue: _selectedReport,
+          decoration: InputDecoration(
+            hintText:
+                'Pilih laporan ${widget.foundReport != null ? 'hilang' : 'temuan'}',
           ),
-          initialValue: _selectedLostReport,
-          items: _myLostReports.map((r) {
-            final dateStr = DateFormat('dd MMM yyyy').format(r.lostDate);
-            return DropdownMenuItem<LostReport>(
+          items: _myReports.map((r) {
+            final title = r is LostReport ? r.title : (r as FoundReport).title;
+            final date = r is LostReport ? r.lostDate : (r as FoundReport).foundDate;
+            final dateStr = DateFormat('dd MMM yyyy').format(date);
+            return DropdownMenuItem<dynamic>(
               value: r,
-              child: Text('${r.title} • ${r.id} ($dateStr)'),
+              child: Text(
+                '$title • $dateStr',
+                overflow: TextOverflow.ellipsis,
+              ),
             );
           }).toList(),
           onChanged: (v) {
-            setState(() => _selectedLostReport = v);
+            setState(() => _selectedReport = v);
           },
           validator: (value) {
-            if (value == null) {
-              return 'Wajib pilih laporan hilang';
+            if (_linkOwnReport && value == null) {
+              return 'Wajib pilih laporan atau matikan tautan';
             }
             return null;
           },
         ),
-        if (_selectedLostReport != null) ...[
+        if (_selectedReport != null) ...[
           const SizedBox(height: 12),
-          _buildSelectedLostCard(context),
+          _buildSelectedCard(context),
         ],
       ],
     );
   }
 
-  Widget _buildSelectedLostCard(BuildContext context) {
-    final r = _selectedLostReport!;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.looks_one, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Barang Hilang',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                      ),
-                      Text(
-                        r.title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (r.photoUrls.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  r.photoUrls.first,
-                  height: 120,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      height: 120,
-                      color: Colors.grey.shade200,
-                      child: const Icon(Icons.image_not_supported),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ],
+  Widget _buildSelectedCard(BuildContext context) {
+    final title = _selectedReport is LostReport
+        ? (_selectedReport as LostReport).title
+        : (_selectedReport as FoundReport).title;
+    final date = _selectedReport is LostReport
+        ? (_selectedReport as LostReport).lostDate
+        : (_selectedReport as FoundReport).foundDate;
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.check_circle, color: AppColors.success),
+      title: Text(title),
+      subtitle: Text(
+        DateFormat('dd MMM yyyy').format(date),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    );
+  }
+}
+
+class _PhotoFallback extends StatelessWidget {
+  const _PhotoFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.surface,
+      child: const Center(
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          color: AppColors.textSecondary,
         ),
       ),
     );

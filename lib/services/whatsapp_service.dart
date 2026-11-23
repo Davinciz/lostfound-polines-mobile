@@ -1,24 +1,28 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../utils/widgets.dart';
+
 class WhatsAppService {
-  static String generateChatLink(String phoneNumber, String message) {
+  static Future<void> openWhatsApp({
+    required BuildContext context,
+    required String phoneNumber,
+    required String message,
+  }) async {
     final encodedMessage = Uri.encodeComponent(message);
-    return 'https://wa.me/$phoneNumber?text=$encodedMessage';
-  }
-
-  /// Generate WhatsApp link to send to found report owner
-  static String generateClaimChatLink({
-    required String ownerPhone,
-    required String lostTitle,
-    required String foundTitle,
-  }) {
-    final message = 'Halo! Saya mengajukan claim untuk barang "$lostTitle" '
-        'yang menurut saya cocok dengan "$foundTitle" yang Anda temukan. '
-        'Mohon konfirmasi apakah ini barang milik Anda.';
-    return generateChatLink(ownerPhone, message);
-  }
-
-  /// Check if WhatsApp is installed
-  static Future<bool> isWhatsAppInstalled() async {
-    // This would be implemented with url_launcher's canLaunch
-    return true; // Placeholder - actual check requires platform-specific code
+    final uri = Uri.parse('https://wa.me/$phoneNumber?text=$encodedMessage');
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        AppSnackBar.error(context, 'Tidak bisa membuka WhatsApp');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        AppSnackBar.error(context, 'Tidak bisa membuka WhatsApp');
+      }
+    }
   }
 }

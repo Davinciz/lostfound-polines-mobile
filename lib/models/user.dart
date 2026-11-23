@@ -49,6 +49,20 @@ class User {
     };
   }
 
+  User copyWith({bool? waVisible}) {
+    return User(
+      id: id,
+      nim: nim,
+      name: name,
+      email: email,
+      role: role,
+      fcmToken: fcmToken,
+      profileImageUrl: profileImageUrl,
+      whatsapp: whatsapp,
+      waVisible: waVisible ?? this.waVisible,
+    );
+  }
+
   bool get isAdmin => role == 'admin';
   bool get isUser => role == 'user';
 }

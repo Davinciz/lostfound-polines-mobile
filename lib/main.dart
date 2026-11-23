@@ -1,19 +1,53 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:intl/date_symbol_data_local.dart';
+
 import 'api/api_client.dart';
 import 'screens/auth/auth_provider.dart';
-import 'screens/auth/auth_wrapper.dart';
+import 'screens/auth/auth_screen.dart';
+import 'services/chat_service.dart';
+import 'services/fcm_service.dart';
+import 'services/notification_router.dart';
 import 'utils/app_theme.dart';
+import 'screens/auth/intro_screen.dart';
+
+/// Global navigator key — dipakai AuthInterceptor untuk navigasi tanpa context.
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 // Top-level function untuk background FCM handler
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
-  print('Background FCM: ${message.notification?.title}');
+}
+
+/// Dipanggil AuthInterceptor saat token expired (401 non-login).
+/// Hapus user di AuthProvider, navigasi ke AuthScreen, tampilkan pesan.
+void _handleSessionExpired() {
+  final context = navigatorKey.currentContext;
+  if (context == null) return;
+
+  // Reset AuthProvider state
+  try {
+    context.read<AuthProvider>().forceLogout();
+  } catch (_) {}
+
+  // Navigasi ke AuthScreen, hapus seluruh stack
+  navigatorKey.currentState?.pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => const AuthScreen()),
+    (_) => false,
+  );
+
+  // Tampilkan pesan
+  ScaffoldMessenger.of(navigatorKey.currentContext!).showSnackBar(
+    const SnackBar(
+      content: Text('Sesi berakhir, silakan login lagi'),
+      duration: Duration(seconds: 3),
+    ),
+  );
 }
 
 void main() async {
@@ -29,13 +63,13 @@ void main() async {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   }
 
-  final apiClient = ApiClient();
+  final apiClient = ApiClient(onSessionExpired: _handleSessionExpired);
   runApp(CampusLostFoundApp(apiClient: apiClient));
 }
 
 class CampusLostFoundApp extends StatelessWidget {
   final ApiClient apiClient;
-  
+
   const CampusLostFoundApp({super.key, required this.apiClient});
 
   @override
@@ -46,12 +80,37 @@ class CampusLostFoundApp extends StatelessWidget {
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(apiClient),
         ),
+        Provider<ChatService>(
+          create: (_) => ChatService(apiClient),
+          dispose: (_, service) => service.dispose(),
+        ),
+        Provider<FcmService>(
+          lazy: false,
+          create: (context) {
+            final auth = context.read<AuthProvider>();
+            final fcmService = FcmService(
+              apiClient: apiClient,
+              auth: auth,
+              router: NotificationRouter(
+                navigatorKey: navigatorKey,
+                apiClient: apiClient,
+                auth: auth,
+              ),
+              enabled: Platform.isAndroid || Platform.isIOS,
+            );
+            auth.attachSessionLifecycle(fcmService);
+            return fcmService..initialize();
+          },
+          dispose: (_, service) => service.dispose(),
+        ),
       ],
       child: MaterialApp(
         title: 'Campus Lost & Found',
         debugShowCheckedModeBanner: false,
+        navigatorKey: navigatorKey,
+        navigatorObservers: [notificationRouteObserver],
         theme: AppTheme.lightTheme,
-        home: const AuthWrapper(),
+        home: const IntroScreen(),
       ),
     );
   }

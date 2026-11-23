@@ -35,9 +35,10 @@ class LocationService {
     return _location.onLocationChanged;
   }
 
-  Future<void> dispose() async {
-    await _location.changeSettings(
-      accuracy: LocationAccuracy.low,
-    );
+  void dispose() {
+    // ponytail: plugin location tidak boleh disentuh saat dispose — changeSettings
+    // trigger startRequestingLocation async yang daftarkan NMEA listener tanpa cek izin,
+    // crash SecurityException native kalau izin ditolak. Plugin hanya dipakai saat user
+    // tekan "Lokasi saya" (getCurrentLocation via requestPermission).
   }
 }

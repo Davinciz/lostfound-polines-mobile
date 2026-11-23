@@ -1,130 +1,378 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../../api/api_client.dart';
-import '../../models/lost_report.dart';
 import '../../models/found_report.dart';
+import '../../models/lost_report.dart';
+import '../../services/building_service.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
+import '../laporan/found_report_detail_screen.dart';
+import '../laporan/lost_report_detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
   @override
-  State<SearchScreen> createState() => _SearchScreenState();
+  State<SearchScreen> createState() => SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
-  final ApiClient _apiClient = ApiClient();
+class SearchScreenState extends State<SearchScreen> {
+  late final ApiClient _apiClient = context.read<ApiClient>();
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
   List<LostReport> _lostReports = [];
   List<FoundReport> _foundReports = [];
   bool _isLoading = false;
   bool _hasSearched = false;
 
+  SearchCriteria _filter = SearchCriteria();
+
+  /// Riwayat pencarian sesi ini saja (tidak dipersistensikan).
+  final List<String> _recent = [];
+
   @override
   void dispose() {
     _searchController.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
-  Future<void> _search() async {
-    if (_searchController.text.trim().isEmpty) return;
+  /// Dipanggil MainTab saat tab Cari dipilih — fokus hanya di situ,
+  /// bukan saat aplikasi dibuka di Beranda.
+  void focusSearch() {
+    if (!mounted || _focusNode.hasFocus) return;
+    _focusNode.requestFocus();
+  }
 
+  Future<void> _search() async {
+    final query = _searchController.text.trim();
+    // Pencarian boleh tanpa kata kunci asal ada filter aktif.
+    if (query.isEmpty && _filter.isEmpty) {
+      // Tidak ada kriteria sama sekali → kembali ke riwayat/empty state.
+      _focusNode.unfocus();
+      setState(() {
+        _hasSearched = false;
+        _lostReports = [];
+        _foundReports = [];
+      });
+      return;
+    }
+
+    _focusNode.unfocus();
     setState(() {
       _isLoading = true;
       _hasSearched = true;
+      if (query.isNotEmpty && !_recent.contains(query)) {
+        _recent.insert(0, query);
+        if (_recent.length > 6) _recent.removeLast();
+      }
     });
 
     try {
-      final response = await _apiClient.search(_searchController.text.trim());
+      // Filter kategori/gedung/tanggal diterapkan di klien karena
+      // endpoint hanya mendukung satu nilai kategori (lihat catatan GAP).
+      final lostRes = await _apiClient.getLostReports(
+        search: query.isEmpty ? null : query,
+        status: 'pending',
+      );
+      final foundRes = await _apiClient.getFoundReports(
+        search: query.isEmpty ? null : query,
+      );
+      if (!mounted) return;
       setState(() {
-        _lostReports = response.lostReports;
-        _foundReports = response.foundReports;
+        _lostReports = lostRes.data;
+        _foundReports = foundRes.data;
         _isLoading = false;
       });
     } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
+      if (!mounted) return;
+      setState(() => _isLoading = false);
       AppSnackBar.error(context, 'Gagal mencari: ${e.toString()}');
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Cari Barang'),
+  void _clear() {
+    _searchController.clear();
+    _focusNode.requestFocus();
+    setState(() {
+      _hasSearched = false;
+      _lostReports = [];
+      _foundReports = [];
+    });
+  }
+
+  List<LostReport> get _filteredLost => !_filter.allowsLost
+      ? const []
+      : _lostReports
+            .where(
+              (r) =>
+                  r.status.toJson() == 'pending' &&
+                  _filter.matches(
+                    category: r.category,
+                    status: r.status.toJson(),
+                    buildingId: r.buildingId,
+                    date: r.lostDate,
+                  ),
+            )
+            .toList();
+
+  List<FoundReport> get _filteredFound => !_filter.allowsFound
+      ? const []
+      : _foundReports
+            .where(
+              (r) =>
+                  r.status.toJson() == 'pending' &&
+                  _filter.matches(
+                    category: r.category,
+                    status: r.status.toJson(),
+                    buildingId: r.buildingId,
+                    date: r.foundDate,
+                  ),
+            )
+            .toList();
+
+  Future<void> _openFilterSheet() async {
+    final draft = SearchCriteria(
+      jenis: _filter.jenis,
+      categories: {..._filter.categories},
+      buildingId: _filter.buildingId,
+      dateRange: _filter.dateRange,
+    );
+
+    List<dynamic> buildings = [];
+    try {
+      buildings = await BuildingService(_apiClient.dio).getBuildings();
+    } catch (_) {
+      // Dropdown gedung disembunyikan bila master data gagal dimuat.
+    }
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Cari berdasarkan judul...',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _hasSearched = false;
-                                  _lostReports = [];
-                                  _foundReports = [];
-                                });
-                              },
-                            )
-                          : null,
+                Text('Filter', style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: 16),
+                _sheetLabel(ctx, 'Jenis'),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    FilterChipPill(
+                      label: 'Semua',
+                      selected: draft.jenis == null,
+                      onTap: () => setSheet(() => draft.jenis = null),
                     ),
-                    onSubmitted: (_) => _search(),
+                    FilterChipPill(
+                      label: 'Hilang',
+                      selected: draft.jenis == 'hilang',
+                      onTap: () => setSheet(() => draft.jenis = 'hilang'),
+                    ),
+                    FilterChipPill(
+                      label: 'Ditemukan',
+                      selected: draft.jenis == 'ditemukan',
+                      onTap: () => setSheet(() => draft.jenis = 'ditemukan'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _sheetLabel(ctx, 'Kategori'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final key in AppColors.categoryLabels.keys)
+                      _SheetCategoryChip(
+                        label: AppColors.categoryLabels[key]!,
+                        selected: draft.categories.contains(key),
+                        onTap: () => setSheet(() {
+                          if (!draft.categories.remove(key)) {
+                            draft.categories.add(key);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+                if (buildings.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _sheetLabel(ctx, 'Gedung'),
+                  DropdownButtonFormField<String?>(
+                    initialValue: draft.buildingId,
+                    decoration: const InputDecoration(hintText: 'Pilih gedung'),
+                    items: [
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('Semua gedung'),
+                      ),
+                      for (final b in buildings)
+                        DropdownMenuItem(
+                          value: b.id as String,
+                          child: Text(b.name as String),
+                        ),
+                    ],
+                    onChanged: (v) => setSheet(() => draft.buildingId = v),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                _sheetLabel(ctx, 'Rentang Tanggal'),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDateRangePicker(
+                      context: ctx,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now(),
+                    );
+                    if (picked != null) {
+                      setSheet(() => draft.dateRange = picked);
+                    }
+                  },
+                  icon: const Icon(Icons.date_range_outlined),
+                  label: Text(
+                    draft.dateRange == null
+                        ? 'Pilih rentang'
+                        : '${draft.dateRange!.start.toLocal().toString().substring(0, 10)} – ${draft.dateRange!.end.toLocal().toString().substring(0, 10)}',
                   ),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: _search,
-                  child: const Text('Cari'),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => setSheet(
+                          () => draft
+                            ..jenis = null
+                            ..categories = {}
+                            ..buildingId = null
+                            ..dateRange = null,
+                        ),
+                        child: const Text('Reset'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () {
+                          setState(() => _filter = draft);
+                          Navigator.pop(ctx);
+                          _search();
+                        },
+                        child: const Text('Terapkan Filter'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          Expanded(
-            child: _buildResults(),
-          ),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sheetLabel(BuildContext ctx, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(text, style: Theme.of(ctx).textTheme.titleMedium),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      focusNode: _focusNode,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Cari berdasarkan judul...',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: _clear,
+                              )
+                            : null,
+                      ),
+                      onSubmitted: (_) => _search(),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Filter',
+                    onPressed: _openFilterSheet,
+                    icon: Icon(
+                      Icons.tune,
+                      color: _filter.isEmpty
+                          ? AppColors.text
+                          : AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: _buildResults()),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildResults() {
     if (!_hasSearched) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.search,
-              size: 64,
-              color: Colors.grey.shade400,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Cari barang hilang atau ditemukan',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Masukkan kata kunci seperti judul barang',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-            ),
-          ],
-        ),
+      if (_recent.isEmpty) {
+        return const EmptyState(
+          icon: Icons.search,
+          title: 'Cari barang hilang atau ditemukan',
+          message: 'Masukkan kata kunci seperti judul barang',
+        );
+      }
+
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Pencarian Terakhir',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final q in _recent)
+                ActionChip(
+                  label: Text(q),
+                  onPressed: () {
+                    _searchController.text = q;
+                    _search();
+                  },
+                ),
+            ],
+          ),
+        ],
       );
     }
 
@@ -134,147 +382,100 @@ class _SearchScreenState extends State<SearchScreen> {
       );
     }
 
-    if (_lostReports.isEmpty && _foundReports.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.search_off,
-              size: 64,
-              color: Colors.grey.shade400,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Tidak ditemukan hasil',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Coba kata kunci lain',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-            ),
-          ],
-        ),
+    final lost = _filteredLost;
+    final found = _filteredFound;
+
+    if (lost.isEmpty && found.isEmpty) {
+      return const EmptyState(
+        icon: Icons.search_off,
+        title: 'Tidak ditemukan hasil untuk pencarian ini',
+        message: 'Coba kata kunci atau filter lain',
       );
     }
 
-    return SingleChildScrollView(
+    return ListView(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_lostReports.isNotEmpty) ...[
-            Text(
-              'Barang Hilang (${ _lostReports.length})',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.primary,
+      children: [
+        if (lost.isNotEmpty) ...[
+          SectionHeader(title: 'Barang Hilang (${lost.length})'),
+          for (final r in lost)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ReportCard(
+                title: r.title,
+                isLost: true,
+                status: r.status,
+                locationName: r.locationName,
+                createdAt: r.createdAt,
+                photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
+                code: r.code,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LostReportDetailScreen(report: r),
                   ),
+                ),
+              ),
             ),
-            const SizedBox(height: 8),
-            ..._lostReports.map((report) => _SearchResultCard(
-                  report: report,
-                  type: 'hilang',
-                  onTap: () {
-                    // Navigate to detail
-                  },
-                )),
-            const SizedBox(height: 24),
-          ],
-          if (_foundReports.isNotEmpty) ...[
-            Text(
-              'Barang Ditemukan (${ _foundReports.length})',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.primaryLight,
-                  ),
-            ),
-            const SizedBox(height: 8),
-            ..._foundReports.map((report) => _SearchResultCard(
-                  report: report,
-                  type: 'ditemukan',
-                  onTap: () {
-                    // Navigate to detail
-                  },
-                )),
-          ],
+          const SizedBox(height: 8),
         ],
-      ),
+        if (found.isNotEmpty) ...[
+          SectionHeader(title: 'Barang Ditemukan (${found.length})'),
+          for (final r in found)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ReportCard(
+                title: r.title,
+                isLost: false,
+                status: r.status,
+                locationName: r.locationName,
+                createdAt: r.createdAt,
+                photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
+                code: r.code,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => FoundReportDetailScreen(report: r),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ],
     );
   }
 }
 
-class _SearchResultCard extends StatelessWidget {
-  final dynamic report; // Accepts LostReport or FoundReport
-  final String type;
+/// Chip kategori di dalam bottom-sheet filter (aktif = primary-soft, teks hitam).
+class _SheetCategoryChip extends StatelessWidget {
+  final String label;
+  final bool selected;
   final VoidCallback onTap;
 
-  const _SearchResultCard({
-    required this.report,
-    required this.type,
+  const _SheetCategoryChip({
+    required this.label,
+    required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (report.photoUrls.isNotEmpty)
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Image.network(
-                  report.photoUrls.first,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey.shade200,
-                      child: const Icon(Icons.image_not_supported),
-                    );
-                  },
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        type == 'hilang' ? Icons.looks_one : Icons.looks_two,
-                        size: 20,
-                        color: type == 'hilang' ? AppColors.primary : AppColors.primaryLight,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          report.title,
-                          style: Theme.of(context).textTheme.titleMedium,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      StatusBadge(status: report.status),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    type == 'hilang' ? 'Barang Hilang' : 'Barang Ditemukan',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primarySoft : AppColors.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AppColors.accentYellow : AppColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.text,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
         ),
       ),
     );

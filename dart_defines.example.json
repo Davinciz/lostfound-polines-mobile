@@ -1,0 +1,4 @@
+{
+  "API_BASE_URL": "https://campus.example.invalid/api",
+  "GOOGLE_SERVER_CLIENT_ID": "YOUR_WEB_OAUTH_CLIENT_ID"
+}

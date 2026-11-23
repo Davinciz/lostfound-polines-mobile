@@ -44,11 +44,15 @@ enum ClaimStatus {
 
 class Claim {
   final String id;
-  final String lostReportId;
-  final String foundReportId;
+  final String? lostReportId;
+  final String? foundReportId;
   final String claimantId;
   final ClaimStatus status;
   final String reason;
+  final DateTime? acceptedAt;
+  final String? closedReason;
+  final String? counterpartWhatsapp;
+  final String? closedBy;
   final String? adminNote;
   final String? proofOfTransferPhotoUrl;
   final DateTime? transferredAt;
@@ -61,11 +65,15 @@ class Claim {
 
   Claim({
     this.id = '',
-    required this.lostReportId,
-    required this.foundReportId,
+    this.lostReportId,
+    this.foundReportId,
     this.claimantId = '',
     required this.status,
     required this.reason,
+    this.acceptedAt,
+    this.closedReason,
+    this.counterpartWhatsapp,
+    this.closedBy,
     this.adminNote,
     this.proofOfTransferPhotoUrl,
     this.transferredAt,
@@ -75,19 +83,30 @@ class Claim {
     this.claimant,
     DateTime? createdAt,
     DateTime? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? DateTime.now(),
+       updatedAt = updatedAt ?? DateTime.now();
 
   factory Claim.fromJson(Map<String, dynamic> json) {
     return Claim(
       id: json['id'] as String? ?? '',
-      lostReportId: json['lost_report_id'] as String? ?? '',
-      foundReportId: json['found_report_id'] as String? ?? '',
+      lostReportId: json['lost_report_id'] as String?,
+      foundReportId: json['found_report_id'] as String?,
       claimantId: json['claimant_id'] as String? ?? '',
       status: json['status'] != null
           ? ClaimStatus.fromJson(json['status'] as String)
           : ClaimStatus.pending,
       reason: json['reason'] as String? ?? '',
+      acceptedAt: DateTime.tryParse(json['accepted_at']?.toString() ?? ''),
+      closedReason: json['closed_reason'] is String
+          ? json['closed_reason']
+          : null,
+      counterpartWhatsapp:
+          json['counterpart_whatsapp'] is String &&
+              RegExp(r'^628\d{8,11}$')
+                  .hasMatch(json['counterpart_whatsapp'] as String)
+          ? json['counterpart_whatsapp'] as String
+          : null,
+      closedBy: json['closed_by'] is String ? json['closed_by'] : null,
       adminNote: json['admin_note'] as String?,
       proofOfTransferPhotoUrl: json['proof_of_transfer_photo_url'] as String?,
       transferredAt: json['transferred_at'] != null
@@ -105,20 +124,45 @@ class Claim {
       claimant: json['claimant'] != null
           ? User.fromJson(json['claimant'] as Map<String, dynamic>)
           : null,
-      createdAt:
-          json['created_at'] != null ? DateTime.parse(json['created_at'] as String) : DateTime.now(),
-      updatedAt:
-          json['updated_at'] != null ? DateTime.parse(json['updated_at'] as String) : DateTime.now(),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'] as String)
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'] as String)
+          : DateTime.now(),
     );
   }
 
+  bool isClaimant(String? userId) =>
+      userId != null && userId.isNotEmpty && claimantId == userId;
+
+  bool get targetsFound =>
+      foundReport != null &&
+      foundReport!.reporterId.isNotEmpty &&
+      foundReport!.reporterId != claimantId;
+
+  String? get receiverId {
+    if (targetsFound) return foundReport!.reporterId;
+    final reporter = lostReport?.reporterId;
+    return reporter != null && reporter.isNotEmpty && reporter != claimantId
+        ? reporter
+        : null;
+  }
+
+  bool isReceiver(String? userId) =>
+      userId != null && userId.isNotEmpty && receiverId == userId;
+
+  // Admin's existing rejection endpoint writes only admin_note.
+  bool get rejectedByAdmin =>
+      status == ClaimStatus.rejected &&
+      closedReason == null &&
+      closedBy == null &&
+      adminNote?.trim().isNotEmpty == true;
+
   Map<String, dynamic> toJson() {
-    return {
-      'lost_report_id': lostReportId,
-      'found_report_id': foundReportId,
-      'claimant_id': claimantId,
-      'reason': reason,
-      'status': status.toJson(),
-    };
+    final map = <String, dynamic>{'reason': reason};
+    if (lostReportId != null) map['lost_report_id'] = lostReportId;
+    if (foundReportId != null) map['found_report_id'] = foundReportId;
+    return map;
   }
 }

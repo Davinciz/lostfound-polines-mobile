@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../api/api_client.dart';
+import '../../models/claim.dart';
+import '../../utils/app_colors.dart';
+import '../../utils/widgets.dart';
+import 'claim_detail_screen.dart';
+
+/// Claim Saya (Design.md §5.12).
+class MyClaimsScreen extends StatefulWidget {
+  const MyClaimsScreen({super.key});
+
+  @override
+  State<MyClaimsScreen> createState() => _MyClaimsScreenState();
+}
+
+class _MyClaimsScreenState extends State<MyClaimsScreen> {
+  late final ApiClient _apiClient = context.read<ApiClient>();
+  List<Claim> _claims = [];
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final response = await _apiClient.getClaims();
+      if (!mounted) return;
+      setState(() {
+        _claims = response.data;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal memuat claim. Silakan coba lagi.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Claim Saya')),
+      body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
+    if (_error != null) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          EmptyState(
+            icon: Icons.error_outline,
+            title: 'Gagal memuat',
+            message: _error,
+            action: OutlinedButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Coba Lagi'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_claims.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: const [
+          EmptyState(
+            icon: Icons.assignment_outlined,
+            title: 'Belum ada claim',
+            message: 'Claim yang kamu ajukan atau terima akan tampil di sini.',
+          ),
+        ],
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: _claims.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, i) => _ClaimCard(
+        claim: _claims[i],
+        onTap: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ClaimDetailScreen(claim: _claims[i]),
+            ),
+          );
+          if (mounted) _load();
+        },
+      ),
+    );
+  }
+}
+
+class _ClaimCard extends StatelessWidget {
+  final Claim claim;
+  final VoidCallback onTap;
+
+  const _ClaimCard({required this.claim, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final found = claim.foundReport;
+    final lost = claim.lostReport;
+    final photos = claim.targetsFound ? found?.photoUrls : lost?.photoUrls;
+    final photo = photos?.isNotEmpty == true ? photos!.first : null;
+    final title = (claim.targetsFound ? found?.title : lost?.title) ?? 'Barang';
+    final date = DateFormat('dd MMM yyyy')
+        .format(claim.createdAt ?? DateTime.now());
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: 56,
+                height: 56,
+                child: photo != null
+                    ? Image.network(
+                        photo,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const _PhotoFallback(),
+                      )
+                    : const _PhotoFallback(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(date, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            StatusBadge(status: claim.status, kind: StatusKind.claim),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PhotoFallback extends StatelessWidget {
+  const _PhotoFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.neutralSoft,
+      child: const Center(
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}

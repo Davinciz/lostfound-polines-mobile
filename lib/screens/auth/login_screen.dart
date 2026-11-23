@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
@@ -45,21 +47,26 @@ class _LoginScreenState extends State<LoginScreen> {
     } on DioException catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      
+
       final statusCode = e.response?.statusCode;
       final data = e.response?.data;
-      
+
       if (statusCode == 422) {
         AppSnackBar.error(
           context,
           'Gunakan akun Google @mhs.polines.ac.id, @dsn.polines.ac.id, atau @polines.ac.id',
         );
-      } else if (statusCode == 403 && data is Map && data['blocked_reason'] != null) {
+      } else if (statusCode == 403 &&
+          data is Map &&
+          data['blocked_reason'] != null) {
         AppSnackBar.error(context, 'Akun diblokir: ${data['blocked_reason']}');
       } else if (statusCode == 429) {
-        AppSnackBar.error(context, 'Terlalu banyak percobaan. Coba lagi nanti.');
+        AppSnackBar.error(
+          context,
+          'Terlalu banyak percobaan. Coba lagi nanti.',
+        );
       } else if (e.type == DioExceptionType.connectionTimeout ||
-                 e.type == DioExceptionType.receiveTimeout) {
+          e.type == DioExceptionType.receiveTimeout) {
         AppSnackBar.error(context, 'Koneksi timeout. Periksa jaringan Anda.');
       } else if (e.type == DioExceptionType.connectionError) {
         AppSnackBar.error(context, 'Tidak dapat terhubung ke server.');
@@ -78,30 +85,30 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Gunakan akun Google Polines',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
-        ),
-        const SizedBox(height: 24),
         ElevatedButton.icon(
           onPressed: _isLoading ? null : _signInWithGoogle,
           icon: _isLoading
               ? const SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.onPrimary,
+                  ),
                 )
-              : const Icon(Icons.login, color: Colors.white),
+              : SvgPicture.asset(
+                  'assets/images/logo/google-g.svg',
+                  width: 20,
+                  height: 20,
+                  semanticsLabel: 'Google',
+                ),
           label: Text(_isLoading ? 'Memproses...' : 'Masuk dengan Google'),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.onPrimary,
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(999),
             ),
           ),
         ),

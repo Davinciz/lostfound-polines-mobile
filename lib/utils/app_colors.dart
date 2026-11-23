@@ -1,37 +1,64 @@
 import 'package:flutter/material.dart';
 
+/// Design tokens — palet hitam-kuning (Design.md §2.1, light mode).
+///
+/// Nilai lama yang masih dipakai di kode dipertahankan sebagai alias ke token
+/// baru supaya tidak ada pemakaian yang putus; pemakaian baru sebaiknya memakai
+/// nama token di bawah.
 class AppColors {
-  // Primary colors from PRD
-  static const Color primary = Color(0xFF2563EB); // Biru
-  static const Color primaryLight = Color(0xFF3B82F6);
-  static const Color primaryDark = Color(0xFF1D4ED8);
+  // Brand / aksi utama
+  static const Color primary = Color(0xFF111111); // hitam
+  static const Color primaryDark = Color(0xFF000000);
+  static const Color primarySoft = Color(0xFFFFF3B0);
+  static const Color accentYellow = Color(0xFFF5C400);
 
-  // Status colors
-  static const Color returned = Color(0xFF10B981); // Hijau
-  static const Color pending = Color(0xFFF59E0B); // Oranye
-  static const Color claimed = Color(0xFFF59E0B); // Oranye
-  static const Color rejected = Color(0xFFEF4444); // Merah
-  static const Color withdrawn = Color(0xFF6B7280); // Abu
+  static const Color navInactive = Color(0xFF4A443A);
+  static const Color photoPlaceholder = Color(0xFFE9E1D0);
+  static const Color labelLost = Color(0xFFB4472F);
+  // Present in FigCraft; final approval of this token is pending.
+  static const Color textOnInk = Color(0xFFCFCABF);
 
-  // Text colors
-  static const Color textPrimary = Color(0xFF1F2937); // Abu gelap
-  static const Color textSecondary = Color(0xFF6B7280); // Abu
-  static const Color textLight = Color(0xFF9CA3AF); // Abu lebih terang
+  // Status semantik
+  static const Color success = Color(0xFF15803D);
+  static const Color successSoft = Color(0xFFEAF7EE);
+  static const Color warning = Color(0xFFC2560A);
+  static const Color warningSoft = Color(0xFFFFF1E6);
+  static const Color danger = Color(0xFFDC2626);
+  static const Color dangerSoft = Color(0xFFFDECEC);
+  static const Color neutral = Color(0xFF475467);
+  static const Color neutralSoft = Color(0xFFEEF0F3);
 
-  // Background
-  static const Color background = Color(0xFFF3F4F6);
+  // Dasar
+  static const Color bg = Color(0xFFF6F1E7);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color cardBackground = Color(0xFFFFFFFF);
+  static const Color text = Color(0xFF111111);
+  static const Color textSecondary = Color(0xFF5A5347);
+  static const Color border = Color(0xFFE5E5E5);
+  static const Color disabled = Color(0xFFD9D9D9);
+  static const Color onPrimary = Color(0xFFFFFFFF);
+  static const Color scrim = Color(0x73000000);
 
-  // Category colors
+  // ---- Alias untuk kompatibilitas kode lama ----
+  static const Color primaryLight = accentYellow;
+  static const Color returned = success;
+  static const Color pending = warning;
+  static const Color claimed = primary;
+  static const Color rejected = danger;
+  static const Color withdrawn = neutral;
+  static const Color textPrimary = text;
+  static const Color textLight = textSecondary;
+  static const Color background = bg;
+  static const Color cardBackground = surface;
+
+  /// Kategori tidak punya warna di Design.md (§2.5); chip kategori netral.
   static const Map<String, Color> categoryColors = {
-    'buku': Color(0xFF3B82F6),        // Biru
-    'elektronik': Color(0xFF8B5CF6),  // Ungu
-    'jaket_kemeja': Color(0xFFEC4899), // Pink
-    'dompet': Color(0xFFF59E0B),      // Oranye
-    'aksesoris': Color(0xFF10B981),   // Hijau
-    'alat_tulis': Color(0xFF6B7280),  // Abu
-    'lainnya': Color(0xFF6B7280),     // Abu
+    'buku': neutral,
+    'elektronik': neutral,
+    'jaket_kemeja': neutral,
+    'dompet': neutral,
+    'aksesoris': neutral,
+    'alat_tulis': neutral,
+    'lainnya': neutral,
   };
 
   // Category labels
@@ -45,14 +72,20 @@ class AppColors {
     'lainnya': 'Lainnya',
   };
 
-  // Status labels
-  static const Map<String, String> statusLabels = {
+  /// Label status laporan (Design.md §2.4).
+  static const Map<String, String> reportStatusLabels = {
     'pending': 'Pending',
     'claimed': 'Claimed',
     'returned': 'Returned',
     'closed': 'Closed',
-    'accepted': 'Accepted',
-    'rejected': 'Rejected',
-    'withdrawn': 'Withdrawn',
+  };
+
+  /// Label status claim (Design.md §2.4).
+  static const Map<String, String> claimStatusLabels = {
+    'pending': 'Menunggu',
+    'accepted': 'Diterima',
+    'returned': 'Diserahkan',
+    'rejected': 'Ditolak',
+    'withdrawn': 'Dibatalkan',
   };
 }

@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models/auth_response.dart';
@@ -8,18 +10,35 @@ import '../models/lost_report.dart';
 import '../models/found_report.dart';
 import '../models/claim.dart';
 import '../models/user.dart';
+import '../models/conversation.dart';
+import '../models/chat_message.dart';
 import '../utils/json_utils.dart';
 
+/// In-memory authorization snapshot; never included in diagnostics.
+class FcmAuth {
+  FcmAuth(this._token);
+
+  final String _token;
+}
+
+const _fixedFcmAuth = 'fixedFcmAuth';
+const _skipSessionExpiry = 'skipSessionExpiry';
+const _sensitiveFcm = 'sensitiveFcm';
+
 class ApiClient {
-  static const String baseUrl = 'https://campus.example.invalid/api';
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://campus.example.invalid/api',
+  );
 
   final Dio _dio;
   final FlutterSecureStorage _storage;
+  final VoidCallback? onSessionExpired;
 
   // Expose dio for services that need it (e.g., UploadService)
   Dio get dio => _dio;
 
-  ApiClient()
+  ApiClient({this.onSessionExpired})
     : _storage = const FlutterSecureStorage(),
       _dio = Dio(
         BaseOptions(
@@ -32,10 +51,20 @@ class ApiClient {
           },
         ),
       ) {
-    _dio.interceptors.add(AuthInterceptor(_storage));
-    _dio.interceptors.add(
-      LogInterceptor(requestBody: false, responseBody: true, error: true),
-    );
+    _dio.interceptors.add(AuthInterceptor(_storage, onSessionExpired));
+    if (kDebugMode) {
+      // ponytail: log network only in debug; never print request headers.
+      _dio.interceptors.add(
+        _AppLogInterceptor(
+          request: true,
+          requestHeader: false,
+          requestBody: false,
+          responseHeader: false,
+          responseBody: false,
+          error: true,
+        ),
+      );
+    }
   }
 
   // Auth
@@ -47,6 +76,8 @@ class ApiClient {
     final data = AuthResponse.fromJson(response.data);
     await _storage.write(key: 'auth_token', value: data.token);
     await _storage.write(key: 'user', value: jsonEncode(data.user.toJson()));
+    // Reset flag so parallel-401 guard works after next login
+    AuthInterceptor.resetLogoutFlag();
     return data;
   }
 
@@ -55,12 +86,56 @@ class ApiClient {
     return User.fromJson(response.data);
   }
 
-  Future<void> updateFcmToken(String fcmToken) async {
-    await _dio.put('/users/me/fcm-token', data: {'fcm_token': fcmToken});
+  Future<FcmAuth?> captureFcmAuth() async {
+    final token = await _storage.read(key: 'auth_token');
+    return token == null || token.isEmpty ? null : FcmAuth(token);
+  }
+
+  Options _fcmOptions(FcmAuth? auth, {bool cleanup = false}) => Options(
+    headers: auth == null ? null : {'Authorization': 'Bearer ${auth._token}'},
+    extra: {
+      _fixedFcmAuth: auth != null,
+      _skipSessionExpiry: cleanup,
+      _sensitiveFcm: true,
+    },
+  );
+
+  Future<void> updateFcmToken(
+    String fcmToken, {
+    FcmAuth? auth,
+    CancelToken? cancelToken,
+  }) async {
+    await _dio.put(
+      '/users/me/fcm-token',
+      data: {'fcm_token': fcmToken},
+      options: _fcmOptions(auth),
+      cancelToken: cancelToken,
+    );
+  }
+
+  Future<void> releaseFcmToken(
+    String fcmToken, {
+    required FcmAuth auth,
+    required CancelToken cancelToken,
+  }) async {
+    await _dio.delete<void>(
+      '/users/me/fcm-token',
+      data: {'fcm_token': fcmToken},
+      options: _fcmOptions(auth, cleanup: true),
+      cancelToken: cancelToken,
+    );
   }
 
   Future<void> updateWaVisibility(bool visible) async {
     await _dio.put('/users/me/wa-visibility', data: {'wa_visible': visible});
+  }
+
+  Future<User> updateWhatsApp(String? phoneNumber) async {
+    final response = await _dio.put(
+      '/users/me/whatsapp',
+      data: {'whatsapp': phoneNumber},
+    );
+    return User.fromJson(response.data);
   }
 
   // Lost Reports
@@ -165,10 +240,113 @@ class ApiClient {
     return Claim.fromJson(response.data);
   }
 
+  Future<Claim> acceptClaim(String id) async {
+    final response = await _dio.post('/claims/$id/accept');
+    return Claim.fromJson(response.data);
+  }
+
+  Future<Claim> rejectClaim(String id, String reason) async {
+    final response = await _dio.post(
+      '/claims/$id/reject',
+      data: {'reason': reason},
+    );
+    return Claim.fromJson(response.data);
+  }
+
+  Future<Claim> withdrawClaim(String id, String reason) async {
+    final response = await _dio.post(
+      '/claims/$id/withdraw',
+      data: {'reason': reason},
+    );
+    return Claim.fromJson(response.data);
+  }
+
+  Future<Claim> markTransferred(String id, File proofPhoto) async {
+    final response = await _dio.post(
+      '/claims/$id/mark-transferred',
+      data: FormData.fromMap({
+        '_method': 'PATCH',
+        'proof_photo': await MultipartFile.fromFile(proofPhoto.path),
+      }),
+      options: Options(contentType: 'multipart/form-data'),
+    );
+    return Claim.fromJson(response.data);
+  }
+
   // Search
   Future<SearchResponse> search(String query) async {
     final response = await _dio.get('/search', queryParameters: {'q': query});
     return SearchResponse.fromJson(response.data);
+  }
+
+  // Chat / Conversations
+  Future<Conversation> createConversation({
+    String? claimId,
+    String? otherUserId,
+    String? lostReportId,
+    String? foundReportId,
+    String? currentUserId,
+  }) async {
+    final data = <String, dynamic>{};
+    if (claimId != null) data['claim_id'] = claimId;
+    if (otherUserId != null) data['other_user_id'] = otherUserId;
+    if (lostReportId != null) data['lost_report_id'] = lostReportId;
+    if (foundReportId != null) data['found_report_id'] = foundReportId;
+
+    final response = await _dio.post('/conversations', data: data);
+    return Conversation.fromJson(response.data, currentUserId: currentUserId);
+  }
+
+  /// [archived] false → daftar normal; true → daftar arsip (`?archived=1`).
+  Future<List<Conversation>> getConversations({bool archived = false}) async {
+    final response = await _dio.get(
+      '/conversations',
+      queryParameters: archived ? {'archived': 1} : null,
+    );
+    return (response.data as List)
+        .map((e) => Conversation.fromJson(e))
+        .toList();
+  }
+
+  Future<void> archiveConversation(String id) async {
+    await _dio.patch('/conversations/$id/archive');
+  }
+
+  Future<void> unarchiveConversation(String id) async {
+    await _dio.patch('/conversations/$id/unarchive');
+  }
+
+  /// "Hapus untuk saya". Server membalas 409 bila claim terkait masih
+  /// pending/accepted — biarkan DioException naik ke pemanggil.
+  Future<void> deleteConversation(String id) async {
+    await _dio.delete('/conversations/$id');
+  }
+
+  Future<List<ChatMessage>> getMessages(
+    String conversationId, {
+    int limit = 50,
+    String? beforeId,
+  }) async {
+    final params = <String, dynamic>{'limit': limit};
+    if (beforeId != null) params['before_id'] = beforeId;
+
+    final response = await _dio.get(
+      '/conversations/$conversationId/messages',
+      queryParameters: params,
+    );
+    return (response.data as List).map((e) => ChatMessage.fromJson(e)).toList();
+  }
+
+  Future<ChatMessage> sendMessage(String conversationId, String message) async {
+    final response = await _dio.post(
+      '/conversations/$conversationId/messages',
+      data: {'message': message},
+    );
+    return ChatMessage.fromJson(response.data);
+  }
+
+  Future<void> markMessageRead(String messageId) async {
+    await _dio.patch('/messages/$messageId/read');
   }
 
   // Logout
@@ -188,23 +366,103 @@ class ApiClient {
     if (userJson == null) return null;
     return User.fromJson(jsonDecode(userJson));
   }
+
+  Future<void> saveCachedUser(User user) async {
+    await _storage.write(key: 'user', value: jsonEncode(user.toJson()));
+  }
 }
 
 class AuthInterceptor extends Interceptor {
   final FlutterSecureStorage _storage;
+  final VoidCallback? _onSessionExpired;
 
-  AuthInterceptor(this._storage);
+  /// Guard flag — mencegah logout ganda dari request paralel yang sama-sama 401.
+  static bool _isHandling401 = false;
+
+  AuthInterceptor(this._storage, this._onSessionExpired);
 
   @override
   void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    if (options.extra[_fixedFcmAuth] == true) {
+      handler.next(options);
+      return;
+    }
     final token = await _storage.read(key: 'auth_token');
     if (token != null) {
       options.headers['Authorization'] = 'Bearer $token';
     }
     handler.next(options);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) async {
+    final statusCode = err.response?.statusCode;
+    final path = err.requestOptions.path;
+
+    // 401 di endpoint selain /auth/google → expired session
+    if (statusCode == 401 &&
+        !path.contains('/auth/google') &&
+        err.requestOptions.extra[_skipSessionExpiry] != true) {
+      final currentToken = await _storage.read(key: 'auth_token');
+      if (currentToken == null ||
+          err.requestOptions.headers['Authorization'] !=
+              'Bearer $currentToken') {
+        handler.next(err);
+        return;
+      }
+      if (!_isHandling401) {
+        _isHandling401 = true;
+        await _storage.delete(key: 'auth_token');
+        await _storage.delete(key: 'user');
+        _onSessionExpired?.call();
+      }
+    }
+    handler.next(err);
+  }
+
+  /// Reset flag setelah user berhasil login kembali.
+  static void resetLogoutFlag() => _isHandling401 = false;
+}
+
+/// FCM errors may embed bearer/token payloads; silence only these requests.
+class _AppLogInterceptor extends LogInterceptor {
+  _AppLogInterceptor({
+    super.request,
+    super.requestHeader,
+    super.requestBody,
+    super.responseHeader,
+    super.responseBody,
+    super.error,
+  });
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    if (options.extra[_sensitiveFcm] == true) {
+      handler.next(options);
+    } else {
+      super.onRequest(options, handler);
+    }
+  }
+
+  @override
+  void onResponse(Response response, ResponseInterceptorHandler handler) {
+    if (response.requestOptions.extra[_sensitiveFcm] == true) {
+      handler.next(response);
+    } else {
+      super.onResponse(response, handler);
+    }
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    if (err.requestOptions.extra[_sensitiveFcm] == true) {
+      handler.next(err);
+    } else {
+      super.onError(err, handler);
+    }
   }
 }
 

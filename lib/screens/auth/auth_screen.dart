@@ -1,50 +1,82 @@
 import 'package:flutter/material.dart';
+
 import '../../utils/app_colors.dart';
+import '../../widgets/figcraft_components.dart';
+import '../../widgets/app_logo.dart';
 import 'login_screen.dart';
 
-class AuthScreen extends StatefulWidget {
+class AuthScreen extends StatelessWidget {
   const AuthScreen({super.key});
 
   @override
-  State<AuthScreen> createState() => _AuthScreenState();
-}
-
-class _AuthScreenState extends State<AuthScreen> {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.search,
-                  size: 80,
-                  color: AppColors.primary,
+  Widget build(BuildContext context) => Scaffold(
+    body: LayoutBuilder(
+      builder: (context, constraints) {
+        final topInset = MediaQuery.paddingOf(context).top;
+        return SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                constraints: BoxConstraints(minHeight: 440 + topInset),
+                padding: EdgeInsets.fromLTRB(32, 227 + topInset, 32, 48),
+                decoration: const BoxDecoration(
+                  color: AppColors.accentYellow,
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(44),
+                  ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  'Campus Lost & Found',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Laporkan barang hilang/ditemukan dengan mudah',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                child: Reveal(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const AppLogo(width: 326),
+                      const SizedBox(height: 15),
+                      const Text(
+                        'Barang hilang di kampus, kembali ke pemiliknya.',
+                        style: TextStyle(fontSize: 14, height: 1.6),
                       ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 48),
-                const LoginScreen(),
-              ],
-            ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Masuk',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Gunakan akun Google Polines (mhs, dsn, atau polines.ac.id).',
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.6,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      SizedBox(
+                        height: (constraints.maxHeight - topInset - 650)
+                            .clamp(32, 180)
+                            .toDouble(),
+                      ),
+                      const LoginScreen(),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-      ),
-    );
-  }
+        );
+      },
+    ),
+  );
 }

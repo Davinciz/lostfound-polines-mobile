@@ -3,8 +3,111 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:campus_lostfound_mobile/models/lost_report.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
 import 'package:campus_lostfound_mobile/models/user.dart';
+import 'package:campus_lostfound_mobile/models/claim.dart';
 
 void main() {
+  group('Claim.fromJson nullable id parsing', () {
+    test('lost_report_id dan found_report_id null tidak error', () {
+      final json = {
+        'id': 'c-1',
+        'claimant_id': 'user-1',
+        'reason': 'Ini barang saya',
+        'status': 'pending',
+        'created_at': '2024-01-02T03:04:05Z',
+        'updated_at': '2024-01-02T03:04:05Z',
+      };
+
+      final claim = Claim.fromJson(json);
+
+      expect(claim.id, 'c-1');
+      expect(claim.lostReportId, isNull);
+      expect(claim.foundReportId, isNull);
+      expect(claim.reason, 'Ini barang saya');
+    });
+
+    test('hanya lost_report_id terisi', () {
+      final json = {
+        'id': 'c-2',
+        'lost_report_id': 'lr-1',
+        'claimant_id': 'user-1',
+        'reason': 'Saya menemukan barang ini',
+        'status': 'pending',
+        'created_at': '2024-01-02T03:04:05Z',
+        'updated_at': '2024-01-02T03:04:05Z',
+      };
+
+      final claim = Claim.fromJson(json);
+
+      expect(claim.lostReportId, 'lr-1');
+      expect(claim.foundReportId, isNull);
+    });
+  });
+
+  group('Claim.toJson tidak mengirim field null/tidak relevan', () {
+    test('hanya found_report_id + reason', () {
+      final claim = Claim(
+        foundReportId: 'fr-1',
+        reason: 'Ini barang saya',
+        status: ClaimStatus.pending,
+      );
+
+      final json = claim.toJson();
+
+      expect(json.containsKey('found_report_id'), isTrue);
+      expect(json['found_report_id'], 'fr-1');
+      expect(json.containsKey('lost_report_id'), isFalse);
+      expect(json.containsKey('claimant_id'), isFalse);
+      expect(json.containsKey('status'), isFalse);
+      expect(json['reason'], 'Ini barang saya');
+    });
+
+    test('dua id + reason', () {
+      final claim = Claim(
+        lostReportId: 'lr-1',
+        foundReportId: 'fr-1',
+        reason: 'Cocok dengan laporan saya',
+        status: ClaimStatus.pending,
+      );
+
+      final json = claim.toJson();
+
+      expect(json['lost_report_id'], 'lr-1');
+      expect(json['found_report_id'], 'fr-1');
+      expect(json['reason'], 'Cocok dengan laporan saya');
+      expect(json.length, 3);
+    });
+  });
+
+  group('Claim counterpart WhatsApp parsing', () {
+    test('accepts only a valid normalized Indonesian number', () {
+      Claim parse(Map<String, dynamic> extra) => Claim.fromJson({
+        'id': 'c-wa',
+        'status': 'accepted',
+        'reason': 'reason',
+        ...extra,
+      });
+
+      expect(
+        parse({'counterpart_whatsapp': '6281000000001'}).counterpartWhatsapp,
+        '6281000000001',
+      );
+      expect(parse({'counterpart_whatsapp': null}).counterpartWhatsapp, isNull);
+      expect(parse({}).counterpartWhatsapp, isNull);
+      expect(parse({'counterpart_whatsapp': ''}).counterpartWhatsapp, isNull);
+      for (final value in ['081000000001', '+6281000000001', '628123', 'abc']) {
+        expect(
+          parse({'counterpart_whatsapp': value}).counterpartWhatsapp,
+          isNull,
+          reason: '$value must not be exposed as a usable number',
+        );
+      }
+      expect(
+        parse({'counterpart_whatsapp': 6281000000001}).counterpartWhatsapp,
+        isNull,
+      );
+    });
+  });
+
   group('User.fromJson parsing', () {
     test('nim null, role user', () {
       final json = {
@@ -258,4 +361,3 @@ void main() {
     });
   });
 }
-

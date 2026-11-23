@@ -1,0 +1,230 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../api/api_client.dart';
+import '../../utils/app_colors.dart';
+import '../../utils/api_error.dart';
+import '../../utils/widgets.dart';
+import '../auth/auth_provider.dart';
+
+/// Edit Profil (Design.md §5.18).
+///
+/// WhatsApp dapat diperbarui lewat backend; field profil lain masih hanya-baca.
+class EditProfileScreen extends StatefulWidget {
+  const EditProfileScreen({super.key});
+
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  bool _waVisible = false;
+  bool _initialized = false;
+  bool _isSavingWa = false;
+  final _whatsappController = TextEditingController();
+
+  @override
+  void dispose() {
+    _whatsappController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    final user = context.read<AuthProvider>().user;
+    _waVisible = user?.waVisible ?? false;
+    _whatsappController.text = user?.whatsapp ?? '';
+    _initialized = true;
+  }
+
+  Future<void> _saveWhatsApp() async {
+    final phoneNumber = _whatsappController.text.trim();
+    final digitCount = phoneNumber.replaceAll(RegExp(r'\D'), '').length;
+    if (phoneNumber.isNotEmpty && (digitCount < 8 || digitCount > 15)) {
+      AppSnackBar.error(context, 'Nomor WhatsApp harus berisi 8–15 angka.');
+      return;
+    }
+
+    final authProvider = context.read<AuthProvider>();
+    final sessionRevision = authProvider.sessionRevision;
+    if (!authProvider.isSessionActive(sessionRevision)) return;
+    setState(() {
+      _isSavingWa = true;
+    });
+    try {
+      final apiClient = context.read<ApiClient>();
+      final updatedUser = await apiClient.updateWhatsApp(
+        phoneNumber.isEmpty ? null : phoneNumber,
+      );
+      final saved = await authProvider.saveUserForSession(
+        updatedUser,
+        sessionRevision,
+      );
+      if (!saved || !authProvider.isSessionActive(sessionRevision)) return;
+      authProvider.updateUser(updatedUser);
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
+      setState(() {
+        _whatsappController.text = updatedUser.whatsapp ?? '';
+        _waVisible = updatedUser.waVisible;
+        _isSavingWa = false;
+      });
+      AppSnackBar.success(context, 'Nomor WhatsApp berhasil disimpan.');
+    } catch (e) {
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
+      setState(() {
+        _isSavingWa = false;
+      });
+      AppSnackBar.error(context, apiErrorMessage(e));
+    }
+  }
+
+  Future<void> _toggleWaVisibility(bool value) async {
+    final previous = _waVisible;
+    final authProvider = context.read<AuthProvider>();
+    final sessionRevision = authProvider.sessionRevision;
+    if (!authProvider.isSessionActive(sessionRevision)) return;
+    setState(() {
+      _waVisible = value;
+      _isSavingWa = true;
+    });
+    try {
+      final apiClient = context.read<ApiClient>();
+      await apiClient.updateWaVisibility(value);
+      if (!authProvider.isSessionActive(sessionRevision)) return;
+      final current = authProvider.user;
+      if (current != null) {
+        final updatedUser = current.copyWith(waVisible: value);
+        final saved = await authProvider.saveUserForSession(
+          updatedUser,
+          sessionRevision,
+        );
+        if (!saved || !authProvider.isSessionActive(sessionRevision)) return;
+        authProvider.updateUser(updatedUser);
+      }
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
+      setState(() {
+        _isSavingWa = false;
+      });
+      AppSnackBar.success(
+        context,
+        value ? 'Nomor WhatsApp ditampilkan' : 'Nomor WhatsApp disembunyikan',
+      );
+    } catch (e) {
+      if (!mounted || !authProvider.isSessionActive(sessionRevision)) return;
+      setState(() {
+        _waVisible = previous;
+        _isSavingWa = false;
+      });
+      AppSnackBar.error(context, apiErrorMessage(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    final hasSavedWhatsApp = (user?.whatsapp ?? '').trim().isNotEmpty;
+    final hasDraftWhatsApp = _whatsappController.text.trim().isNotEmpty;
+
+    if (user == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Edit Profil')),
+        body: const Center(child: Text('Tidak ada data pengguna')),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Edit Profil')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Center(child: InitialsAvatar(name: user.name, size: 88)),
+          const SizedBox(height: 24),
+          // TODO(ui-gap): ubah foto profil menunggu endpoint update profil.
+          _ReadOnlyField(label: 'Nama Lengkap', value: user.name),
+          if ((user.nim ?? '').isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _ReadOnlyField(label: 'NIM', value: user.nim),
+          ],
+          const SizedBox(height: 12),
+          TextField(
+            controller: _whatsappController,
+            enabled: !_isSavingWa,
+            onChanged: (_) {
+              setState(() {});
+            },
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: 'No. WhatsApp',
+              hintText: 'Contoh: 08xxxxxxxxxx',
+              helperText:
+                  'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _isSavingWa ? null : _saveWhatsApp,
+            child: _isSavingWa
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Simpan nomor WhatsApp'),
+          ),
+          const SizedBox(height: 12),
+          _ReadOnlyField(label: 'Email', value: user.email),
+          const SizedBox(height: 8),
+          const Text(
+            'Email terikat akun Google SSO dan tidak dapat diubah.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: SwitchListTile(
+              value: _waVisible,
+              onChanged: _isSavingWa || !hasSavedWhatsApp || !hasDraftWhatsApp
+                  ? null
+                  : _toggleWaVisibility,
+              title: const Text('Tampilkan nomor WhatsApp'),
+              subtitle: const Text(
+                'Nomor tampil ke lawan klaim setelah klaim diterima.',
+              ),
+              secondary: _isSavingWa
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Nama, NIM, dan foto profil belum dapat diubah dari aplikasi.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Field hanya-baca dengan gaya input disabled.
+class _ReadOnlyField extends StatelessWidget {
+  final String label;
+  final String? value;
+
+  const _ReadOnlyField({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      initialValue: (value ?? '').trim().isEmpty ? '-' : value!,
+      readOnly: true,
+      enabled: false,
+      decoration: InputDecoration(labelText: label),
+    );
+  }
+}

@@ -54,6 +54,9 @@ android/app/google-services.json
 key.properties
 docs/
 
+# Local dart-define overrides (personal, tidak boleh di-commit)
+dart_defines.json
+
 # Tooling agent
 .opencode/
 .agents/

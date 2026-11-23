@@ -1,14 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../api/api_client.dart';
 import '../../models/auth_response.dart';
 import '../../models/user.dart';
 import '../../services/google_sign_in_service.dart';
+
+abstract interface class AuthSessionLifecycle {
+  Future<void> endSession();
+  void invalidateSession();
+}
 
 class AuthProvider extends ChangeNotifier {
   final ApiClient _apiClient;
   User? _user;
   bool _isLoading = false;
   String? _error;
+  AuthSessionLifecycle? _sessionLifecycle;
+  Future<void>? _logoutFuture;
+  bool _isLoggingOut = false;
+  int _authRevision = 0;
+  Future<void> _profileCacheWrite = Future<void>.value();
 
   AuthProvider(this._apiClient);
 
@@ -16,30 +29,60 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
   bool get isAuthenticated => _user != null;
+  bool get isLoggingOut => _isLoggingOut;
+  int get sessionRevision => _authRevision;
+
+  bool isSessionActive(int revision) =>
+      revision == _authRevision && _user != null && !_isLoggingOut;
+
+  Future<bool> saveUserForSession(User user, int revision) {
+    final write = _profileCacheWrite.then((_) async {
+      if (!isSessionActive(revision)) return false;
+      await _apiClient.saveCachedUser(user);
+      return isSessionActive(revision);
+    });
+    _profileCacheWrite = write.then<void>((_) {}, onError: (_) {});
+    return write;
+  }
+
+  void attachSessionLifecycle(AuthSessionLifecycle lifecycle) {
+    _sessionLifecycle = lifecycle;
+  }
+
+  void detachSessionLifecycle(AuthSessionLifecycle lifecycle) {
+    if (identical(_sessionLifecycle, lifecycle)) _sessionLifecycle = null;
+  }
 
   Future<void> checkAuth() async {
+    final revision = _authRevision;
     _isLoading = true;
     notifyListeners();
 
     try {
       final isAuth = await _apiClient.isAuthenticated();
       if (isAuth) {
-        _user = await _apiClient.getCachedUser();
+        final user = await _apiClient.getCachedUser();
+        if (revision == _authRevision) _user = user;
       }
     } catch (e) {
       // Not authenticated
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (revision == _authRevision) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<AuthResponse> googleLogin(String idToken) async {
+    await _logoutFuture;
+    _authRevision++;
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
+      await _profileCacheWrite;
       final response = await _apiClient.googleLogin(idToken);
       _user = response.user;
       _isLoading = false;
@@ -53,22 +96,84 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> logout() async {
-    await _apiClient.logout();
-    _user = null;
-    notifyListeners();
-  }
+  Future<void> logout() => _logout();
 
-  Future<void> logoutWithGoogle(GoogleSignInService googleService) async {
-    await googleService.signOut();
-    await _apiClient.logout();
-    _user = null;
-    notifyListeners();
+  Future<void> logoutWithGoogle(GoogleSignInService googleService) =>
+      _logout(signOut: googleService.signOut);
+
+  Future<void> _logout({
+    Future<void> Function()? signOut,
+    bool localOnly = false,
+  }) {
+    final existing = _logoutFuture;
+    if (existing != null) return existing;
+    final completion = Completer<void>();
+    _logoutFuture = completion.future;
+    _isLoggingOut = true;
+    final revision = ++_authRevision;
+    Future<void> cleanup;
+    if (localOnly) {
+      _sessionLifecycle?.invalidateSession();
+      _user = null;
+      notifyListeners();
+      cleanup = Future<void>.value();
+    } else {
+      try {
+        cleanup = _sessionLifecycle?.endSession() ?? Future<void>.value();
+      } catch (_) {
+        cleanup = Future<void>.value();
+      }
+    }
+    unawaited(() async {
+      try {
+        try {
+          await cleanup;
+        } catch (_) {
+          // FCM is best-effort; never print request exceptions or tokens.
+        }
+        if (revision != _authRevision) return;
+        try {
+          await signOut?.call();
+        } catch (_) {
+          // Google sign-out failure must not block local logout.
+        }
+        if (revision != _authRevision) return;
+        try {
+          await _profileCacheWrite;
+          await _apiClient.logout();
+        } catch (_) {
+          // Still clear in-memory auth if local storage is unavailable.
+        }
+      } finally {
+        if (revision == _authRevision) {
+          _user = null;
+          _isLoading = false;
+          _isLoggingOut = false;
+          notifyListeners();
+        }
+        _logoutFuture = null;
+        completion.complete();
+      }
+    }());
+    return completion.future;
   }
 
   void updateUser(User user) {
+    if (_user?.id != user.id) _authRevision++;
+    _isLoggingOut = false;
     _user = user;
     notifyListeners();
+  }
+
+  /// Dipanggil interceptor saat 401 — reset state tanpa memanggil API.
+  void forceLogout() {
+    if (_logoutFuture != null) {
+      _sessionLifecycle?.invalidateSession();
+      _user = null;
+      notifyListeners();
+      return;
+    }
+    unawaited(_logout(localOnly: true));
   }
 
   String _getErrorMessage(dynamic e) {
@@ -82,11 +187,7 @@ class AuthProvider extends ChangeNotifier {
 class AuthScoped extends InheritedWidget {
   final AuthProvider provider;
 
-  const AuthScoped({
-    super.key,
-    required this.provider,
-    required super.child,
-  });
+  const AuthScoped({super.key, required this.provider, required super.child});
 
   static AuthProvider of(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<AuthScoped>()!.provider;
