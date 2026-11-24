@@ -294,5 +294,58 @@ void main() {
       expect(event.messageIds, ['m1', 'm2']);
       expect(event.readAt.isUtc, isFalse);
     });
+
+    test('local messages sort above newer server messages', () {
+      final store = MessageStore();
+      store.merge([
+        _msg('server', createdAt: '2026-10-18T09:00:00Z'),
+        ChatMessage(
+          id: 'local-uuid',
+          conversationId: 'conv-1',
+          senderId: 'user-1',
+          message: 'pending',
+          createdAt: DateTime.parse('2026-10-18T08:00:00Z').toLocal(),
+          updatedAt: DateTime.parse('2026-10-18T08:00:00Z').toLocal(),
+          deliveryStatus: MessageDeliveryStatus.sending,
+        ),
+      ]);
+
+      expect(store.sortedDesc.first.id, 'local-uuid');
+    });
+
+    test('self MessageSent replaces the oldest identical pending local', () {
+      final store = MessageStore();
+      ChatMessage local(String id, String createdAt) => ChatMessage(
+        id: 'local-$id',
+        conversationId: 'conv-1',
+        senderId: 'user-1',
+        message: 'sama',
+        createdAt: DateTime.parse(createdAt).toLocal(),
+        updatedAt: DateTime.parse(createdAt).toLocal(),
+        deliveryStatus: MessageDeliveryStatus.sending,
+      );
+      store.merge([
+        _msg('server-1', text: 'sama', senderId: 'user-1'),
+        local('oldest', '2026-10-18T08:00:00Z'),
+        local('newer', '2026-10-18T08:01:00Z'),
+      ]);
+
+      expect(
+        store.mergeIncomingMessage(
+          _msg('server-1', text: 'sama', senderId: 'user-1'),
+          currentUserId: 'user-1',
+        ),
+        isTrue,
+      );
+
+      expect(store.contains('local-oldest'), isFalse);
+      expect(store.contains('local-newer'), isTrue);
+      expect(store.contains('server-1'), isTrue);
+      store.mergeIncomingMessage(
+        _msg('server-1', text: 'sama', senderId: 'user-1'),
+        currentUserId: 'user-1',
+      );
+      expect(store.length, 2);
+    });
   });
 }

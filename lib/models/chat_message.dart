@@ -1,5 +1,7 @@
 import 'user.dart';
 
+enum MessageDeliveryStatus { sent, sending, failed, failedReadOnly }
+
 class ChatMessage {
   final String id;
   final String conversationId;
@@ -9,6 +11,7 @@ class ChatMessage {
   final DateTime createdAt;
   final DateTime updatedAt;
   final User? sender;
+  final MessageDeliveryStatus deliveryStatus;
 
   ChatMessage({
     required this.id,
@@ -19,9 +22,15 @@ class ChatMessage {
     required this.createdAt,
     required this.updatedAt,
     this.sender,
+    this.deliveryStatus = MessageDeliveryStatus.sent,
   });
 
-  ChatMessage copyWith({DateTime? readAt}) {
+  bool get isLocal => id.startsWith('local-');
+
+  ChatMessage copyWith({
+    DateTime? readAt,
+    MessageDeliveryStatus? deliveryStatus,
+  }) {
     return ChatMessage(
       id: id,
       conversationId: conversationId,
@@ -31,6 +40,7 @@ class ChatMessage {
       createdAt: createdAt,
       updatedAt: updatedAt,
       sender: sender,
+      deliveryStatus: deliveryStatus ?? this.deliveryStatus,
     );
   }
 
