@@ -345,8 +345,8 @@ class ApiClient {
     return ChatMessage.fromJson(response.data);
   }
 
-  Future<void> markMessageRead(String messageId) async {
-    await _dio.patch('/messages/$messageId/read');
+  Future<void> markConversationRead(String conversationId) async {
+    await _dio.patch('/conversations/$conversationId/read');
   }
 
   // Logout

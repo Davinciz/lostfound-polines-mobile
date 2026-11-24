@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/models/chat_message.dart';
+import 'package:campus_lostfound_mobile/models/message_read_event.dart';
 import 'package:campus_lostfound_mobile/services/message_store.dart';
 
 ChatMessage _msg(
@@ -65,8 +66,7 @@ void main() {
         'updated_at': '2026-10-18T08:00:00Z',
       };
 
-      final conversation =
-          Conversation.fromJson(json, currentUserId: 'me');
+      final conversation = Conversation.fromJson(json, currentUserId: 'me');
 
       expect(conversation.id, 'conv-1');
       expect(conversation.otherUser.id, 'them');
@@ -250,6 +250,49 @@ void main() {
       final now = DateTime.now();
       store.updateReadAt('m1', now);
       expect(store.sorted.single.readAt, isNotNull);
+    });
+
+    test('MessageRead event updates listed messages for another reader', () {
+      final store = MessageStore();
+      store.merge([_msg('m1'), _msg('m2'), _msg('m3')]);
+      final readAt = DateTime.parse('2026-11-23T08:30:00Z').toLocal();
+      final event = MessageReadEvent(
+        conversationId: 'conv-1',
+        readerId: 'user-2',
+        messageIds: ['m1', 'm3'],
+        readAt: readAt,
+      );
+
+      expect(store.applyReadEvent(event, currentUserId: 'user-1'), isTrue);
+      expect(store.sorted[0].readAt, readAt);
+      expect(store.sorted[1].readAt, isNull);
+      expect(store.sorted[2].readAt, readAt);
+    });
+
+    test('MessageRead event from current user is ignored', () {
+      final store = MessageStore();
+      store.merge([_msg('m1')]);
+      final event = MessageReadEvent(
+        conversationId: 'conv-1',
+        readerId: 'user-1',
+        messageIds: ['m1'],
+        readAt: DateTime.now(),
+      );
+
+      expect(store.applyReadEvent(event, currentUserId: 'user-1'), isFalse);
+      expect(store.sorted.single.readAt, isNull);
+    });
+
+    test('parses MessageRead event payload', () {
+      final event = MessageReadEvent.parsePayload(
+        '{"conversation_id":"conv-1","reader_id":"user-2",'
+        '"message_ids":["m1","m2"],"read_at":"2026-11-23T08:30:00Z"}',
+      );
+
+      expect(event.conversationId, 'conv-1');
+      expect(event.readerId, 'user-2');
+      expect(event.messageIds, ['m1', 'm2']);
+      expect(event.readAt.isUtc, isFalse);
     });
   });
 }
