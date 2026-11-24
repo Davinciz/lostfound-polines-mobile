@@ -1,4 +1,5 @@
 import '../models/chat_message.dart';
+import '../models/message_read_event.dart';
 
 /// Holds chat messages for one conversation with dedup-by-id, deterministic
 /// ordering and pagination bookkeeping. Widget-free so it is unit-testable.
@@ -51,6 +52,19 @@ class MessageStore {
     final m = _byId[id];
     if (m == null) return;
     _byId[id] = m.copyWith(readAt: readAt);
+  }
+
+  /// Apply a receipt from another participant to the messages it names.
+  bool applyReadEvent(MessageReadEvent event, {required String currentUserId}) {
+    if (event.readerId == currentUserId) return false;
+    var updated = false;
+    for (final id in event.messageIds) {
+      if (_byId.containsKey(id)) {
+        updateReadAt(id, event.readAt);
+        updated = true;
+      }
+    }
+    return updated;
   }
 
   void clear() {
