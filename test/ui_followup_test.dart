@@ -234,6 +234,9 @@ void main() {
         matchesGoldenFile('../build/ui-review/chat-followup.png'),
       );
     }
+    // Closing chat flushes the read PATCH. Let the Dio fixture settle.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Plus opens unified form directly with report type toggle', (
