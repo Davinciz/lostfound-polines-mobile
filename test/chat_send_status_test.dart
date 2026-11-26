@@ -254,4 +254,18 @@ void main() {
     expect(find.text('Hapus'), findsOneWidget);
     expect(find.textContaining('claim telah ditolak'), findsOneWidget);
   });
+
+  testWidgets('422 without a readonly reason keeps the composer and retry', (
+    tester,
+  ) async {
+    final api = _SendApi()..sendOutcomes.add(_sendFailure(422));
+    await _pumpChat(tester, api);
+    await _sendText(tester, 'Pesan gagal divalidasi');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pesan gagal divalidasi'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
+    expect(find.text('Hapus'), findsOneWidget);
+  });
 }

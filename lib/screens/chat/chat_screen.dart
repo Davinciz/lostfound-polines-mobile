@@ -415,8 +415,8 @@ class _ChatScreenState extends State<ChatScreen>
       _scrollToBottom();
     } catch (error) {
       if (!mounted) return;
-      final isReadOnly = _isReadOnlyError(error);
       final readonlyReason = _readonlyReasonFromError(error);
+      final isReadOnly = readonlyReason != null;
       setState(() {
         _store.setDeliveryStatus(
           localMessage.id,
@@ -424,15 +424,12 @@ class _ChatScreenState extends State<ChatScreen>
               ? MessageDeliveryStatus.failedReadOnly
               : MessageDeliveryStatus.failed,
         );
-        if (isReadOnly) {
-          _serverReadonlyReason = readonlyReason ?? 'claim_closed';
+        if (readonlyReason != null) {
+          _serverReadonlyReason = readonlyReason;
         }
       });
     }
   }
-
-  bool _isReadOnlyError(Object error) =>
-      error is DioException && error.response?.statusCode == 422;
 
   Future<void> _retryMessage(ChatMessage message) async {
     if (message.deliveryStatus != MessageDeliveryStatus.failed) return;
