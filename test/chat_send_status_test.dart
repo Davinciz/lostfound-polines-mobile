@@ -92,10 +92,16 @@ class _SendChatService extends ChatService {
   Stream<ChatMessage> get messageStream => _messageController.stream;
 
   @override
-  Future<void> subscribe(String conversationId) async {}
+  Future<void> subscribe(
+    String conversationId, {
+    required Object owner,
+  }) async {}
 
   @override
-  Future<void> unsubscribe(String conversationId) async {}
+  Future<void> unsubscribe(
+    String conversationId, {
+    required Object owner,
+  }) async {}
 
   @override
   Future<void> dispose() async {

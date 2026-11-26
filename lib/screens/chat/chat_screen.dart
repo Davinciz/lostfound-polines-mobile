@@ -17,10 +17,13 @@ import '../../models/conversation.dart';
 import '../../services/chat_service.dart';
 import '../../services/message_store.dart';
 import '../../services/notification_router.dart';
+import '../../services/typing_controller.dart';
+import '../../services/unread_badge_notifier.dart';
 import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
 import '../claim/claim_detail_screen.dart';
 import '../../widgets/chat_report_reference.dart';
+import '../../widgets/quick_reply_chips.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
@@ -72,18 +75,24 @@ class _ChatScreenState extends State<ChatScreen>
   @override
   void didPop() => activeChatTracker.deactivate(this);
 
-  late final ApiClient _apiClient = context.read<ApiClient>();
+  late final ApiClient _apiClient;
   final TextEditingController _messageController = TextEditingController();
+  final FocusNode _messageFocus = FocusNode();
   final ScrollController _scrollController = ScrollController();
+  String _draftText = '';
 
   late final MessageStore _store = MessageStore(pageSize: _messageLimit);
 
   ChatService? _chatService;
+  final Object _subscriptionOwner = Object();
+  UnreadBadgeNotifier? _unreadBadge;
+  TypingController? _typing;
+  StreamSubscription<ChatTypingEvent>? _typingSubscription;
   StreamSubscription<ChatMessage>? _messageSubscription;
   StreamSubscription<List<ChatMessage>>? _syncSubscription;
   StreamSubscription<MessageReadEvent>? _messageReadSubscription;
   Timer? _readDebounce;
-  bool _markReadInFlight = false;
+  Future<void>? _markReadInFlight;
   bool _markReadAgain = false;
 
   ConversationReport? _reportContext;
@@ -113,6 +122,17 @@ class _ChatScreenState extends State<ChatScreen>
           : 'claim_closed';
     }
     return null;
+  }
+
+  bool get _canSendMessages => _effectiveReadonlyReason == null;
+
+  bool get _showQuickReplies {
+    final claim = _claim;
+    return _canSendMessages &&
+        claim != null &&
+        claim.status == ClaimStatus.pending &&
+        claim.isReceiver(_currentUserId) &&
+        claim.claimantId == widget.otherUser.id;
   }
 
   String _readOnlyMessage(String reason) => reason == 'user_blocked'
@@ -154,11 +174,19 @@ class _ChatScreenState extends State<ChatScreen>
   @override
   void initState() {
     super.initState();
+    _apiClient = context.read<ApiClient>();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
+    _messageController.addListener(_onDraftChanged);
     _reportContext = widget.reportContext;
     _initialize();
     if (widget.claimId != null) _loadClaim();
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _typing?.enabled = _canSendMessages;
   }
 
   @override
@@ -171,15 +199,26 @@ class _ChatScreenState extends State<ChatScreen>
   Future<void> _loadClaim() async {
     try {
       final claim = await _apiClient.getClaim(widget.claimId!);
-      if (mounted) {
-        setState(() {
-          _claim = claim;
-          _claimError = null;
-        });
-      }
+      _applyClaim(claim);
     } catch (e) {
       if (mounted) setState(() => _claimError = apiErrorMessage(e));
     }
+  }
+
+  void _applyClaim(Claim claim) {
+    if (!mounted) return;
+    setState(() {
+      _claim = claim;
+      _claimError = null;
+    });
+    _typing?.enabled = _canSendMessages;
+  }
+
+  void _onDraftChanged() {
+    if (_draftText == _messageController.text) return;
+    _draftText = _messageController.text;
+    _typing?.onTextChanged(_draftText);
+    setState(() {});
   }
 
   Future<void> _openReport() async {
@@ -213,18 +252,40 @@ class _ChatScreenState extends State<ChatScreen>
 
   Future<void> _initialize() async {
     _currentUserId = context.read<AuthProvider>().user?.id;
-    _chatService = context.read<ChatService>();
+    _unreadBadge = context.read<UnreadBadgeNotifier?>();
+    final chat = _chatService = context.read<ChatService>();
+    final conversationId = widget.conversationId;
+    final userId = _currentUserId;
 
     // Subscribe first so messages arriving during the initial load are not
     // lost; dedup by id handles the overlap.
-    await _chatService!.subscribe(widget.conversationId);
-    _messageSubscription = _chatService!.messageStream.listen((message) {
+    await chat.subscribe(conversationId, owner: _subscriptionOwner);
+    if (!mounted) return; // dispose already released this route's ownership.
+    if (userId != null && userId.isNotEmpty) {
+      final typing = _typing = TypingController(
+        myUserId: userId,
+        enabled: _canSendMessages,
+        sendTyping: (isTyping) => chat.sendTyping(
+          conversationId,
+          owner: _subscriptionOwner,
+          userId: userId,
+          isTyping: isTyping,
+        ),
+      );
+      _typingSubscription = chat.typingStream.listen((event) {
+        if (event.conversationId == conversationId &&
+            event.userId == widget.otherUser.id) {
+          typing.onRemoteTyping(event.userId, event.isTyping);
+        }
+      });
+    }
+    _messageSubscription = chat.messageStream.listen((message) {
       if (message.conversationId == widget.conversationId) {
         _handleIncomingMessage(message);
       }
     });
-    _syncSubscription = _chatService!.syncStream.listen(_handleSyncedMessages);
-    _messageReadSubscription = _chatService!.messageReadStream.listen(
+    _syncSubscription = chat.syncStream.listen(_handleSyncedMessages);
+    _messageReadSubscription = chat.messageReadStream.listen(
       _handleMessageRead,
     );
 
@@ -272,14 +333,16 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _handleIncomingMessage(ChatMessage message) {
-    final added = _store.mergeIncomingMessage(
+    final wasKnown = _store.contains(message.id);
+    final changed = _store.mergeIncomingMessage(
       message,
       currentUserId: _currentUserId ?? '',
     );
-    if (!added) return;
+    if (!changed) return;
     setState(() {
       // The store already merged the event; rebuild the message list.
     });
+    if (wasKnown) return;
     _scrollToBottom();
     if (message.senderId != _currentUserId) {
       _scheduleMarkConversationRead();
@@ -289,13 +352,18 @@ class _ChatScreenState extends State<ChatScreen>
   /// Merge a resync batch silently: no scroll jump; mark-read only for
   /// messages that were actually new.
   void _handleSyncedMessages(List<ChatMessage> messages) {
-    final relevant = messages.where(
-      (m) => m.conversationId == widget.conversationId,
+    final relevant = messages
+        .where((m) => m.conversationId == widget.conversationId)
+        .toList();
+    if (relevant.isEmpty) return;
+    final hasNewIncoming = relevant.any(
+      (message) =>
+          !_store.contains(message.id) && message.senderId != _currentUserId,
     );
-    final added = relevant.where((m) => !_store.contains(m.id)).toList();
-    if (added.isEmpty) return;
-    setState(() => _store.merge(added));
-    if (added.any((message) => message.senderId != _currentUserId)) {
+    setState(() {
+      _store.merge(relevant);
+    });
+    if (hasNewIncoming) {
       _scheduleMarkConversationRead();
     }
   }
@@ -313,28 +381,48 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _scheduleMarkConversationRead() {
+    if (!mounted) return;
     _readDebounce?.cancel();
     _readDebounce = Timer(const Duration(milliseconds: 500), () {
+      _readDebounce = null;
       _markConversationRead();
     });
   }
 
   Future<void> _markConversationRead() async {
-    if (_markReadInFlight) {
+    if (_markReadInFlight != null) {
       _markReadAgain = true;
       return;
     }
-    _markReadInFlight = true;
+    final request = _patchConversationRead(
+      _apiClient,
+      widget.conversationId,
+      _unreadBadge,
+    );
+    _markReadInFlight = request;
     try {
-      await _apiClient.markConversationRead(widget.conversationId);
-    } catch (e) {
-      debugPrint('Mark conversation read error: $e');
+      await request;
     } finally {
-      _markReadInFlight = false;
-      if (_markReadAgain) {
+      _markReadInFlight = null;
+      if (mounted && _markReadAgain) {
         _markReadAgain = false;
         _scheduleMarkConversationRead();
       }
+    }
+  }
+
+  static Future<void> _patchConversationRead(
+    ApiClient api,
+    String conversationId,
+    UnreadBadgeNotifier? unreadBadge, {
+    Future<void>? after,
+  }) async {
+    if (after != null) await after;
+    try {
+      await api.markConversationRead(conversationId);
+      unawaited(unreadBadge?.refresh());
+    } catch (_) {
+      debugPrint('Gagal menandai percakapan sudah dibaca.');
     }
   }
 
@@ -368,9 +456,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
-    if (_effectiveReadonlyReason != null ||
-        text.isEmpty ||
-        text.length > _maxMessageLength) {
+    if (!_canSendMessages || text.isEmpty || text.length > _maxMessageLength) {
       return;
     }
 
@@ -386,8 +472,9 @@ class _ChatScreenState extends State<ChatScreen>
     );
     setState(() {
       _store.merge([localMessage]);
-      _messageController.clear();
     });
+    _typing?.onMessageSent();
+    _messageController.clear();
     _scrollToBottom();
     await _deliverMessage(localMessage);
   }
@@ -428,11 +515,16 @@ class _ChatScreenState extends State<ChatScreen>
           _serverReadonlyReason = readonlyReason;
         }
       });
+      _typing?.enabled = _canSendMessages;
     }
   }
 
   Future<void> _retryMessage(ChatMessage message) async {
-    if (message.deliveryStatus != MessageDeliveryStatus.failed) return;
+    if (!mounted ||
+        !_canSendMessages ||
+        message.deliveryStatus != MessageDeliveryStatus.failed) {
+      return;
+    }
     setState(() {
       _store.setDeliveryStatus(message.id, MessageDeliveryStatus.sending);
     });
@@ -461,6 +553,12 @@ class _ChatScreenState extends State<ChatScreen>
           _store.replaceLocalWithServer(message.id, duplicate.first);
         });
         _scrollToBottom();
+        return;
+      }
+      if (!_canSendMessages) {
+        setState(() {
+          _store.setDeliveryStatus(message.id, MessageDeliveryStatus.failed);
+        });
         return;
       }
       await _deliverMessage(
@@ -570,7 +668,8 @@ class _ChatScreenState extends State<ChatScreen>
                 : AppColors.danger,
           ),
         ),
-        if (message.deliveryStatus == MessageDeliveryStatus.failed) ...[
+        if (_canSendMessages &&
+            message.deliveryStatus == MessageDeliveryStatus.failed) ...[
           TextButton(
             onPressed: () => _retryMessage(message),
             style: TextButton.styleFrom(
@@ -643,10 +742,25 @@ class _ChatScreenState extends State<ChatScreen>
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                widget.otherUser.name ?? 'Unknown',
-                style: const TextStyle(fontSize: 16),
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.otherUser.name ?? 'Unknown',
+                    style: const TextStyle(fontSize: 16),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (readonlyReason == null && _typing != null)
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _typing!.peerTyping,
+                      builder: (context, isTyping, child) =>
+                          isTyping ? child! : const SizedBox.shrink(),
+                      child: const Text(
+                        'mengetik...',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -663,11 +777,7 @@ class _ChatScreenState extends State<ChatScreen>
                   claim: _claim!,
                   userId: _currentUserId,
                   api: _apiClient,
-                  onReloaded: (fresh) {
-                    setState(() {
-                      _claim = fresh;
-                    });
-                  },
+                  onReloaded: _applyClaim,
                 ),
               ),
             ),
@@ -740,6 +850,15 @@ class _ChatScreenState extends State<ChatScreen>
                     },
                   ),
           ),
+          if (_showQuickReplies)
+            QuickReplyChips(
+              templates: kQuickReplyTemplates,
+              onSelected: (template) {
+                if (_showQuickReplies) {
+                  applyQuickReply(_messageController, _messageFocus, template);
+                }
+              },
+            ),
           if (readonlyReason != null)
             _buildReadOnlyBanner(readonlyReason)
           else
@@ -755,6 +874,7 @@ class _ChatScreenState extends State<ChatScreen>
                     Expanded(
                       child: TextField(
                         controller: _messageController,
+                        focusNode: _messageFocus,
                         maxLines: null,
                         maxLength: _maxMessageLength,
                         decoration: InputDecoration(
@@ -771,7 +891,6 @@ class _ChatScreenState extends State<ChatScreen>
                               ? '$messageLength/$_maxMessageLength'
                               : '',
                         ),
-                        onChanged: (_) => setState(() {}),
                         onSubmitted: canSend ? (_) => _sendMessage() : null,
                       ),
                     ),
@@ -806,10 +925,32 @@ class _ChatScreenState extends State<ChatScreen>
     _messageSubscription?.cancel();
     _syncSubscription?.cancel();
     _messageReadSubscription?.cancel();
+    _typingSubscription?.cancel();
+    _typing?.dispose();
+    final flushRead = _readDebounce != null || _markReadAgain;
     _readDebounce?.cancel();
+    _readDebounce = null;
+    _markReadAgain = false;
+    if (flushRead) {
+      unawaited(
+        _patchConversationRead(
+          _apiClient,
+          widget.conversationId,
+          _unreadBadge,
+          after: _markReadInFlight,
+        ),
+      );
+    }
     WidgetsBinding.instance.removeObserver(this);
-    _chatService?.unsubscribe(widget.conversationId);
+    unawaited(
+      _chatService?.unsubscribe(
+        widget.conversationId,
+        owner: _subscriptionOwner,
+      ),
+    );
+    _messageController.removeListener(_onDraftChanged);
     _messageController.dispose();
+    _messageFocus.dispose();
     _scrollController.dispose();
     super.dispose();
   }

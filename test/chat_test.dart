@@ -283,6 +283,48 @@ void main() {
       expect(store.sorted.single.readAt, isNull);
     });
 
+    test(
+      'queued receipts apply only to own messages and survive older pages',
+      () {
+        final store = MessageStore();
+        final readAt = DateTime.parse('2026-11-23T08:30:00Z');
+        final mine = _msg('mine', senderId: 'user-1');
+        final peer = _msg('peer', senderId: 'user-2');
+        final receipt = MessageReadEvent(
+          conversationId: 'conv-1',
+          readerId: 'user-2',
+          messageIds: ['mine', 'peer'],
+          readAt: readAt,
+        );
+
+        store.applyReadEvent(receipt, currentUserId: 'user-1');
+        store.merge([mine, peer]);
+        store.addPage([mine, peer]);
+
+        final byId = {for (final message in store.sorted) message.id: message};
+        expect(byId['mine']?.readAt, readAt);
+        expect(byId['peer']?.readAt, isNull);
+      },
+    );
+
+    test('clear also removes receipts for messages that never arrived', () {
+      final store = MessageStore();
+      store.applyReadEvent(
+        MessageReadEvent(
+          conversationId: 'conv-1',
+          readerId: 'user-2',
+          messageIds: ['m1'],
+          readAt: DateTime.now(),
+        ),
+        currentUserId: 'user-1',
+      );
+
+      store.clear();
+      store.merge([_msg('m1', senderId: 'user-1')]);
+
+      expect(store.sorted.single.readAt, isNull);
+    });
+
     test('parses MessageRead event payload', () {
       final event = MessageReadEvent.parsePayload(
         '{"conversation_id":"conv-1","reader_id":"user-2",'

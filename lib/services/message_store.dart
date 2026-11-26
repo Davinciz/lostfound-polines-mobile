@@ -8,6 +8,7 @@ class MessageStore {
 
   final int pageSize;
   final Map<String, ChatMessage> _byId = {};
+  final Map<String, ({DateTime readAt, String senderId})> _pendingReceipts = {};
   final Set<String> _processedSentEventIds = {};
   bool _hasMore = true;
 
@@ -34,12 +35,20 @@ class MessageStore {
   String? get oldestId => _byId.isEmpty ? null : sorted.first.id;
 
   /// Merge messages from any source (API page, Pusher event, resync).
-  /// Dedups by id; later values win. Returns true when a new id was added.
+  /// Dedups by id and retains the read marker once set.
+  /// Returns true when a new id was added.
   bool merge(Iterable<ChatMessage> messages) {
     var added = false;
     for (final m in messages) {
-      if (!_byId.containsKey(m.id)) added = true;
-      _byId[m.id] = m;
+      final previous = _byId[m.id];
+      if (previous == null) added = true;
+      final receipt = _pendingReceipts.remove(m.id);
+      _byId[m.id] = m.copyWith(
+        readAt:
+            previous?.readAt ??
+            m.readAt ??
+            (receipt?.senderId == m.senderId ? receipt?.readAt : null),
+      );
     }
     return added;
   }
@@ -52,13 +61,16 @@ class MessageStore {
   }
 
   /// Merge a realtime message, reconciling the oldest matching pending send.
+  /// Returns true if a message was added, reconciled or marked as read.
   bool mergeIncomingMessage(
     ChatMessage message, {
     required String currentUserId,
   }) {
+    final previous = _byId[message.id];
     if (!_processedSentEventIds.add(message.id)) {
-      if (_byId.containsKey(message.id)) merge([message]);
-      return false;
+      if (previous == null) return false;
+      merge([message]);
+      return previous.readAt != _byId[message.id]?.readAt;
     }
     var removedPending = false;
     if (message.senderId == currentUserId) {
@@ -74,7 +86,9 @@ class MessageStore {
         removedPending = true;
       }
     }
-    return merge([message]) || removedPending;
+    return merge([message]) ||
+        removedPending ||
+        previous?.readAt != _byId[message.id]?.readAt;
   }
 
   void setDeliveryStatus(String id, MessageDeliveryStatus status) {
@@ -104,7 +118,13 @@ class MessageStore {
     if (event.readerId == currentUserId) return false;
     var updated = false;
     for (final id in event.messageIds) {
-      if (_byId.containsKey(id)) {
+      final message = _byId[id];
+      if (message == null) {
+        _pendingReceipts.putIfAbsent(
+          id,
+          () => (readAt: event.readAt, senderId: currentUserId),
+        );
+      } else if (message.senderId == currentUserId && message.readAt == null) {
         updateReadAt(id, event.readAt);
         updated = true;
       }
@@ -114,6 +134,7 @@ class MessageStore {
 
   void clear() {
     _byId.clear();
+    _pendingReceipts.clear();
     _processedSentEventIds.clear();
     _hasMore = true;
   }

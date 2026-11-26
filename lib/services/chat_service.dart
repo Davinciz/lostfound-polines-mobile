@@ -8,20 +8,33 @@ import '../api/api_client.dart';
 import '../models/chat_message.dart';
 import '../models/message_read_event.dart';
 
+typedef ChatTypingEvent = ({
+  String conversationId,
+  String userId,
+  bool isTyping,
+});
+
 /// Application-level Pusher client.
 ///
 /// One instance lives for the whole session (provided via Provider). It is
 /// initialized once after login and torn down on logout. Screens only
 /// subscribe/unsubscribe their own conversation channel.
 class ChatService with WidgetsBindingObserver {
-  ChatService(this._apiClient);
+  ChatService(
+    this._apiClient, {
+    this._pusherKey = const String.fromEnvironment('PUSHER_APP_KEY'),
+    this._pusherCluster = const String.fromEnvironment('PUSHER_CLUSTER'),
+  });
 
   final ApiClient _apiClient;
+  final String _pusherKey;
+  final String _pusherCluster;
   final PusherChannelsFlutter _pusher = PusherChannelsFlutter.getInstance();
 
   final _messageController = StreamController<ChatMessage>.broadcast();
   final _syncController = StreamController<List<ChatMessage>>.broadcast();
   final _messageReadController = StreamController<MessageReadEvent>.broadcast();
+  final _typingController = StreamController<ChatTypingEvent>.broadcast();
 
   /// Realtime messages pushed by Pusher (event `MessageSent`).
   Stream<ChatMessage> get messageStream => _messageController.stream;
@@ -37,7 +50,15 @@ class ChatService with WidgetsBindingObserver {
   static const String _newMessageEvent = 'MessageSent';
   static const String _messageReadEvent = 'MessageRead';
 
-  final Set<String> _subscribedIds = {};
+  Stream<ChatTypingEvent> get typingStream => _typingController.stream;
+
+  static const String _typingEvent = 'client-typing';
+  static const String _channelPrefix = 'private-conversation.';
+
+  final Map<String, ({Set<Object> owners, Future<void> ready})> _subscriptions =
+      {};
+  // The plugin may return from subscribe before Pusher authorizes the channel.
+  final Set<String> _readyChannels = {};
   bool _initialized = false;
   bool _observing = false;
 
@@ -45,21 +66,27 @@ class ChatService with WidgetsBindingObserver {
   Future<void> ensureInitialized() async {
     if (_initialized) return;
 
-    const pusherKey = String.fromEnvironment('PUSHER_APP_KEY');
-    const pusherCluster = String.fromEnvironment('PUSHER_CLUSTER');
-    if (pusherKey.isEmpty || pusherCluster.isEmpty) {
+    if (_pusherKey.isEmpty || _pusherCluster.isEmpty) {
       debugPrint('ChatService: Pusher credentials not provided');
       return;
     }
 
     try {
       await _pusher.init(
-        apiKey: pusherKey,
-        cluster: pusherCluster,
+        apiKey: _pusherKey,
+        cluster: _pusherCluster,
         onConnectionStateChange: _onConnectionStateChange,
         onError: _onError,
         onEvent: _onEvent,
         onAuthorizer: _onAuthorizer,
+        onSubscriptionSucceeded: (channelName, _) {
+          if (channelName.startsWith(_channelPrefix) &&
+              _subscriptions.containsKey(
+                channelName.substring(_channelPrefix.length),
+              )) {
+            _readyChannels.add(channelName);
+          }
+        },
       );
       await _pusher.connect();
       _initialized = true;
@@ -72,32 +99,77 @@ class ChatService with WidgetsBindingObserver {
     }
   }
 
-  Future<void> subscribe(String conversationId) async {
-    if (_subscribedIds.contains(conversationId)) return;
-    _subscribedIds.add(conversationId);
+  Future<void> subscribe(String conversationId, {required Object owner}) {
+    final subscription = _subscriptions.putIfAbsent(
+      conversationId,
+      () => (owners: <Object>{}, ready: _subscribeChannel(conversationId)),
+    );
+    subscription.owners.add(owner);
+    return subscription.ready;
+  }
 
+  Future<void> _subscribeChannel(String conversationId) async {
     if (!_initialized) return;
 
     try {
-      await _pusher.subscribe(
-        channelName: 'private-conversation.$conversationId',
-      );
+      await _pusher.subscribe(channelName: '$_channelPrefix$conversationId');
     } catch (e) {
       debugPrint('Subscribe error: $e');
     }
   }
 
-  Future<void> unsubscribe(String conversationId) async {
-    if (!_subscribedIds.remove(conversationId)) return;
-
+  Future<void> unsubscribe(
+    String conversationId, {
+    required Object owner,
+  }) async {
+    final subscription = _subscriptions[conversationId];
+    if (subscription == null ||
+        !subscription.owners.remove(owner) ||
+        subscription.owners.isNotEmpty) {
+      return;
+    }
+    // Another route can claim the same channel while the plugin is subscribing.
+    await subscription.ready;
+    if (_subscriptions[conversationId] != subscription ||
+        subscription.owners.isNotEmpty) {
+      return;
+    }
+    _subscriptions.remove(conversationId);
+    final channelName = '$_channelPrefix$conversationId';
+    _readyChannels.remove(channelName);
     if (!_initialized) return;
 
     try {
-      await _pusher.unsubscribe(
-        channelName: 'private-conversation.$conversationId',
-      );
+      await _pusher.unsubscribe(channelName: channelName);
     } catch (e) {
       debugPrint('Unsubscribe error: $e');
+    }
+  }
+
+  Future<void> sendTyping(
+    String conversationId, {
+    required Object owner,
+    required String userId,
+    required bool isTyping,
+  }) async {
+    final channelName = '$_channelPrefix$conversationId';
+    if (!_initialized ||
+        _subscriptions[conversationId]?.owners.contains(owner) != true ||
+        !_readyChannels.contains(channelName) ||
+        _pusher.getChannel(channelName) == null) {
+      return;
+    }
+
+    try {
+      await _pusher.trigger(
+        PusherEvent(
+          channelName: channelName,
+          eventName: _typingEvent,
+          data: jsonEncode({'user_id': userId, 'is_typing': isTyping}),
+        ),
+      );
+    } catch (_) {
+      // Client events may be disabled or the channel may be reconnecting.
     }
   }
 
@@ -120,6 +192,7 @@ class ChatService with WidgetsBindingObserver {
 
   void _onConnectionStateChange(String currentState, String? previousState) {
     debugPrint('Pusher state: $previousState -> $currentState');
+    if (currentState != 'CONNECTED') _readyChannels.clear();
     if (currentState == 'CONNECTED' && previousState != null) {
       _syncAll();
     }
@@ -130,11 +203,19 @@ class ChatService with WidgetsBindingObserver {
   }
 
   void _onEvent(PusherEvent event) {
+    if (event.eventName == _typingEvent) {
+      _handleTypingEvent(event);
+      return;
+    }
+    if (event.eventName != _newMessageEvent &&
+        event.eventName != _messageReadEvent) {
+      return;
+    }
     try {
       final data = jsonDecode(event.data) as Map<String, dynamic>;
       if (event.eventName == _newMessageEvent) {
         _messageController.add(ChatMessage.fromJson(data));
-      } else if (event.eventName == _messageReadEvent) {
+      } else {
         _messageReadController.add(MessageReadEvent.fromJson(data));
       }
     } catch (e) {
@@ -142,10 +223,31 @@ class ChatService with WidgetsBindingObserver {
     }
   }
 
+  void _handleTypingEvent(PusherEvent event) {
+    if (!event.channelName.startsWith(_channelPrefix)) return;
+    final conversationId = event.channelName.substring(_channelPrefix.length);
+    if (_subscriptions[conversationId]?.owners.isNotEmpty != true) return;
+
+    try {
+      final data = event.data is String ? jsonDecode(event.data) : event.data;
+      if (data is! Map) return;
+      final userId = data['user_id'];
+      final isTyping = data['is_typing'];
+      if (userId is! String || userId.isEmpty || isTyping is! bool) return;
+      _typingController.add((
+        conversationId: conversationId,
+        userId: userId,
+        isTyping: isTyping,
+      ));
+    } catch (_) {
+      // Ignore malformed client events.
+    }
+  }
+
   /// Fetch the latest messages for every subscribed conversation and emit
   /// them on [syncStream] so the open screen can fill gaps.
   Future<void> _syncAll() async {
-    for (final id in _subscribedIds.toList()) {
+    for (final id in _subscriptions.keys.toList()) {
       try {
         final messages = await _apiClient.getMessages(id, limit: 30);
         if (messages.isNotEmpty) _syncController.add(messages);
@@ -166,7 +268,8 @@ class ChatService with WidgetsBindingObserver {
   /// Disconnect Pusher and drop all subscriptions (e.g. on logout).
   /// The instance can be re-initialized afterwards.
   Future<void> disconnect() async {
-    _subscribedIds.clear();
+    _subscriptions.clear();
+    _readyChannels.clear();
     if (_observing) {
       WidgetsBinding.instance.removeObserver(this);
       _observing = false;
@@ -185,5 +288,6 @@ class ChatService with WidgetsBindingObserver {
     await _messageController.close();
     await _syncController.close();
     await _messageReadController.close();
+    await _typingController.close();
   }
 }
