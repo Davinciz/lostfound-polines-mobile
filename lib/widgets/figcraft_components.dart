@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/unread_badge_notifier.dart';
 import '../utils/app_colors.dart';
 import '../utils/time_ago.dart';
 
@@ -174,7 +175,7 @@ class FeedReportCard extends StatelessWidget {
 /// Five equally sized hit targets; reporting stays an action, not a route.
 class AppBottomNav extends StatelessWidget {
   final int selectedIndex;
-  final int unreadCount;
+  final int? unreadCount;
   final ValueChanged<int> onSelect;
   final VoidCallback onReport;
   const AppBottomNav({
@@ -238,9 +239,10 @@ class AppBottomNav extends StatelessWidget {
                     : AppColors.navInactive,
               ),
               icon: Badge(
-                isLabelVisible: index == 2 && unreadCount > 0,
+                isLabelVisible:
+                    index == 2 && formatUnreadBadgeCount(unreadCount) != null,
                 label: Text(
-                  unreadCount > 99 ? '99+' : '$unreadCount',
+                  formatUnreadBadgeCount(unreadCount) ?? '',
                   style: const TextStyle(fontSize: 12),
                 ),
                 backgroundColor: AppColors.accentYellow,

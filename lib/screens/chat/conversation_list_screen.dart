@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../models/conversation.dart';
 import '../../services/chat_service.dart';
+import '../../services/unread_badge_notifier.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
@@ -199,6 +200,7 @@ class ConversationListScreenState extends State<ConversationListScreen>
         await _apiClient.archiveConversation(conversation.id);
       }
       if (!mounted) return;
+      unawaited(context.read<UnreadBadgeNotifier>().refresh());
       AppSnackBar.success(
         context,
         wasArchived ? 'Chat dibuka dari arsip' : 'Chat diarsipkan',
@@ -252,6 +254,7 @@ class ConversationListScreenState extends State<ConversationListScreen>
       await _apiClient.deleteConversation(conversation.id);
       if (!mounted) return false;
       if (removeOnSuccess) _removeLocally(conversation.id);
+      unawaited(context.read<UnreadBadgeNotifier>().refresh());
       AppSnackBar.success(context, 'Chat dihapus dari daftar kamu');
       return true;
     } on DioException catch (e) {

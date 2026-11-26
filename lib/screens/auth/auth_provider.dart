@@ -84,6 +84,9 @@ class AuthProvider extends ChangeNotifier {
     try {
       await _profileCacheWrite;
       final response = await _apiClient.googleLogin(idToken);
+      if (_user != null && _user!.id != response.user.id) {
+        _sessionLifecycle?.invalidateSession();
+      }
       _user = response.user;
       _isLoading = false;
       notifyListeners();
@@ -159,7 +162,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void updateUser(User user) {
-    if (_user?.id != user.id) _authRevision++;
+    final previousUserId = _user?.id;
+    if (_user?.id != user.id) {
+      _authRevision++;
+    }
+    if (previousUserId != null && previousUserId != user.id) {
+      _sessionLifecycle?.invalidateSession();
+    }
     _isLoggingOut = false;
     _user = user;
     notifyListeners();
@@ -168,11 +177,14 @@ class AuthProvider extends ChangeNotifier {
   /// Dipanggil interceptor saat 401 — reset state tanpa memanggil API.
   void forceLogout() {
     if (_logoutFuture != null) {
-      _sessionLifecycle?.invalidateSession();
       _user = null;
       notifyListeners();
       return;
     }
+    _user = null;
+    _isLoading = false;
+    _isLoggingOut = false;
+    notifyListeners();
     unawaited(_logout(localOnly: true));
   }
 

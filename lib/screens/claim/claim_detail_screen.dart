@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/claim.dart';
+import '../../services/unread_badge_notifier.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
@@ -111,6 +114,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
 
   Future<void> _openChat() async {
     if (_isOpeningChat) return;
+    final unreadBadge = context.read<UnreadBadgeNotifier>();
     setState(() => _isOpeningChat = true);
     try {
       final currentUserId = context.read<AuthProvider>().user?.id;
@@ -131,6 +135,12 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
           ),
         ),
       );
+      if (!mounted) return;
+      unawaited(() async {
+        try {
+          await unreadBadge.refresh();
+        } catch (_) {}
+      }());
       await _reloadClaim();
     } catch (e) {
       if (mounted) AppSnackBar.error(context, apiErrorMessage(e));

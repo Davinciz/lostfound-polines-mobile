@@ -7,18 +7,20 @@ import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/screens/chat/conversation_list_screen.dart';
 import 'package:campus_lostfound_mobile/services/chat_service.dart';
+import 'package:campus_lostfound_mobile/services/unread_badge_notifier.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 
 Map<String, dynamic> _conversationJson(
   String id,
   String name, {
   bool archived = false,
+  int unreadCount = 0,
 }) {
   return {
     'id': id,
     'claim_id': null,
     'other_user': {'id': 'user-$id', 'name': name},
-    'unread_count': 0,
+    'unread_count': unreadCount,
     'is_archived': archived,
     'created_at': '2026-10-18T08:00:00Z',
     'updated_at': '2026-10-18T08:00:00Z',
@@ -26,36 +28,77 @@ Map<String, dynamic> _conversationJson(
 }
 
 class _FakeApiClient extends ApiClient {
-  _FakeApiClient({this.failDeleteWith});
+  _FakeApiClient({
+    this.failDeleteWith,
+    this.failArchive = false,
+    this.failUnarchive = false,
+  }) : activeConversations = [
+         Conversation.fromJson(
+           _conversationJson('conv-normal', 'Chat Normal', unreadCount: 3),
+         ),
+       ],
+       archivedConversations = [
+         Conversation.fromJson(
+           _conversationJson(
+             'conv-arch',
+             'Chat Arsip',
+             archived: true,
+             unreadCount: 5,
+           ),
+         ),
+       ];
 
   /// Status code yang dikembalikan `deleteConversation`, null = sukses.
   final int? failDeleteWith;
+  final bool failArchive;
+  final bool failUnarchive;
 
   final List<bool> listCalls = [];
   final List<String> deleted = [];
   final List<String> archived = [];
   final List<String> unarchived = [];
+  final List<Conversation> activeConversations;
+  final List<Conversation> archivedConversations;
+  int badgeLoads = 0;
 
   @override
   Future<List<Conversation>> getConversations({bool archived = false}) async {
     listCalls.add(archived);
-    if (archived) {
-      return [
-        Conversation.fromJson(
-          _conversationJson('conv-arch', 'Chat Arsip', archived: true),
-        ),
-      ];
-    }
-    return [
-      Conversation.fromJson(_conversationJson('conv-normal', 'Chat Normal')),
-    ];
+    return List.of(archived ? archivedConversations : activeConversations);
   }
 
   @override
-  Future<void> archiveConversation(String id) async => archived.add(id);
+  Future<void> archiveConversation(String id) async {
+    if (failArchive) throw StateError('archive failed');
+    archived.add(id);
+    final conversation = activeConversations.removeWhereById(id);
+    archivedConversations.add(
+      Conversation.fromJson(
+        _conversationJson(
+          conversation.id,
+          conversation.otherUser.name!,
+          archived: true,
+          unreadCount: conversation.unreadCount,
+        ),
+      ),
+    );
+  }
 
   @override
-  Future<void> unarchiveConversation(String id) async => unarchived.add(id);
+  Future<void> unarchiveConversation(String id) async {
+    if (failUnarchive) throw StateError('unarchive failed');
+    unarchived.add(id);
+    final conversation = archivedConversations.removeWhereById(id);
+    activeConversations.add(
+      Conversation.fromJson(
+        _conversationJson(
+          conversation.id,
+          conversation.otherUser.name!,
+          unreadCount: conversation.unreadCount,
+        ),
+      ),
+    );
+  }
 
   @override
   Future<void> deleteConversation(String id) async {
@@ -70,14 +113,30 @@ class _FakeApiClient extends ApiClient {
       );
     }
     deleted.add(id);
+    activeConversations.removeWhere((conversation) => conversation.id == id);
+    archivedConversations.removeWhere((conversation) => conversation.id == id);
   }
 }
 
-Future<void> _pump(WidgetTester tester, ApiClient api) async {
+extension on List<Conversation> {
+  Conversation removeWhereById(String id) =>
+      removeAt(indexWhere((conversation) => conversation.id == id));
+}
+
+Future<UnreadBadgeNotifier> _pump(WidgetTester tester, _FakeApiClient api) async {
+  final unreadBadge = UnreadBadgeNotifier(
+    loadConversations: () {
+      api.badgeLoads++;
+      return api.getConversations(archived: false);
+    },
+    isSessionActive: () => true,
+  )..startSession();
+  addTearDown(unreadBadge.dispose);
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         Provider<ApiClient>.value(value: api),
+        ChangeNotifierProvider<UnreadBadgeNotifier>.value(value: unreadBadge),
         Provider<ChatService>(
           create: (_) => ChatService(api),
           dispose: (_, service) => service.dispose(),
@@ -90,6 +149,9 @@ Future<void> _pump(WidgetTester tester, ApiClient api) async {
     ),
   );
   await tester.pumpAndSettle();
+  await unreadBadge.refresh();
+  await tester.pump();
+  return unreadBadge;
 }
 
 void main() {
@@ -130,7 +192,8 @@ void main() {
     tester,
   ) async {
     final api = _FakeApiClient();
-    await _pump(tester, api);
+    final badge = await _pump(tester, api);
+    final badgeLoadsBeforeDelete = api.badgeLoads;
 
     await tester.longPress(find.text('Chat Normal'));
     await tester.pumpAndSettle();
@@ -143,6 +206,46 @@ void main() {
 
     expect(api.deleted, ['conv-normal']);
     expect(find.text('Chat Normal'), findsNothing);
+    expect(api.badgeLoads, badgeLoadsBeforeDelete + 1);
+    expect(badge.count, 0);
+  });
+
+  testWidgets('swipe delete refreshes badge and shows empty state', (
+    tester,
+  ) async {
+    final api = _FakeApiClient();
+    final badge = await _pump(tester, api);
+    final badgeLoadsBeforeDelete = api.badgeLoads;
+
+    await tester.drag(find.text('Chat Normal'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus chat?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Hapus'));
+    await tester.pumpAndSettle();
+
+    expect(api.deleted, ['conv-normal']);
+    expect(api.badgeLoads, badgeLoadsBeforeDelete + 1);
+    expect(badge.count, 0);
+    expect(find.text('Belum ada percakapan'), findsOneWidget);
+  });
+
+  testWidgets('gagal menghapus chat tidak refresh badge', (tester) async {
+    final api = _FakeApiClient(failDeleteWith: 409);
+    final badge = await _pump(tester, api);
+    final badgeLoadsBeforeDelete = api.badgeLoads;
+
+    await tester.longPress(find.text('Chat Normal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mengerti'));
+    await tester.pumpAndSettle();
+
+    expect(api.badgeLoads, badgeLoadsBeforeDelete);
+    expect(badge.count, 3);
+    expect(find.text('Chat Normal'), findsOneWidget);
   });
 
   testWidgets('409 menampilkan peringatan dan mempertahankan chat', (
@@ -171,7 +274,8 @@ void main() {
     tester,
   ) async {
     final api = _FakeApiClient();
-    await _pump(tester, api);
+    final badge = await _pump(tester, api);
+    final badgeLoadsBeforeArchive = api.badgeLoads;
     api.listCalls.clear();
 
     await tester.longPress(find.text('Chat Normal'));
@@ -181,5 +285,59 @@ void main() {
 
     expect(api.archived, ['conv-normal']);
     expect(api.listCalls, containsAll([false, true]));
+    expect(api.badgeLoads, badgeLoadsBeforeArchive + 1);
+    expect(badge.count, 0);
+  });
+
+  testWidgets('gagal mengarsipkan chat tidak refresh badge', (tester) async {
+    final api = _FakeApiClient(failArchive: true);
+    final badge = await _pump(tester, api);
+    final badgeLoadsBeforeArchive = api.badgeLoads;
+
+    await tester.longPress(find.text('Chat Normal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Arsipkan'));
+    await tester.pumpAndSettle();
+
+    expect(api.badgeLoads, badgeLoadsBeforeArchive);
+    expect(badge.count, 3);
+    expect(find.text('Chat Normal'), findsOneWidget);
+  });
+
+  testWidgets('buka arsip sukses refresh badge setelah request berhasil', (
+    tester,
+  ) async {
+    final api = _FakeApiClient();
+    final badge = await _pump(tester, api);
+    final badgeLoadsBeforeUnarchive = api.badgeLoads;
+
+    await tester.tap(find.text('Arsip'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Chat Arsip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buka arsip'));
+    await tester.pumpAndSettle();
+
+    expect(api.unarchived, ['conv-arch']);
+    expect(api.badgeLoads, badgeLoadsBeforeUnarchive + 1);
+    expect(badge.count, 8);
+    expect(find.text('Chat Arsip'), findsNothing);
+  });
+
+  testWidgets('gagal membuka arsip tidak refresh badge', (tester) async {
+    final api = _FakeApiClient(failUnarchive: true);
+    final badge = await _pump(tester, api);
+    final badgeLoadsBeforeUnarchive = api.badgeLoads;
+
+    await tester.tap(find.text('Arsip'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Chat Arsip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buka arsip'));
+    await tester.pumpAndSettle();
+
+    expect(api.badgeLoads, badgeLoadsBeforeUnarchive);
+    expect(badge.count, 3);
+    expect(find.text('Chat Arsip'), findsOneWidget);
   });
 }

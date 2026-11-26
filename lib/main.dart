@@ -12,11 +12,23 @@ import 'screens/auth/auth_screen.dart';
 import 'services/chat_service.dart';
 import 'services/fcm_service.dart';
 import 'services/notification_router.dart';
+import 'services/unread_badge_notifier.dart';
 import 'utils/app_theme.dart';
 import 'screens/auth/intro_screen.dart';
+import 'screens/home/main_tab_screen.dart';
 
 /// Global navigator key — dipakai AuthInterceptor untuk navigasi tanpa context.
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+UnreadBadgeNotifier createUnreadBadgeNotifier(
+  ApiClient apiClient,
+  AuthProvider authProvider,
+) =>
+    UnreadBadgeNotifier(
+      loadConversations: () => apiClient.getConversations(archived: false),
+      isSessionActive: () =>
+          authProvider.isAuthenticated && !authProvider.isLoggingOut,
+    );
 
 // Top-level function untuk background FCM handler
 @pragma('vm:entry-point')
@@ -80,6 +92,12 @@ class CampusLostFoundApp extends StatelessWidget {
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(apiClient),
         ),
+        ChangeNotifierProvider<UnreadBadgeNotifier>(
+          create: (context) => createUnreadBadgeNotifier(
+            apiClient,
+            context.read<AuthProvider>(),
+          ),
+        ),
         Provider<ChatService>(
           create: (_) => ChatService(apiClient),
           dispose: (_, service) => service.dispose(),
@@ -91,6 +109,7 @@ class CampusLostFoundApp extends StatelessWidget {
             final fcmService = FcmService(
               apiClient: apiClient,
               auth: auth,
+              unreadBadgeNotifier: context.read<UnreadBadgeNotifier>(),
               router: NotificationRouter(
                 navigatorKey: navigatorKey,
                 apiClient: apiClient,
@@ -108,7 +127,7 @@ class CampusLostFoundApp extends StatelessWidget {
         title: 'Campus Lost & Found',
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
-        navigatorObservers: [notificationRouteObserver],
+        navigatorObservers: [notificationRouteObserver, mainTabRouteObserver],
         theme: AppTheme.lightTheme,
         home: const IntroScreen(),
       ),
