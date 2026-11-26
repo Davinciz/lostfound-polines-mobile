@@ -24,6 +24,7 @@ class _ReadOnlyApiClient extends ApiClient {
   final String? statusAfterClaimAction;
   final List<ChatMessage> messages;
   int sendCalls = 0;
+  int markConversationReadCalls = 0;
   int claimGetCalls = 0;
   int rejectCalls = 0;
 
@@ -49,7 +50,9 @@ class _ReadOnlyApiClient extends ApiClient {
   }
 
   @override
-  Future<void> markMessageRead(String messageId) async {}
+  Future<void> markConversationRead(String conversationId) async {
+    markConversationReadCalls++;
+  }
 
   @override
   Future<ChatMessage> sendMessage(String conversationId, String message) async {

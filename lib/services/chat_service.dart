@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:pusher_channels_flutter/pusher_channels_flutter.dart';
+
 import '../api/api_client.dart';
 import '../models/chat_message.dart';
+import '../models/message_read_event.dart';
 
 /// Application-level Pusher client.
 ///
@@ -18,6 +21,7 @@ class ChatService with WidgetsBindingObserver {
 
   final _messageController = StreamController<ChatMessage>.broadcast();
   final _syncController = StreamController<List<ChatMessage>>.broadcast();
+  final _messageReadController = StreamController<MessageReadEvent>.broadcast();
 
   /// Realtime messages pushed by Pusher (event `MessageSent`).
   Stream<ChatMessage> get messageStream => _messageController.stream;
@@ -26,7 +30,12 @@ class ChatService with WidgetsBindingObserver {
   /// them into their store (dedup by id) without scroll/read side effects.
   Stream<List<ChatMessage>> get syncStream => _syncController.stream;
 
+  /// Read receipts broadcast by Pusher (event `MessageRead`).
+  Stream<MessageReadEvent> get messageReadStream =>
+      _messageReadController.stream;
+
   static const String _newMessageEvent = 'MessageSent';
+  static const String _messageReadEvent = 'MessageRead';
 
   final Set<String> _subscribedIds = {};
   bool _initialized = false;
@@ -121,13 +130,15 @@ class ChatService with WidgetsBindingObserver {
   }
 
   void _onEvent(PusherEvent event) {
-    if (event.eventName != _newMessageEvent) return;
     try {
       final data = jsonDecode(event.data) as Map<String, dynamic>;
-      final message = ChatMessage.fromJson(data);
-      _messageController.add(message);
+      if (event.eventName == _newMessageEvent) {
+        _messageController.add(ChatMessage.fromJson(data));
+      } else if (event.eventName == _messageReadEvent) {
+        _messageReadController.add(MessageReadEvent.fromJson(data));
+      }
     } catch (e) {
-      debugPrint('Parse MessageSent error: $e');
+      debugPrint('Parse ${event.eventName} error: $e');
     }
   }
 
@@ -173,5 +184,6 @@ class ChatService with WidgetsBindingObserver {
     await disconnect();
     await _messageController.close();
     await _syncController.close();
+    await _messageReadController.close();
   }
 }

@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 
 import '../../api/api_client.dart';
 import '../../models/chat_message.dart';
+import '../../models/message_read_event.dart';
 import '../../models/claim.dart';
 import '../../widgets/claim_actions.dart';
 import '../../utils/api_error.dart';
@@ -44,7 +45,8 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> with RouteAware {
+class _ChatScreenState extends State<ChatScreen>
+    with RouteAware, WidgetsBindingObserver {
   ModalRoute<dynamic>? _notificationRoute;
 
   @override
@@ -78,9 +80,10 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
   ChatService? _chatService;
   StreamSubscription<ChatMessage>? _messageSubscription;
   StreamSubscription<List<ChatMessage>>? _syncSubscription;
-
-  /// Message ids already PATCHed in this session, to avoid resending.
-  final Set<String> _readSent = {};
+  StreamSubscription<MessageReadEvent>? _messageReadSubscription;
+  Timer? _readDebounce;
+  bool _markReadInFlight = false;
+  bool _markReadAgain = false;
 
   ConversationReport? _reportContext;
   bool _openingReport = false;
@@ -150,10 +153,18 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
     _reportContext = widget.reportContext;
     _initialize();
     if (widget.claimId != null) _loadClaim();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _scheduleMarkConversationRead();
+    }
   }
 
   Future<void> _loadClaim() async {
@@ -212,6 +223,9 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
       }
     });
     _syncSubscription = _chatService!.syncStream.listen(_handleSyncedMessages);
+    _messageReadSubscription = _chatService!.messageReadStream.listen(
+      _handleMessageRead,
+    );
 
     await _loadMessages();
   }
@@ -241,7 +255,7 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
           _isLoadingMore = false;
         });
 
-        _markUnreadMessagesAsRead();
+        if (isInitial) _scheduleMarkConversationRead();
 
         if (isInitial) _scrollToBottom();
       }
@@ -263,7 +277,7 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
     });
     _scrollToBottom();
     if (message.senderId != _currentUserId) {
-      _markMessageAsRead(message.id);
+      _scheduleMarkConversationRead();
     }
   }
 
@@ -276,28 +290,46 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
     final added = relevant.where((m) => !_store.contains(m.id)).toList();
     if (added.isEmpty) return;
     setState(() => _store.merge(added));
-    _markUnreadMessagesAsRead();
-  }
-
-  void _markUnreadMessagesAsRead() {
-    for (final msg in _store.sorted) {
-      if (msg.senderId != _currentUserId && msg.readAt == null) {
-        _markMessageAsRead(msg.id);
-      }
+    if (added.any((message) => message.senderId != _currentUserId)) {
+      _scheduleMarkConversationRead();
     }
   }
 
-  Future<void> _markMessageAsRead(String messageId) async {
-    if (_readSent.contains(messageId)) return;
-    _readSent.add(messageId);
+  void _handleMessageRead(MessageReadEvent event) {
+    final currentUserId = _currentUserId;
+    if (event.conversationId != widget.conversationId ||
+        currentUserId == null ||
+        event.readerId == currentUserId) {
+      return;
+    }
+    setState(() {
+      _store.applyReadEvent(event, currentUserId: currentUserId);
+    });
+  }
+
+  void _scheduleMarkConversationRead() {
+    _readDebounce?.cancel();
+    _readDebounce = Timer(const Duration(milliseconds: 500), () {
+      _markConversationRead();
+    });
+  }
+
+  Future<void> _markConversationRead() async {
+    if (_markReadInFlight) {
+      _markReadAgain = true;
+      return;
+    }
+    _markReadInFlight = true;
     try {
-      await _apiClient.markMessageRead(messageId);
-      if (mounted) {
-        setState(() => _store.updateReadAt(messageId, DateTime.now()));
-      }
+      await _apiClient.markConversationRead(widget.conversationId);
     } catch (e) {
-      _readSent.remove(messageId); // allow retry on failure
-      debugPrint('Mark read error: $e');
+      debugPrint('Mark conversation read error: $e');
+    } finally {
+      _markReadInFlight = false;
+      if (_markReadAgain) {
+        _markReadAgain = false;
+        _scheduleMarkConversationRead();
+      }
     }
   }
 
@@ -636,6 +668,9 @@ class _ChatScreenState extends State<ChatScreen> with RouteAware {
     activeChatTracker.deactivate(this);
     _messageSubscription?.cancel();
     _syncSubscription?.cancel();
+    _messageReadSubscription?.cancel();
+    _readDebounce?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _chatService?.unsubscribe(widget.conversationId);
     _messageController.dispose();
     _scrollController.dispose();
