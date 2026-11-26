@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -92,13 +93,13 @@ class _ChatScreenState extends State<ChatScreen>
   String? _serverReadonlyReason;
 
   bool _isLoading = true;
-  bool _isSending = false;
   bool _isLoadingMore = false;
   String? _error;
   String? _currentUserId;
 
   static const int _messageLimit = 50;
   static const int _maxMessageLength = 2000;
+  static final Random _secureRandom = Random.secure();
 
   String? get _effectiveReadonlyReason {
     if (_serverReadonlyReason != null) return _serverReadonlyReason;
@@ -271,9 +272,13 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _handleIncomingMessage(ChatMessage message) {
-    if (_store.contains(message.id)) return;
+    final added = _store.mergeIncomingMessage(
+      message,
+      currentUserId: _currentUserId ?? '',
+    );
+    if (!added) return;
     setState(() {
-      _store.merge([message]);
+      // The store already merged the event; rebuild the message list.
     });
     _scrollToBottom();
     if (message.senderId != _currentUserId) {
@@ -369,36 +374,116 @@ class _ChatScreenState extends State<ChatScreen>
       return;
     }
 
-    setState(() => _isSending = true);
+    final now = DateTime.now();
+    final localMessage = ChatMessage(
+      id: _newLocalMessageId(),
+      conversationId: widget.conversationId,
+      senderId: _currentUserId ?? '',
+      message: text,
+      createdAt: now,
+      updatedAt: now,
+      deliveryStatus: MessageDeliveryStatus.sending,
+    );
+    setState(() {
+      _store.merge([localMessage]);
+      _messageController.clear();
+    });
+    _scrollToBottom();
+    await _deliverMessage(localMessage);
+  }
+
+  String _newLocalMessageId() {
+    String hex(int count) => List.generate(
+      count,
+      (_) => _secureRandom.nextInt(16).toRadixString(16),
+    ).join();
+
+    final variant = (8 + _secureRandom.nextInt(4)).toRadixString(16);
+    return 'local-${hex(8)}-${hex(4)}-4${hex(3)}-$variant${hex(3)}-${hex(12)}';
+  }
+
+  Future<void> _deliverMessage(ChatMessage localMessage) async {
+    try {
+      final serverMessage = await _apiClient.sendMessage(
+        widget.conversationId,
+        localMessage.message,
+      );
+      if (!mounted) return;
+      setState(() {
+        _store.replaceLocalWithServer(localMessage.id, serverMessage);
+      });
+      _scrollToBottom();
+    } catch (error) {
+      if (!mounted) return;
+      final readonlyReason = _readonlyReasonFromError(error);
+      final isReadOnly = readonlyReason != null;
+      setState(() {
+        _store.setDeliveryStatus(
+          localMessage.id,
+          isReadOnly
+              ? MessageDeliveryStatus.failedReadOnly
+              : MessageDeliveryStatus.failed,
+        );
+        if (readonlyReason != null) {
+          _serverReadonlyReason = readonlyReason;
+        }
+      });
+    }
+  }
+
+  Future<void> _retryMessage(ChatMessage message) async {
+    if (message.deliveryStatus != MessageDeliveryStatus.failed) return;
+    setState(() {
+      _store.setDeliveryStatus(message.id, MessageDeliveryStatus.sending);
+    });
 
     try {
-      final message = await _apiClient.sendMessage(widget.conversationId, text);
-      if (mounted) {
+      final latestMessages = await _apiClient.getMessages(
+        widget.conversationId,
+        limit: _messageLimit,
+      );
+      if (!mounted) return;
+      final now = DateTime.now();
+      final duplicate =
+          latestMessages
+              .where(
+                (candidate) =>
+                    candidate.senderId == _currentUserId &&
+                    candidate.message == message.message &&
+                    now.difference(candidate.createdAt).abs() <=
+                        const Duration(minutes: 1),
+              )
+              .toList()
+            ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+      if (duplicate.isNotEmpty) {
         setState(() {
-          _store.merge([message]);
-          _messageController.clear();
-          _isSending = false;
+          _store.replaceLocalWithServer(message.id, duplicate.first);
         });
         _scrollToBottom();
+        return;
       }
-    } catch (e) {
-      if (mounted) {
-        final readonlyReason = _readonlyReasonFromError(e);
-        setState(() {
-          _isSending = false;
-          if (readonlyReason != null) {
-            _serverReadonlyReason = readonlyReason;
-          }
-        });
-        if (readonlyReason == null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Gagal mengirim pesan: ${apiErrorMessage(e)}'),
-            ),
-          );
-        }
-      }
+      await _deliverMessage(
+        message.copyWith(deliveryStatus: MessageDeliveryStatus.sending),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _store.setDeliveryStatus(message.id, MessageDeliveryStatus.failed);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Pesan belum dapat diperiksa: ${apiErrorMessage(error)}',
+          ),
+        ),
+      );
     }
+  }
+
+  void _deleteFailedMessage(ChatMessage message) {
+    if (message.deliveryStatus == MessageDeliveryStatus.sending) return;
+    setState(() => _store.remove(message.id));
   }
 
   String _formatMessageTime(DateTime dateTime) {
@@ -454,9 +539,62 @@ class _ChatScreenState extends State<ChatScreen>
                 ],
               ],
             ),
+            if (isMine &&
+                message.deliveryStatus != MessageDeliveryStatus.sent) ...[
+              const SizedBox(height: 4),
+              _buildDeliveryStatus(message),
+            ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildDeliveryStatus(ChatMessage message) {
+    final isSending = message.deliveryStatus == MessageDeliveryStatus.sending;
+    return Wrap(
+      spacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Icon(
+          isSending ? Icons.schedule : Icons.error_outline,
+          size: 14,
+          color: isSending ? AppColors.onPrimary : AppColors.danger,
+        ),
+        Text(
+          isSending ? 'Mengirim' : 'Gagal mengirim',
+          style: TextStyle(
+            fontSize: 12,
+            color: isSending
+                ? AppColors.onPrimary.withValues(alpha: 0.7)
+                : AppColors.danger,
+          ),
+        ),
+        if (message.deliveryStatus == MessageDeliveryStatus.failed) ...[
+          TextButton(
+            onPressed: () => _retryMessage(message),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.onPrimary,
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Coba lagi'),
+          ),
+        ],
+        if (message.deliveryStatus != MessageDeliveryStatus.sending) ...[
+          TextButton(
+            onPressed: () => _deleteFailedMessage(message),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.onPrimary,
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ],
     );
   }
 
@@ -468,8 +606,7 @@ class _ChatScreenState extends State<ChatScreen>
     final canSend =
         readonlyReason == null &&
         messageLength > 0 &&
-        messageLength <= _maxMessageLength &&
-        !_isSending;
+        messageLength <= _maxMessageLength;
 
     return Scaffold(
       appBar: AppBar(
@@ -646,7 +783,7 @@ class _ChatScreenState extends State<ChatScreen>
                           : AppColors.textSecondary,
                       child: IconButton(
                         icon: Icon(
-                          _isSending ? Icons.hourglass_empty : Icons.send,
+                          Icons.send,
                           color: AppColors.primary,
                           size: 20,
                         ),

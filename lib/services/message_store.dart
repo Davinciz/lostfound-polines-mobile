@@ -8,6 +8,7 @@ class MessageStore {
 
   final int pageSize;
   final Map<String, ChatMessage> _byId = {};
+  final Set<String> _processedSentEventIds = {};
   bool _hasMore = true;
 
   /// False once a page returned fewer rows than [pageSize].
@@ -19,7 +20,10 @@ class MessageStore {
   /// Messages ascending by created_at (oldest first).
   List<ChatMessage> get sorted {
     final list = _byId.values.toList()
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      ..sort((a, b) {
+        if (a.isLocal != b.isLocal) return a.isLocal ? 1 : -1;
+        return a.createdAt.compareTo(b.createdAt);
+      });
     return list;
   }
 
@@ -39,6 +43,47 @@ class MessageStore {
     }
     return added;
   }
+
+  /// Replace an optimistic message after its HTTP request succeeds.
+  void replaceLocalWithServer(String localId, ChatMessage serverMessage) {
+    _byId.remove(localId);
+    _processedSentEventIds.add(serverMessage.id);
+    merge([serverMessage]);
+  }
+
+  /// Merge a realtime message, reconciling the oldest matching pending send.
+  bool mergeIncomingMessage(
+    ChatMessage message, {
+    required String currentUserId,
+  }) {
+    if (!_processedSentEventIds.add(message.id)) {
+      if (_byId.containsKey(message.id)) merge([message]);
+      return false;
+    }
+    var removedPending = false;
+    if (message.senderId == currentUserId) {
+      final pending = sorted.where(
+        (candidate) =>
+            candidate.isLocal &&
+            candidate.senderId == currentUserId &&
+            candidate.deliveryStatus == MessageDeliveryStatus.sending &&
+            candidate.message == message.message,
+      );
+      if (pending.isNotEmpty) {
+        _byId.remove(pending.first.id);
+        removedPending = true;
+      }
+    }
+    return merge([message]) || removedPending;
+  }
+
+  void setDeliveryStatus(String id, MessageDeliveryStatus status) {
+    final message = _byId[id];
+    if (message == null) return;
+    _byId[id] = message.copyWith(deliveryStatus: status);
+  }
+
+  void remove(String id) => _byId.remove(id);
 
   /// Merge a fetched page and update [hasMore].
   void addPage(Iterable<ChatMessage> page) {
@@ -69,6 +114,7 @@ class MessageStore {
 
   void clear() {
     _byId.clear();
+    _processedSentEventIds.clear();
     _hasMore = true;
   }
 }
