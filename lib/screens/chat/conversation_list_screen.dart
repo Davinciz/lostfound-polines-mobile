@@ -376,10 +376,23 @@ class ConversationListScreenState extends State<ConversationListScreen>
     );
   }
 
+  TextStyle _previewStyle(Conversation conversation) => TextStyle(
+    color: AppColors.textSecondary,
+    fontSize: 14,
+    fontWeight: conversation.unreadCount > 0
+        ? FontWeight.w600
+        : FontWeight.normal,
+  );
+
   Widget _buildTile(Conversation conversation) {
-    final lastMessageTime = conversation.lastMessage != null
-        ? _formatTime(conversation.lastMessage!.createdAt)
+    final lastMessage = conversation.lastMessage;
+    final lastMessageTime = lastMessage != null
+        ? _formatTime(lastMessage.createdAt)
         : '';
+    final showPhoto =
+        lastMessage != null &&
+        lastMessage.hasImage &&
+        lastMessage.message.trim().isEmpty;
     final busy = _busyIds.contains(conversation.id);
 
     return ListTile(
@@ -413,18 +426,24 @@ class ConversationListScreenState extends State<ConversationListScreen>
           ],
         ],
       ),
-      subtitle: conversation.lastMessage != null
+      subtitle: showPhoto
+          ? Row(
+              children: [
+                const Icon(
+                  Icons.photo_camera_outlined,
+                  size: 14,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: 4),
+                Text('Foto', style: _previewStyle(conversation)),
+              ],
+            )
+          : lastMessage != null
           ? Text(
-              conversation.lastMessage!.message,
+              lastMessage.message,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 14,
-                fontWeight: conversation.unreadCount > 0
-                    ? FontWeight.w600
-                    : FontWeight.normal,
-              ),
+              style: _previewStyle(conversation),
             )
           : null,
       trailing: Column(

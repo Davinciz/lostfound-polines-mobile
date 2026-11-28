@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -23,7 +24,13 @@ class FcmAuth {
 
 const _fixedFcmAuth = 'fixedFcmAuth';
 const _skipSessionExpiry = 'skipSessionExpiry';
-const _sensitiveFcm = 'sensitiveFcm';
+const _sensitiveRequest = 'sensitiveRequest';
+
+typedef ChatImageAccess = ({
+  String url,
+  Map<String, String> headers,
+  String cacheKey,
+});
 
 class ApiClient {
   static const String baseUrl = String.fromEnvironment(
@@ -34,6 +41,8 @@ class ApiClient {
   final Dio _dio;
   final FlutterSecureStorage _storage;
   final VoidCallback? onSessionExpired;
+  String? _chatImageToken;
+  String? _chatImageCacheScope;
 
   // Expose dio for services that need it (e.g., UploadService)
   Dio get dio => _dio;
@@ -96,7 +105,7 @@ class ApiClient {
     extra: {
       _fixedFcmAuth: auth != null,
       _skipSessionExpiry: cleanup,
-      _sensitiveFcm: true,
+      _sensitiveRequest: true,
     },
   );
 
@@ -337,12 +346,71 @@ class ApiClient {
     return (response.data as List).map((e) => ChatMessage.fromJson(e)).toList();
   }
 
-  Future<ChatMessage> sendMessage(String conversationId, String message) async {
+  Future<ChatMessage> sendMessage(
+    String conversationId,
+    String message, {
+    File? image,
+  }) async {
     final response = await _dio.post(
       '/conversations/$conversationId/messages',
-      data: {'message': message},
+      data: image == null
+          ? {'message': message}
+          : FormData.fromMap({
+              'image': await MultipartFile.fromFile(
+                image.path,
+                filename: 'chat-photo.jpg',
+                contentType: DioMediaType('image', 'jpeg'),
+              ),
+              if (message.trim().isNotEmpty) 'message': message,
+            }),
+      options: image == null
+          ? null
+          : Options(
+              contentType: Headers.multipartFormDataContentType,
+              extra: {_sensitiveRequest: true},
+            ),
     );
     return ChatMessage.fromJson(response.data);
+  }
+
+  Future<ChatImageAccess?> chatImageAccess(String messageId, String url) async {
+    final base = Uri.parse(_dio.options.baseUrl);
+    final image = Uri.tryParse(url);
+    if (image == null ||
+        !image.hasAuthority ||
+        image.scheme != base.scheme ||
+        image.host != base.host ||
+        image.port != base.port ||
+        image.userInfo.isNotEmpty ||
+        image.hasQuery ||
+        image.hasFragment) {
+      return null;
+    }
+    final endpoint = base.replace(
+      pathSegments: [
+        ...base.pathSegments.where((segment) => segment.isNotEmpty),
+        'messages',
+        messageId,
+        'image',
+      ],
+    );
+    if (image.path != endpoint.path) return null;
+
+    final token = await _storage.read(key: 'auth_token');
+    if (token == null || token.isEmpty) return null;
+    if (_chatImageToken != token) {
+      _chatImageToken = token;
+      final random = Random.secure();
+      _chatImageCacheScope = List.generate(
+        16,
+        (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+    }
+    return (
+      url: endpoint.toString(),
+      headers: {'Authorization': 'Bearer $token'},
+      cacheKey: 'chat-$_chatImageCacheScope:$messageId',
+    );
   }
 
   Future<void> markConversationRead(String conversationId) async {
@@ -351,6 +419,8 @@ class ApiClient {
 
   // Logout
   Future<void> logout() async {
+    _chatImageToken = null;
+    _chatImageCacheScope = null;
     await _storage.delete(key: 'auth_token');
     await _storage.delete(key: 'user');
   }
@@ -427,7 +497,7 @@ class AuthInterceptor extends Interceptor {
   static void resetLogoutFlag() => _isHandling401 = false;
 }
 
-/// FCM errors may embed bearer/token payloads; silence only these requests.
+/// Keep FCM and photo uploads out of debug diagnostics.
 class _AppLogInterceptor extends LogInterceptor {
   _AppLogInterceptor({
     super.request,
@@ -440,7 +510,7 @@ class _AppLogInterceptor extends LogInterceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    if (options.extra[_sensitiveFcm] == true) {
+    if (options.extra[_sensitiveRequest] == true) {
       handler.next(options);
     } else {
       super.onRequest(options, handler);
@@ -449,7 +519,7 @@ class _AppLogInterceptor extends LogInterceptor {
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    if (response.requestOptions.extra[_sensitiveFcm] == true) {
+    if (response.requestOptions.extra[_sensitiveRequest] == true) {
       handler.next(response);
     } else {
       super.onResponse(response, handler);
@@ -458,7 +528,7 @@ class _AppLogInterceptor extends LogInterceptor {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    if (err.requestOptions.extra[_sensitiveFcm] == true) {
+    if (err.requestOptions.extra[_sensitiveRequest] == true) {
       handler.next(err);
     } else {
       super.onError(err, handler);
