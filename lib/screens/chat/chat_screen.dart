@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:dio/dio.dart';
 
@@ -23,6 +29,7 @@ import '../../utils/app_colors.dart';
 import '../auth/auth_provider.dart';
 import '../claim/claim_detail_screen.dart';
 import '../../widgets/chat_report_reference.dart';
+import '../../widgets/chat_message_photo.dart';
 import '../../widgets/quick_reply_chips.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
@@ -80,6 +87,11 @@ class _ChatScreenState extends State<ChatScreen>
   final FocusNode _messageFocus = FocusNode();
   final ScrollController _scrollController = ScrollController();
   String _draftText = '';
+  File? _draftPhoto;
+  bool _pickingPhoto = false;
+  final Set<String> _uploadingPhotos = {};
+  Future<void> _photoOperations = Future<void>.value();
+  late final int _authRevision;
 
   late final MessageStore _store = MessageStore(pageSize: _messageLimit);
 
@@ -109,6 +121,14 @@ class _ChatScreenState extends State<ChatScreen>
   static const int _messageLimit = 50;
   static const int _maxMessageLength = 2000;
   static final Random _secureRandom = Random.secure();
+
+  bool get _canSubmit {
+    final text = _draftText.trim();
+    return _canSendMessages &&
+        !_pickingPhoto &&
+        (_draftPhoto != null || text.isNotEmpty) &&
+        text.runes.length <= _maxMessageLength;
+  }
 
   String? get _effectiveReadonlyReason {
     if (_serverReadonlyReason != null) return _serverReadonlyReason;
@@ -175,6 +195,7 @@ class _ChatScreenState extends State<ChatScreen>
   void initState() {
     super.initState();
     _apiClient = context.read<ApiClient>();
+    _authRevision = context.read<AuthProvider>().sessionRevision;
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
     _messageController.addListener(_onDraftChanged);
@@ -337,6 +358,7 @@ class _ChatScreenState extends State<ChatScreen>
     final changed = _store.mergeIncomingMessage(
       message,
       currentUserId: _currentUserId ?? '',
+      onReconciled: _releaseLocalPhoto,
     );
     if (!changed) return;
     setState(() {
@@ -454,11 +476,120 @@ class _ChatScreenState extends State<ChatScreen>
     });
   }
 
-  Future<void> _sendMessage() async {
-    final text = _messageController.text.trim();
-    if (!_canSendMessages || text.isEmpty || text.length > _maxMessageLength) {
+  Future<void> _pickPhoto() async {
+    if (!_canSendMessages || _pickingPhoto) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Kamera'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Galeri'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || !_canSendMessages || source == null || _pickingPhoto) {
       return;
     }
+    setState(() {
+      _pickingPhoto = true;
+    });
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        requestFullMetadata: false,
+      );
+      if (picked == null || !mounted || !_canSendMessages) return;
+      final cache = await getTemporaryDirectory();
+      final path = await compute(_prepareChatPhoto, (
+        source: picked.path,
+        tempDirectory: cache.path,
+      ));
+      final photo = File(path);
+      if (!mounted || !_canSendMessages) {
+        unawaited(_deletePhoto(photo));
+        return;
+      }
+      _removeDraftPhoto();
+      setState(() {
+        _draftPhoto = photo;
+      });
+    } on PlatformException catch (error) {
+      final denied = const {
+        'camera_access_denied',
+        'camera_access_restricted',
+        'photos_access_denied',
+        'photos_access_restricted',
+        'photo_access_denied',
+        'photo_access_restricted',
+      }.contains(error.code);
+      _showSendError(
+        denied
+            ? 'Izin ${source == ImageSource.camera ? 'kamera' : 'galeri'} '
+                  'ditolak. Aktifkan izin di pengaturan perangkat.'
+            : 'Foto tidak dapat dipilih. Coba lagi.',
+      );
+    } on FormatException {
+      _showSendError('Pilih foto JPG, JPEG, PNG, atau WebP yang bisa dibuka.');
+    } on _ChatPhotoTooLarge {
+      _showSendError('Ukuran foto melebihi 2 MB setelah dikompres.');
+    } catch (_) {
+      _showSendError('Foto tidak dapat diproses. Pilih foto lain.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _pickingPhoto = false;
+        });
+      }
+    }
+  }
+
+  void _removeDraftPhoto() {
+    final photo = _draftPhoto;
+    if (photo == null) return;
+    setState(() {
+      _draftPhoto = null;
+    });
+    unawaited(_deletePhoto(photo));
+  }
+
+  Future<void> _deletePhoto(File photo) async {
+    unawaited(FileImage(photo).evict());
+    try {
+      await photo.delete();
+      await photo.parent.delete();
+    } on FileSystemException {
+      // The app cache can be cleared while a chat is open.
+    }
+  }
+
+  void _releaseLocalPhoto(ChatMessage message) {
+    final path = message.localImagePath;
+    if (path != null && !_uploadingPhotos.contains(message.id)) {
+      unawaited(_deletePhoto(File(path)));
+    }
+  }
+
+  void _showSendError(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _sendMessage() async {
+    if (!_canSubmit) return;
+    final text = _draftText.trim();
 
     final now = DateTime.now();
     final localMessage = ChatMessage(
@@ -466,17 +597,49 @@ class _ChatScreenState extends State<ChatScreen>
       conversationId: widget.conversationId,
       senderId: _currentUserId ?? '',
       message: text,
+      localImagePath: _draftPhoto?.path,
       createdAt: now,
       updatedAt: now,
-      deliveryStatus: MessageDeliveryStatus.sending,
+      deliveryStatus: _draftPhoto == null
+          ? MessageDeliveryStatus.sending
+          : MessageDeliveryStatus.queued,
     );
     setState(() {
+      _draftPhoto = null;
       _store.merge([localMessage]);
     });
     _typing?.onMessageSent();
     _messageController.clear();
     _scrollToBottom();
-    await _deliverMessage(localMessage);
+    if (localMessage.hasImage) {
+      await _queuePhotoOperation(
+        localMessage,
+        () => _deliverMessage(localMessage),
+      );
+    } else {
+      await _deliverMessage(localMessage);
+    }
+  }
+
+  // Realtime has no client-generated id for distinguishing equal captions.
+  Future<void> _queuePhotoOperation(
+    ChatMessage message,
+    Future<void> Function() operation,
+  ) {
+    final queued = _photoOperations.then((_) async {
+      if (!mounted || !_store.contains(message.id)) return;
+      setState(() {
+        _store.setDeliveryStatus(
+          message.id,
+          _canSendMessages
+              ? MessageDeliveryStatus.sending
+              : MessageDeliveryStatus.failedReadOnly,
+        );
+      });
+      if (_canSendMessages) await operation();
+    });
+    _photoOperations = queued.then<void>((_) {}, onError: (_) {});
+    return queued;
   }
 
   String _newLocalMessageId() {
@@ -490,10 +653,13 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _deliverMessage(ChatMessage localMessage) async {
+    final path = localMessage.localImagePath;
+    if (path != null) _uploadingPhotos.add(localMessage.id);
     try {
       final serverMessage = await _apiClient.sendMessage(
         widget.conversationId,
         localMessage.message,
+        image: path == null ? null : File(path),
       );
       if (!mounted) return;
       setState(() {
@@ -503,12 +669,18 @@ class _ChatScreenState extends State<ChatScreen>
     } catch (error) {
       if (!mounted) return;
       final readonlyReason = _readonlyReasonFromError(error);
-      final isReadOnly = readonlyReason != null;
+      if (!_store.contains(localMessage.id) && readonlyReason == null) return;
+      final invalidPhoto =
+          path != null &&
+          (error is FileSystemException ||
+              (error is DioException && error.response?.statusCode == 422));
       setState(() {
         _store.setDeliveryStatus(
           localMessage.id,
-          isReadOnly
+          readonlyReason != null
               ? MessageDeliveryStatus.failedReadOnly
+              : invalidPhoto
+              ? MessageDeliveryStatus.failedValidation
               : MessageDeliveryStatus.failed,
         );
         if (readonlyReason != null) {
@@ -516,7 +688,37 @@ class _ChatScreenState extends State<ChatScreen>
         }
       });
       _typing?.enabled = _canSendMessages;
+      if (path != null && readonlyReason == null) {
+        _showSendError(_photoSendError(error));
+      }
+    } finally {
+      _uploadingPhotos.remove(localMessage.id);
+      if (!mounted || !_store.contains(localMessage.id)) {
+        _releaseLocalPhoto(localMessage);
+      }
     }
+  }
+
+  String _photoSendError(Object error) {
+    if (error is DioException) {
+      if (error.response?.statusCode == 422) {
+        final data = error.response?.data;
+        final errors = data is Map ? data['errors'] : null;
+        if (errors is Map &&
+            errors.containsKey('message') &&
+            !errors.containsKey('image')) {
+          return 'Caption tidak valid. Gunakan maksimal 2000 karakter.';
+        }
+        return 'Foto harus berformat JPG, JPEG, PNG, atau WebP dan maksimal 2 MB.';
+      }
+      if (error.response == null) {
+        return 'Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.';
+      }
+    }
+    if (error is FileSystemException) {
+      return 'File foto tidak tersedia. Pilih foto lagi.';
+    }
+    return 'Foto gagal dikirim. Coba lagi.';
   }
 
   Future<void> _retryMessage(ChatMessage message) async {
@@ -526,15 +728,27 @@ class _ChatScreenState extends State<ChatScreen>
       return;
     }
     setState(() {
-      _store.setDeliveryStatus(message.id, MessageDeliveryStatus.sending);
+      _store.setDeliveryStatus(
+        message.id,
+        message.hasImage
+            ? MessageDeliveryStatus.queued
+            : MessageDeliveryStatus.sending,
+      );
     });
+    if (message.hasImage) {
+      await _queuePhotoOperation(message, () => _checkAndRetry(message));
+    } else {
+      await _checkAndRetry(message);
+    }
+  }
 
+  Future<void> _checkAndRetry(ChatMessage message) async {
     try {
       final latestMessages = await _apiClient.getMessages(
         widget.conversationId,
         limit: _messageLimit,
       );
-      if (!mounted) return;
+      if (!mounted || !_store.contains(message.id)) return;
       final now = DateTime.now();
       final duplicate =
           latestMessages
@@ -542,6 +756,14 @@ class _ChatScreenState extends State<ChatScreen>
                 (candidate) =>
                     candidate.senderId == _currentUserId &&
                     candidate.message == message.message &&
+                    candidate.hasImage == message.hasImage &&
+                    (!message.hasImage ||
+                        (!_store.hasProcessedSend(candidate.id) &&
+                            !candidate.createdAt.isBefore(
+                              message.createdAt.subtract(
+                                const Duration(seconds: 1),
+                              ),
+                            ))) &&
                     now.difference(candidate.createdAt).abs() <=
                         const Duration(minutes: 1),
               )
@@ -552,6 +774,7 @@ class _ChatScreenState extends State<ChatScreen>
         setState(() {
           _store.replaceLocalWithServer(message.id, duplicate.first);
         });
+        _releaseLocalPhoto(message);
         _scrollToBottom();
         return;
       }
@@ -565,28 +788,33 @@ class _ChatScreenState extends State<ChatScreen>
         message.copyWith(deliveryStatus: MessageDeliveryStatus.sending),
       );
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || !_store.contains(message.id)) return;
       setState(() {
         _store.setDeliveryStatus(message.id, MessageDeliveryStatus.failed);
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Pesan belum dapat diperiksa: ${apiErrorMessage(error)}',
-          ),
-        ),
+      _showSendError(
+        message.hasImage
+            ? 'Pesan foto belum dapat diperiksa. Periksa koneksi lalu coba lagi.'
+            : 'Pesan belum dapat diperiksa: ${apiErrorMessage(error)}',
       );
     }
   }
 
   void _deleteFailedMessage(ChatMessage message) {
-    if (message.deliveryStatus == MessageDeliveryStatus.sending) return;
-    setState(() => _store.remove(message.id));
+    if (_isSending(message)) return;
+    setState(() {
+      _store.remove(message.id);
+    });
+    _releaseLocalPhoto(message);
   }
 
   String _formatMessageTime(DateTime dateTime) {
     return DateFormat('HH:mm').format(dateTime);
   }
+
+  bool _isSending(ChatMessage message) =>
+      message.deliveryStatus == MessageDeliveryStatus.queued ||
+      message.deliveryStatus == MessageDeliveryStatus.sending;
 
   Widget _buildMessageBubble(ChatMessage message, bool isMine) {
     return Align(
@@ -595,7 +823,9 @@ class _ChatScreenState extends State<ChatScreen>
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.7,
+          maxWidth:
+              MediaQuery.sizeOf(context).width *
+              (message.hasImage ? 0.65 : 0.7),
         ),
         decoration: BoxDecoration(
           color: isMine ? AppColors.primary : AppColors.surface,
@@ -605,13 +835,38 @@ class _ChatScreenState extends State<ChatScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              message.message,
-              style: TextStyle(
-                color: isMine ? AppColors.onPrimary : AppColors.text,
-                fontSize: 14,
+            if (message.localImagePath case final path?)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: AspectRatio(
+                  aspectRatio: 4 / 3,
+                  child: Image.file(
+                    File(path),
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Foto pesan',
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.broken_image_outlined),
+                  ),
+                ),
+              )
+            else if (message.imageUrl case final url? when url.isNotEmpty)
+              ChatMessagePhoto(
+                key: ValueKey(message.id),
+                messageId: message.id,
+                imageUrl: url,
+                accountId: _currentUserId,
+                sessionRevision: _authRevision,
               ),
-            ),
+            if (message.message.isNotEmpty) ...[
+              if (message.hasImage) const SizedBox(height: 6),
+              Text(
+                message.message,
+                style: TextStyle(
+                  color: isMine ? AppColors.onPrimary : AppColors.text,
+                  fontSize: 14,
+                ),
+              ),
+            ],
             const SizedBox(height: 4),
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -649,7 +904,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Widget _buildDeliveryStatus(ChatMessage message) {
-    final isSending = message.deliveryStatus == MessageDeliveryStatus.sending;
+    final isSending = _isSending(message);
     return Wrap(
       spacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -681,7 +936,7 @@ class _ChatScreenState extends State<ChatScreen>
             child: const Text('Coba lagi'),
           ),
         ],
-        if (message.deliveryStatus != MessageDeliveryStatus.sending) ...[
+        if (!isSending) ...[
           TextButton(
             onPressed: () => _deleteFailedMessage(message),
             style: TextButton.styleFrom(
@@ -700,12 +955,9 @@ class _ChatScreenState extends State<ChatScreen>
   @override
   Widget build(BuildContext context) {
     final messages = _store.sortedDesc;
-    final messageLength = _messageController.text.length;
+    final messageLength = _messageController.text.runes.length;
     final readonlyReason = _effectiveReadonlyReason;
-    final canSend =
-        readonlyReason == null &&
-        messageLength > 0 &&
-        messageLength <= _maxMessageLength;
+    final canSend = _canSubmit;
 
     return Scaffold(
       appBar: AppBar(
@@ -869,45 +1121,94 @@ class _ChatScreenState extends State<ChatScreen>
                 border: Border(top: BorderSide(color: AppColors.border)),
               ),
               child: SafeArea(
-                child: Row(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _messageController,
-                        focusNode: _messageFocus,
-                        maxLines: null,
-                        maxLength: _maxMessageLength,
-                        decoration: InputDecoration(
-                          hintText: 'Ketik pesan...',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide(color: AppColors.border),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          counterText: messageLength > _maxMessageLength - 100
-                              ? '$messageLength/$_maxMessageLength'
-                              : '',
+                    if (_draftPhoto case final photo?)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8, left: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.file(
+                                photo,
+                                width: 64,
+                                height: 64,
+                                fit: BoxFit.cover,
+                                semanticLabel: 'Pratinjau foto',
+                                errorBuilder: (_, _, _) =>
+                                    const Icon(Icons.broken_image_outlined),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Hapus lampiran',
+                              icon: const Icon(Icons.close),
+                              onPressed: _removeDraftPhoto,
+                            ),
+                          ],
                         ),
-                        onSubmitted: canSend ? (_) => _sendMessage() : null,
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: canSend
-                          ? AppColors.accentYellow
-                          : AppColors.textSecondary,
-                      child: IconButton(
-                        icon: Icon(
-                          Icons.send,
-                          color: AppColors.primary,
-                          size: 20,
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Lampirkan foto',
+                          onPressed: _pickingPhoto ? null : _pickPhoto,
+                          icon: _pickingPhoto
+                              ? const SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.attach_file),
                         ),
-                        onPressed: canSend ? _sendMessage : null,
-                      ),
+                        Expanded(
+                          child: TextField(
+                            controller: _messageController,
+                            focusNode: _messageFocus,
+                            maxLines: null,
+                            maxLength: _maxMessageLength,
+                            decoration: InputDecoration(
+                              hintText: _draftPhoto == null
+                                  ? 'Ketik pesan...'
+                                  : 'Tulis caption (opsional)',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide(color: AppColors.border),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              counterText:
+                                  messageLength > _maxMessageLength - 100
+                                  ? '$messageLength/$_maxMessageLength'
+                                  : '',
+                            ),
+                            onSubmitted: canSend ? (_) => _sendMessage() : null,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        CircleAvatar(
+                          radius: 24,
+                          backgroundColor: canSend
+                              ? AppColors.accentYellow
+                              : AppColors.textSecondary,
+                          child: IconButton(
+                            tooltip: 'Kirim pesan',
+                            icon: Icon(
+                              Icons.send,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
+                            onPressed: canSend ? _sendMessage : null,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -920,6 +1221,13 @@ class _ChatScreenState extends State<ChatScreen>
 
   @override
   void dispose() {
+    if (_draftPhoto case final photo?) {
+      unawaited(_deletePhoto(photo));
+    }
+    for (final message in _store.sorted) {
+      _releaseLocalPhoto(message);
+    }
+    _store.clear();
     notificationRouteObserver.unsubscribe(this);
     activeChatTracker.deactivate(this);
     _messageSubscription?.cancel();
@@ -954,4 +1262,52 @@ class _ChatScreenState extends State<ChatScreen>
     _scrollController.dispose();
     super.dispose();
   }
+}
+
+class _ChatPhotoTooLarge implements Exception {
+  const _ChatPhotoTooLarge();
+}
+
+Future<String> _prepareChatPhoto(
+  ({String source, String tempDirectory}) input,
+) async {
+  final bytes = await File(input.source).readAsBytes();
+  final decoder = img.findDecoderForData(bytes);
+  if (decoder is! img.JpegDecoder &&
+      decoder is! img.PngDecoder &&
+      decoder is! img.WebPDecoder) {
+    throw const FormatException();
+  }
+  final decoded = decoder!.decode(bytes, frame: 0);
+  if (decoded == null) throw const FormatException();
+
+  const limit = 1280;
+  var image = img.bakeOrientation(decoded);
+  image.exif.clear();
+  if (max(image.width, image.height) > limit) {
+    final scale = limit / max(image.width, image.height);
+    image = img.copyResize(
+      image,
+      width: max(1, (image.width * scale).round()),
+      height: max(1, (image.height * scale).round()),
+      interpolation: img.Interpolation.average,
+    );
+  }
+
+  for (var quality = 80; quality >= 20; quality -= 10) {
+    final jpeg = img.encodeJpg(image, quality: quality);
+    if (jpeg.length > 2048 * 1024) continue;
+    final directory = await Directory(input.tempDirectory)
+        .createTemp('chat-photo-');
+    final photo = File('${directory.path}${Platform.pathSeparator}image.jpg');
+    try {
+      await photo.writeAsBytes(jpeg);
+      return photo.path;
+    } catch (_) {
+      // The directory belongs to this attachment alone, including partial writes.
+      await directory.delete(recursive: true);
+      rethrow;
+    }
+  }
+  throw const _ChatPhotoTooLarge();
 }

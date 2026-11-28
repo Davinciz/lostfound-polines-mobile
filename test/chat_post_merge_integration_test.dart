@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/chat_message.dart';
@@ -75,7 +76,11 @@ class _Api extends ApiClient {
   }
 
   @override
-  Future<ChatMessage> sendMessage(String conversationId, String message) async {
+  Future<ChatMessage> sendMessage(
+    String conversationId,
+    String message, {
+    File? image,
+  }) async {
     calls.add('post $message');
     if (sendRequests.isNotEmpty) return sendRequests.removeAt(0)();
     return ChatMessage.fromJson(_message('sent', text: message));

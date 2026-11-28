@@ -155,6 +155,39 @@ Future<UnreadBadgeNotifier> _pump(WidgetTester tester, _FakeApiClient api) async
 }
 
 void main() {
+  testWidgets(
+    'photo-only preview has a camera icon and keeps the unread badge',
+    (tester) async {
+      final api = _FakeApiClient();
+      api.activeConversations
+        ..clear()
+        ..addAll([
+          Conversation.fromJson({
+            ..._conversationJson('photo', 'Foto saja', unreadCount: 3),
+            'last_message': {
+              'id': 'photo-id',
+              'message': null,
+              'has_image': true,
+            },
+          }),
+          Conversation.fromJson({
+            ..._conversationJson('caption', 'Foto dan caption'),
+            'last_message': {
+              'id': 'caption-id',
+              'message': 'Bukti kepemilikan',
+              'has_image': true,
+            },
+          }),
+        ]);
+      await _pump(tester, api);
+
+      expect(find.text('Foto'), findsOneWidget);
+      expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
+      expect(find.text('Bukti kepemilikan'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+    },
+  );
+
   testWidgets('tab Arsip memakai daftar terarsip', (tester) async {
     final api = _FakeApiClient();
     await _pump(tester, api);

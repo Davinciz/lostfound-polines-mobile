@@ -17,6 +17,7 @@ class MessageStore {
   bool get isEmpty => _byId.isEmpty;
   int get length => _byId.length;
   bool contains(String id) => _byId.containsKey(id);
+  bool hasProcessedSend(String id) => _processedSentEventIds.contains(id);
 
   /// Messages ascending by created_at (oldest first).
   List<ChatMessage> get sorted {
@@ -65,6 +66,7 @@ class MessageStore {
   bool mergeIncomingMessage(
     ChatMessage message, {
     required String currentUserId,
+    void Function(ChatMessage)? onReconciled,
   }) {
     final previous = _byId[message.id];
     if (!_processedSentEventIds.add(message.id)) {
@@ -78,11 +80,23 @@ class MessageStore {
         (candidate) =>
             candidate.isLocal &&
             candidate.senderId == currentUserId &&
-            candidate.deliveryStatus == MessageDeliveryStatus.sending &&
+            (candidate.deliveryStatus == MessageDeliveryStatus.sending ||
+                (candidate.hasImage &&
+                    candidate.deliveryStatus ==
+                        MessageDeliveryStatus.failed)) &&
+            candidate.hasImage == message.hasImage &&
             candidate.message == message.message,
       );
       if (pending.isNotEmpty) {
-        _byId.remove(pending.first.id);
+        // An active send takes precedence over an earlier failed attachment
+        // with the same caption. Match the oldest eligible send.
+        final matched = pending.firstWhere(
+          (candidate) =>
+              candidate.deliveryStatus == MessageDeliveryStatus.sending,
+          orElse: () => pending.first,
+        );
+        _byId.remove(matched.id);
+        onReconciled?.call(matched);
         removedPending = true;
       }
     }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/chat_message.dart';
 import 'package:campus_lostfound_mobile/models/claim.dart';
@@ -55,7 +57,11 @@ class _ReadOnlyApiClient extends ApiClient {
   }
 
   @override
-  Future<ChatMessage> sendMessage(String conversationId, String message) async {
+  Future<ChatMessage> sendMessage(
+    String conversationId,
+    String message, {
+    File? image,
+  }) async {
     sendCalls++;
     if (sendFailureReason == null) {
       final now = DateTime.now().toUtc().toIso8601String();
