@@ -5,6 +5,7 @@ import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/api_error.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 
 /// Edit Profil (Design.md §5.18).
@@ -139,65 +140,81 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Center(child: InitialsAvatar(name: user.name, size: 88)),
+          Reveal(
+            child: Center(child: InitialsAvatar(name: user.name, size: 88)),
+          ),
           const SizedBox(height: 24),
-          // TODO(ui-gap): ubah foto profil menunggu endpoint update profil.
-          _ReadOnlyField(label: 'Nama Lengkap', value: user.name),
-          if ((user.nim ?? '').isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _ReadOnlyField(label: 'NIM', value: user.nim),
-          ],
-          const SizedBox(height: 12),
-          TextField(
-            controller: _whatsappController,
-            enabled: !_isSavingWa,
-            onChanged: (_) {
-              setState(() {});
-            },
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'No. WhatsApp',
-              hintText: 'Contoh: 08xxxxxxxxxx',
-              helperText:
-                  'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
+          Reveal(
+            delay: const Duration(milliseconds: 60),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // TODO(ui-gap): ubah foto profil menunggu endpoint update profil.
+                _ReadOnlyField(label: 'Nama Lengkap', value: user.name),
+                if ((user.nim ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _ReadOnlyField(label: 'NIM', value: user.nim),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _whatsappController,
+                  enabled: !_isSavingWa,
+                  onChanged: (_) {
+                    setState(() {});
+                  },
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'No. WhatsApp',
+                    hintText: 'Contoh: 08xxxxxxxxxx',
+                    helperText:
+                        'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _isSavingWa ? null : _saveWhatsApp,
+                  child: _isSavingWa
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Simpan nomor WhatsApp'),
+                ),
+                const SizedBox(height: 12),
+                _ReadOnlyField(label: 'Email', value: user.email),
+                const SizedBox(height: 8),
+                const Text(
+                  'Email terikat akun Google SSO dan tidak dapat diubah.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _isSavingWa ? null : _saveWhatsApp,
-            child: _isSavingWa
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Simpan nomor WhatsApp'),
-          ),
-          const SizedBox(height: 12),
-          _ReadOnlyField(label: 'Email', value: user.email),
-          const SizedBox(height: 8),
-          const Text(
-            'Email terikat akun Google SSO dan tidak dapat diubah.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-          ),
           const SizedBox(height: 16),
-          Card(
-            child: SwitchListTile(
-              value: _waVisible,
-              onChanged: _isSavingWa || !hasSavedWhatsApp || !hasDraftWhatsApp
-                  ? null
-                  : _toggleWaVisibility,
-              title: const Text('Tampilkan nomor WhatsApp'),
-              subtitle: const Text(
-                'Nomor tampil ke lawan klaim setelah klaim diterima.',
+          Reveal(
+            delay: const Duration(milliseconds: 120),
+            child: Card(
+              child: SwitchListTile(
+                value: _waVisible,
+                onChanged: _isSavingWa || !hasSavedWhatsApp || !hasDraftWhatsApp
+                    ? null
+                    : _toggleWaVisibility,
+                title: const Text('Tampilkan nomor WhatsApp'),
+                subtitle: const Text(
+                  'Nomor tampil ke lawan klaim setelah klaim diterima.',
+                ),
+                secondary: _isSavingWa
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : null,
               ),
-              secondary: _isSavingWa
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : null,
             ),
           ),
           const SizedBox(height: 8),

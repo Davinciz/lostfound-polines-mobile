@@ -5,6 +5,7 @@ import '../../api/api_client.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 import 'info_screens.dart';
 
@@ -94,159 +95,181 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const _SectionHeader(title: 'TAMPILAN'),
-              const SizedBox(height: 8),
-              _CardContainer(
-                children: [
-                  _SettingsTile(
-                    icon: Icons.palette_outlined,
-                    title: 'Tema Aplikasi',
-                    subtitle: 'Menyesuaikan tampilan sistem HP',
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Text(
-                          'Sistem',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textSecondary,
+              Reveal(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _SectionHeader(title: 'TAMPILAN'),
+                    const SizedBox(height: 8),
+                    _CardContainer(
+                      children: [
+                        _SettingsTile(
+                          icon: Icons.palette_outlined,
+                          title: 'Tema Aplikasi',
+                          subtitle: 'Menyesuaikan tampilan sistem HP',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Text(
+                                'Sistem',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              SizedBox(width: 4),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: AppColors.textSecondary,
+                                size: 20,
+                              ),
+                            ],
                           ),
-                        ),
-                        SizedBox(width: 4),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: AppColors.textSecondary,
-                          size: 20,
+                          onTap: () => AppSnackBar.info(
+                            context,
+                            'Aplikasi saat ini menggunakan tema Light Mode.',
+                          ),
                         ),
                       ],
                     ),
-                    onTap: () => AppSnackBar.info(
-                      context,
-                      'Aplikasi saat ini menggunakan tema Light Mode.',
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 20),
-              const _SectionHeader(title: 'NOTIFIKASI & PRIVASI'),
-              const SizedBox(height: 8),
-              _CardContainer(
-                children: [
-                  _SettingsTile(
-                    icon: Icons.near_me_outlined,
-                    title: 'Izin Lokasi',
-                    subtitle: 'Bantu deteksi lokasi barang di area kampus Polines secara akurat',
-                    trailing: Transform.scale(
-                      scale: 0.85,
-                      child: Switch(
-                        value: _locationPermission,
-                        activeThumbColor: AppColors.surface,
-                        activeTrackColor: AppColors.primary,
-                        inactiveThumbColor: AppColors.surface,
-                        inactiveTrackColor: AppColors.disabled,
-                        onChanged: (val) {
-                          setState(() {
-                            _locationPermission = val;
-                          });
-                          AppSnackBar.info(
-                            context,
-                            'Izin lokasi diminta saat kamu memilih titik lokasi laporan.',
-                          );
-                        },
-                      ),
+              Reveal(
+                delay: const Duration(milliseconds: 60),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _SectionHeader(title: 'NOTIFIKASI & PRIVASI'),
+                    const SizedBox(height: 8),
+                    _CardContainer(
+                      children: [
+                        _SettingsTile(
+                          icon: Icons.near_me_outlined,
+                          title: 'Izin Lokasi',
+                          subtitle: 'Bantu deteksi lokasi barang di area kampus Polines secara akurat',
+                          trailing: Transform.scale(
+                            scale: 0.85,
+                            child: Switch(
+                              value: _locationPermission,
+                              activeThumbColor: AppColors.surface,
+                              activeTrackColor: AppColors.primary,
+                              inactiveThumbColor: AppColors.surface,
+                              inactiveTrackColor: AppColors.disabled,
+                              onChanged: (val) {
+                                setState(() {
+                                  _locationPermission = val;
+                                });
+                                AppSnackBar.info(
+                                  context,
+                                  'Izin lokasi diminta saat kamu memilih titik lokasi laporan.',
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        const Divider(
+                          height: 1,
+                          indent: 64,
+                          endIndent: 16,
+                          color: AppColors.border,
+                        ),
+                        _SettingsTile(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          title: 'Tampilkan Nomor WhatsApp',
+                          subtitle: 'Nomor tampil ke lawan klaim setelah klaim diterima.',
+                          trailing: Transform.scale(
+                            scale: 0.85,
+                            child: Switch(
+                              value: _waVisible,
+                              activeThumbColor: AppColors.surface,
+                              activeTrackColor: AppColors.primary,
+                              inactiveThumbColor: AppColors.surface,
+                              inactiveTrackColor: AppColors.disabled,
+                              onChanged: _isSavingWa || !hasWhatsApp
+                                  ? null
+                                  : _setWaVisible,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const Divider(
-                    height: 1,
-                    indent: 64,
-                    endIndent: 16,
-                    color: AppColors.border,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    title: 'Tampilkan Nomor WhatsApp',
-                    subtitle:
-                        'Nomor tampil ke lawan klaim setelah klaim diterima.',
-                    trailing: Transform.scale(
-                      scale: 0.85,
-                      child: Switch(
-                        value: _waVisible,
-                        activeThumbColor: AppColors.surface,
-                        activeTrackColor: AppColors.primary,
-                        inactiveThumbColor: AppColors.surface,
-                        inactiveTrackColor: AppColors.disabled,
-                        onChanged: _isSavingWa || !hasWhatsApp
-                            ? null
-                            : _setWaVisible,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 20),
-              const _SectionHeader(title: 'LAINNYA'),
-              const SizedBox(height: 8),
-              _CardContainer(
-                children: [
-                  _SettingsTile(
-                    icon: Icons.article_outlined,
-                    title: 'Kebijakan Privasi',
-                    trailing: const Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.textSecondary,
-                      size: 20,
-                    ),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const InfoPageScreen(
+              Reveal(
+                delay: const Duration(milliseconds: 120),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _SectionHeader(title: 'LAINNYA'),
+                    const SizedBox(height: 8),
+                    _CardContainer(
+                      children: [
+                        _SettingsTile(
+                          icon: Icons.article_outlined,
                           title: 'Kebijakan Privasi',
-                          content: PrivacyPolicyText(),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textSecondary,
+                            size: 20,
+                          ),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const InfoPageScreen(
+                                title: 'Kebijakan Privasi',
+                                content: PrivacyPolicyText(),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
-                  const Divider(
-                    height: 1,
-                    indent: 64,
-                    endIndent: 16,
-                    color: AppColors.border,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.description_outlined,
-                    title: 'Syarat & Ketentuan',
-                    trailing: const Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.textSecondary,
-                      size: 20,
-                    ),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const InfoPageScreen(
+                        const Divider(
+                          height: 1,
+                          indent: 64,
+                          endIndent: 16,
+                          color: AppColors.border,
+                        ),
+                        _SettingsTile(
+                          icon: Icons.description_outlined,
                           title: 'Syarat & Ketentuan',
-                          content: TermsText(),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textSecondary,
+                            size: 20,
+                          ),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const InfoPageScreen(
+                                title: 'Syarat & Ketentuan',
+                                content: TermsText(),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        const Divider(
+                          height: 1,
+                          indent: 64,
+                          endIndent: 16,
+                          color: AppColors.border,
+                        ),
+                        const _SettingsTile(
+                          icon: Icons.info_outline_rounded,
+                          title: 'Versi Aplikasi',
+                          trailing: Text(
+                            '1.0.0',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const Divider(
-                    height: 1,
-                    indent: 64,
-                    endIndent: 16,
-                    color: AppColors.border,
-                  ),
-                  const _SettingsTile(
-                    icon: Icons.info_outline_rounded,
-                    title: 'Versi Aplikasi',
-                    trailing: Text(
-                      '1.0.0',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -300,7 +323,7 @@ class _CardContainer extends StatelessWidget {
   }
 }
 
-class _SettingsTile extends StatelessWidget {
+class _SettingsTile extends StatefulWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -316,9 +339,22 @@ class _SettingsTile extends StatelessWidget {
   });
 
   @override
+  State<_SettingsTile> createState() => _SettingsTileState();
+}
+
+class _SettingsTileState extends State<_SettingsTile> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
+    final tappable = widget.onTap != null;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final pressed = tappable && _pressed && !disableAnimations;
+    final duration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 120);
+    final tile = ListTile(
+      onTap: widget.onTap,
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       leading: Container(
@@ -328,21 +364,21 @@ class _SettingsTile extends StatelessWidget {
           color: AppColors.bg,
           shape: BoxShape.circle,
         ),
-        child: Icon(icon, size: 19, color: AppColors.text),
+        child: Icon(widget.icon, size: 19, color: AppColors.text),
       ),
       title: Text(
-        title,
+        widget.title,
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.bold,
           color: AppColors.text,
         ),
       ),
-      subtitle: subtitle != null
+      subtitle: widget.subtitle != null
           ? Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                subtitle!,
+                widget.subtitle!,
                 style: const TextStyle(
                   fontSize: 11,
                   color: AppColors.textSecondary,
@@ -351,7 +387,33 @@ class _SettingsTile extends StatelessWidget {
               ),
             )
           : null,
-      trailing: trailing,
+      trailing: tappable
+          ? AnimatedSlide(
+              offset: Offset(pressed ? 0.15 : 0, 0),
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              child: widget.trailing,
+            )
+          : widget.trailing,
     );
+    if (!tappable) return tile;
+
+    return Listener(
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: AnimatedScale(
+        scale: pressed ? 0.985 : 1,
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        child: tile,
+      ),
+    );
+  }
+
+  void _setPressed(bool pressed) {
+    setState(() {
+      _pressed = pressed;
+    });
   }
 }

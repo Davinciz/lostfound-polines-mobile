@@ -21,8 +21,10 @@ import 'package:campus_lostfound_mobile/screens/auth/auth_screen.dart';
 import 'package:campus_lostfound_mobile/screens/home/home_screen.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_detail_screen.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_form_screen.dart';
+import 'package:campus_lostfound_mobile/screens/profil/edit_profile_screen.dart';
 import 'package:campus_lostfound_mobile/screens/profil/info_screens.dart';
 import 'package:campus_lostfound_mobile/screens/profil/profil_screen.dart';
+import 'package:campus_lostfound_mobile/screens/profil/settings_screen.dart';
 import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/utils/widgets.dart';
@@ -93,6 +95,142 @@ void main() {
   }
 
   const motionViewport = Size(390, 844);
+
+  double revealOpacity(WidgetTester tester, Finder child) {
+    final opacity = find.ancestor(of: child, matching: find.byType(Opacity));
+    return tester.widget<Opacity>(opacity).opacity;
+  }
+
+  final motionUser = User(
+    id: 'motion-user',
+    name: 'Mahasiswa Polines',
+    email: 'demo6@example.test',
+    whatsapp: '081000000001',
+  );
+
+  for (final disabled in [false, true]) {
+    for (final (screen, first, last) in <(Widget, Finder, Finder)>[
+      (
+        const AuthScreen(),
+        find.text('Masuk'),
+        find.text('Masuk dengan Google'),
+      ),
+      (
+        const EditProfileScreen(),
+        find.byType(InitialsAvatar),
+        find.text('Tampilkan nomor WhatsApp'),
+      ),
+      (const SettingsScreen(), find.text('TAMPILAN'), find.text('LAINNYA')),
+    ]) {
+      testWidgets(
+        '${screen.runtimeType} staggers sections with reduced motion=$disabled',
+        (tester) async {
+          await pump(
+            tester,
+            screen,
+            motionViewport,
+            user: motionUser,
+            disableAnimations: disabled,
+            settle: false,
+          );
+
+          expect(revealOpacity(tester, first), disabled ? 1 : 0);
+          expect(revealOpacity(tester, last), disabled ? 1 : 0);
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(revealOpacity(tester, first), disabled ? 1 : greaterThan(0));
+          expect(revealOpacity(tester, last), disabled ? 1 : 0);
+          await tester.pumpAndSettle();
+
+          expect(revealOpacity(tester, first), 1);
+          expect(revealOpacity(tester, last), 1);
+          expect(tester.takeException(), isNull);
+        },
+        skip:
+            screen is AuthScreen &&
+            const String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID').isEmpty,
+      );
+    }
+
+    testWidgets('Settings responds to a press with reduced motion=$disabled', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const SettingsScreen(),
+        motionViewport,
+        user: motionUser,
+        disableAnimations: disabled,
+      );
+
+      final privacy = find.widgetWithText(ListTile, 'Kebijakan Privasi');
+      final scale = find.ancestor(
+        of: privacy,
+        matching: find.byType(AnimatedScale),
+      );
+      final slide = find.descendant(
+        of: privacy,
+        matching: find.byType(AnimatedSlide),
+      );
+      final finger = await tester.startGesture(tester.getCenter(privacy));
+      await tester.pump();
+      expect(tester.widget<AnimatedScale>(scale).scale, disabled ? 1 : 0.985);
+      expect(
+        tester.widget<AnimatedSlide>(slide).offset,
+        disabled ? Offset.zero : const Offset(0.15, 0),
+      );
+      await finger.cancel();
+      await tester.pumpAndSettle();
+      expect(tester.widget<AnimatedScale>(scale).scale, 1);
+      expect(tester.widget<AnimatedSlide>(slide).offset, Offset.zero);
+
+      await tester.tap(privacy);
+      await tester.pumpAndSettle();
+      expect(find.byType(InfoPageScreen), findsOneWidget);
+    });
+
+    testWidgets('LoadingButton switches state with reduced motion=$disabled', (
+      tester,
+    ) async {
+      final loading = ValueNotifier(false);
+      addTearDown(loading.dispose);
+      await pump(
+        tester,
+        Scaffold(
+          body: Center(
+            child: ValueListenableBuilder(
+              valueListenable: loading,
+              builder: (_, isLoading, _) => LoadingButton(
+                text: 'Simpan',
+                isLoading: isLoading,
+                onPressed: () => loading.value = true,
+              ),
+            ),
+          ),
+        ),
+        motionViewport,
+        disableAnimations: disabled,
+      );
+
+      final button = find.byType(ElevatedButton);
+      final finger = await tester.startGesture(tester.getCenter(button));
+      await tester.pump();
+      expect(
+        tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+        disabled ? 1 : 0.98,
+      );
+      await finger.up();
+      await tester.pump();
+      expect(find.text('Simpan'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(button).onPressed, isNull);
+
+      loading.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text('Simpan'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.widget<ElevatedButton>(button).onPressed, isNotNull);
+    });
+  }
 
   for (final disabled in [false, true]) {
     testWidgets('EmptyState finishes with reduced motion=$disabled', (
