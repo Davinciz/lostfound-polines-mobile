@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
 import 'package:campus_lostfound_mobile/models/lost_report.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/found_report_detail_screen.dart';
@@ -30,6 +32,8 @@ import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/utils/widgets.dart';
 import 'package:campus_lostfound_mobile/widgets/figcraft_components.dart';
 import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
+import 'package:campus_lostfound_mobile/widgets/chat_report_reference.dart';
+import 'package:campus_lostfound_mobile/widgets/quick_reply_chips.dart';
 
 import 'support/fake_http_client_adapter.dart';
 
@@ -55,6 +59,7 @@ void main() {
     WidgetTester tester,
     Widget child,
     Size size, {
+    TargetPlatform? platform,
     double scale = 1,
     ApiClient? apiClient,
     User? user,
@@ -78,7 +83,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          theme: AppTheme.lightTheme,
+          theme: AppTheme.lightTheme.copyWith(platform: platform),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(scale),
@@ -108,7 +113,283 @@ void main() {
     whatsapp: '081000000001',
   );
 
+  test('AppTheme registers the platform page transitions', () {
+    final builders = AppTheme.lightTheme.pageTransitionsTheme.builders;
+    for (final platform in [
+      TargetPlatform.android,
+      TargetPlatform.fuchsia,
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    ]) {
+      expect(builders[platform], isA<ZoomPageTransitionsBuilder>());
+    }
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      expect(builders[platform], isA<CupertinoPageTransitionsBuilder>());
+    }
+  });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets(
+      'Page transition keeps reduced-motion content in place on $platform',
+      (tester) async {
+        const destination = ValueKey('destination');
+        await pump(
+          tester,
+          Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => const Scaffold(
+                      body: SizedBox(key: destination, width: 80, height: 80),
+                    ),
+                  ),
+                ),
+                child: const Text('Buka halaman'),
+              ),
+            ),
+          ),
+          motionViewport,
+          disableAnimations: true,
+          platform: platform,
+        );
+        await tester.tap(find.text('Buka halaman'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        final duringPush = tester.getRect(find.byKey(destination));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.byKey(destination)), duringPush);
+      },
+    );
+  }
+
+  testWidgets('Report image fades in when its first frame arrives', (
+    tester,
+  ) async {
+    var frameLoaded = false;
+    late StateSetter setFrame;
+    const photo = SizedBox(width: 40, height: 40);
+    await pump(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) {
+          setFrame = setState;
+          return fadeInReportPhoto(
+            context,
+            photo,
+            frameLoaded ? 0 : null,
+            false,
+          );
+        },
+      ),
+      motionViewport,
+    );
+
+    final fade = find.byType(FadeTransition);
+    final reportFade = find.descendant(
+      of: find.byType(AnimatedOpacity),
+      matching: fade,
+    );
+    double opacity() => tester.widget<FadeTransition>(reportFade).opacity.value;
+    expect(opacity(), 0);
+    setFrame(() => frameLoaded = true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(opacity(), 1);
+
+    final context = tester.element(find.byType(AnimatedOpacity));
+    expect(fadeInReportPhoto(context, photo, 0, true), same(photo));
+  });
+
   for (final disabled in [false, true]) {
+    testWidgets('Info screens reveal their content, reduced motion=$disabled', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const HelpScreen(),
+        motionViewport,
+        disableAnimations: disabled,
+        settle: false,
+      );
+      final heading = find.text('Bantuan');
+      final banner = find.textContaining('Masih ada kendala?');
+      final reveals = tester.widgetList<Reveal>(find.byType(Reveal));
+      expect(reveals.map((reveal) => reveal.delay.inMilliseconds), [
+        0,
+        40,
+        80,
+        120,
+        160,
+        200,
+      ]);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(revealOpacity(tester, heading), disabled ? 1 : greaterThan(0));
+      expect(revealOpacity(tester, banner), disabled ? 1 : 0);
+      await tester.pumpAndSettle();
+      expect(revealOpacity(tester, banner), 1);
+
+      await pump(
+        tester,
+        const AboutScreen(),
+        motionViewport,
+        disableAnimations: disabled,
+        settle: false,
+      );
+      final logo = find.byIcon(Icons.search_rounded);
+      final title = find.text('Campus Lost & Found');
+      final description = find.textContaining('Aplikasi pelaporan');
+      double logoScale() => tester
+          .element(logo)
+          .findAncestorWidgetOfExactType<Transform>()!
+          .transform
+          .entry(0, 0);
+      expect(logoScale(), disabled ? 1 : 0.75);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(revealOpacity(tester, title), disabled ? 1 : greaterThan(0));
+      expect(revealOpacity(tester, description), disabled ? 1 : 0);
+      await tester.pumpAndSettle();
+      expect(logoScale(), 1);
+      expect(revealOpacity(tester, description), 1);
+
+      await pump(
+        tester,
+        const InfoPageScreen(
+          title: 'Dokumen',
+          content: Column(children: [PrivacyPolicyText(), TermsText()]),
+        ),
+        motionViewport,
+        disableAnimations: disabled,
+        settle: false,
+      );
+      for (final body in [PrivacyPolicyText.body, TermsText.body]) {
+        expect(revealOpacity(tester, find.text(body)), disabled ? 1 : 0);
+      }
+      await tester.pumpAndSettle();
+      for (final body in [PrivacyPolicyText.body, TermsText.body]) {
+        expect(revealOpacity(tester, find.text(body)), 1);
+      }
+    });
+
+    testWidgets(
+      'Chat widgets animate and remain tappable, reduced motion=$disabled',
+      (tester) async {
+        var opened = 0;
+        String? selected;
+        await pump(
+          tester,
+          Scaffold(
+            body: Column(
+              children: [
+                ChatReportReferenceCard(
+                  reference: const ConversationReport(
+                    id: 'report',
+                    isLost: true,
+                    title: 'Dompet',
+                  ),
+                  onTap: () => opened++,
+                ),
+                QuickReplyChips(
+                  templates: kQuickReplyTemplates,
+                  onSelected: (template) => selected = template,
+                ),
+              ],
+            ),
+          ),
+          motionViewport,
+          disableAnimations: disabled,
+          settle: false,
+        );
+
+        final first = find.text(kQuickReplyTemplates.first);
+        final second = find.text(kQuickReplyTemplates[1]);
+        final card = find.byType(ChatReportReferenceCard);
+        final title = find.text('Dompet');
+        expect(revealOpacity(tester, title), disabled ? 1 : 0);
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(revealOpacity(tester, first), disabled ? 1 : greaterThan(0));
+        expect(revealOpacity(tester, second), disabled ? 1 : 0);
+        await tester.tap(first);
+        expect(selected, kQuickReplyTemplates.first);
+        await tester.pumpAndSettle();
+        expect(revealOpacity(tester, second), 1);
+
+        final scale = find.descendant(
+          of: card,
+          matching: find.byType(AnimatedScale),
+        );
+        final slide = find.descendant(
+          of: card,
+          matching: find.byType(AnimatedSlide),
+        );
+        final finger = await tester.startGesture(tester.getCenter(title));
+        await tester.pump(const Duration(milliseconds: 110));
+        await tester.pump();
+        expect(tester.widget<AnimatedScale>(scale).scale, disabled ? 1 : 0.985);
+        expect(
+          tester.widget<AnimatedSlide>(slide).offset,
+          disabled ? Offset.zero : const Offset(0.15, 0),
+        );
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(opened, 1);
+        expect(tester.widget<AnimatedScale>(scale).scale, 1);
+        expect(tester.widget<AnimatedSlide>(slide).offset, Offset.zero);
+      },
+    );
+  }
+
+  for (final disabled in [false, true]) {
+    testWidgets(
+      'Home error banner reveals after a failed request, reduced motion=$disabled',
+      (tester) async {
+        final pending = Completer<void>();
+        final api = ApiClient();
+        api.dio.interceptors.clear();
+        api.dio.httpClientAdapter = FakeHttpClientAdapter((
+          request,
+          handler,
+        ) async {
+          if (request.path == '/lost-reports') {
+            await pending.future;
+            handler.reject(
+              DioException(
+                requestOptions: request,
+                type: DioExceptionType.connectionError,
+              ),
+            );
+            return;
+          }
+          handler.resolve(
+            Response(requestOptions: request, data: {'data': []}),
+          );
+        });
+
+        await pump(
+          tester,
+          const HomeScreen(),
+          motionViewport,
+          apiClient: api,
+          disableAnimations: disabled,
+          settle: false,
+        );
+        final banner = find.textContaining(
+          'menampilkan data yang berhasil dimuat',
+        );
+        expect(banner, findsNothing);
+        pending.complete();
+        for (var frame = 0; frame < 10 && banner.evaluate().isEmpty; frame++) {
+          await tester.pump(const Duration(milliseconds: 1));
+        }
+        expect(banner, findsOneWidget);
+        expect(revealOpacity(tester, banner), disabled ? 1 : 0);
+        await tester.pumpAndSettle();
+        expect(revealOpacity(tester, banner), 1);
+      },
+    );
+
     for (final (screen, first, last) in <(Widget, Finder, Finder)>[
       (
         const AuthScreen(),
@@ -143,6 +424,32 @@ void main() {
 
           expect(revealOpacity(tester, first), 1);
           expect(revealOpacity(tester, last), 1);
+          if (screen is AuthScreen) {
+            final switchers = find.descendant(
+              of: find.byType(ElevatedButton),
+              matching: find.byType(AnimatedSwitcher),
+            );
+            expect(switchers, findsNWidgets(2));
+            expect(
+              tester
+                  .widgetList<AnimatedSwitcher>(switchers)
+                  .map((w) => w.duration.inMilliseconds),
+              [disabled ? 0 : 160, disabled ? 0 : 160],
+            );
+            final pressScale = find.ancestor(
+              of: last,
+              matching: find.byType(AnimatedScale),
+            );
+            final finger = await tester.startGesture(tester.getCenter(last));
+            await tester.pump();
+            expect(
+              tester.widget<AnimatedScale>(pressScale).scale,
+              disabled ? 1 : 0.98,
+            );
+            await finger.cancel();
+            await tester.pumpAndSettle();
+            expect(tester.widget<AnimatedScale>(pressScale).scale, 1);
+          }
           expect(tester.takeException(), isNull);
         },
         skip:
@@ -600,9 +907,10 @@ void main() {
           Response(requestOptions: request, data: {'data': reports}),
         );
       });
+      var searchOpened = 0;
       await pump(
         tester,
-        const HomeScreen(),
+        HomeScreen(onOpenSearch: () => searchOpened++),
         size,
         scale: scale,
         apiClient: api,
@@ -638,6 +946,17 @@ void main() {
       expect(tabsRect.right, closeTo(searchRect.right, 0.01));
       expect(tabsRect.height, inInclusiveRange(40, 44));
       expect(tabsRect.height, lessThan(searchRect.height));
+      final finger = await tester.startGesture(searchRect.center);
+      await tester.pump(const Duration(milliseconds: 110));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(
+        tester.getRect(searchBar).width,
+        closeTo(searchRect.width * 0.985, 0.01),
+      );
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(searchOpened, 1);
+      expect(tester.getRect(searchBar), searchRect);
 
       const capsuleInset = 4;
       const tabGap = 4;
@@ -835,8 +1154,27 @@ void main() {
         if (hasPhoto) {
           expect((child as Image).image, isA<NetworkImage>());
           expect((child.image as NetworkImage).url, endsWith('/first.jpg'));
+          final dots = find.descendant(
+            of: find.byType(ReportDetailView),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is AnimatedContainer &&
+                  widget.constraints?.minHeight == 6,
+            ),
+          );
+          List<double> pillWidths() => List.generate(
+            2,
+            (index) => tester.getSize(dots.at(index)).width - 6,
+          );
+          expect(dots, findsNWidgets(2));
+          expect(pillWidths(), [18, 6]);
+          expect(
+            tester.widget<AnimatedContainer>(dots.first).duration,
+            const Duration(milliseconds: 200),
+          );
           await tester.drag(find.byType(PageView), const Offset(-400, 0));
           await tester.pumpAndSettle();
+          expect(pillWidths(), [6, 18]);
           final secondPhoto = find.byWidgetPredicate(
             (widget) =>
                 widget is Image &&
