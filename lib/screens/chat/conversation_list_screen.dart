@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+
 import '../../api/api_client.dart';
 import '../../models/conversation.dart';
 import '../../services/chat_service.dart';
@@ -11,6 +12,7 @@ import '../../services/unread_badge_notifier.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/figcraft_components.dart';
 import 'chat_screen.dart';
 
 class ConversationListScreen extends StatefulWidget {
@@ -146,9 +148,9 @@ class ConversationListScreenState extends State<ConversationListScreen>
           ),
         )
         .then((_) {
-      // Kembali dari chat: server bisa sudah mengubah arsip/urutan.
-      if (mounted) _loadAll();
-    });
+          // Kembali dari chat: server bisa sudah mengubah arsip/urutan.
+          if (mounted) _loadAll();
+        });
   }
 
   Future<void> _showActions(Conversation conversation) async {
@@ -169,7 +171,10 @@ class ConversationListScreenState extends State<ConversationListScreen>
               onTap: () => Navigator.pop(sheetContext, 'toggle'),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppColors.danger),
+              leading: const Icon(
+                Icons.delete_outline,
+                color: AppColors.danger,
+              ),
               title: const Text(
                 'Hapus',
                 style: TextStyle(color: AppColors.danger),
@@ -311,7 +316,10 @@ class ConversationListScreenState extends State<ConversationListScreen>
           controller: _tabController,
           labelColor: AppColors.primary,
           indicatorColor: AppColors.accentYellow,
-          tabs: const [Tab(text: 'Chat'), Tab(text: 'Arsip')],
+          tabs: const [
+            Tab(text: 'Chat'),
+            Tab(text: 'Arsip'),
+          ],
         ),
       ),
       body: TabBarView(
@@ -369,7 +377,10 @@ class ConversationListScreenState extends State<ConversationListScreen>
             confirmDismiss: (_) =>
                 _confirmAndDelete(conversation, removeOnSuccess: false),
             onDismissed: (_) => _removeLocally(conversation.id),
-            child: _buildTile(conversation),
+            child: Reveal(
+              delay: Duration(milliseconds: index.clamp(0, 6) * 40),
+              child: _buildTile(conversation),
+            ),
           );
         },
       ),
@@ -420,10 +431,15 @@ class ConversationListScreenState extends State<ConversationListScreen>
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (conversation.isArchived) ...[
-            const SizedBox(width: 6),
-            const _ArchivedBadge(),
-          ],
+          _BadgeEntrance(
+            child: conversation.isArchived
+                ? const Padding(
+                    key: ValueKey('archived'),
+                    padding: EdgeInsets.only(left: 6),
+                    child: _ArchivedBadge(),
+                  )
+                : null,
+          ),
         ],
       ),
       subtitle: showPhoto
@@ -459,26 +475,36 @@ class ConversationListScreenState extends State<ConversationListScreen>
                   : AppColors.textSecondary,
             ),
           ),
-          if (conversation.unreadCount > 0) ...[
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.accentYellow,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              constraints: const BoxConstraints(minWidth: 20),
-              child: Text(
-                conversation.unreadCount.toString(),
-                style: const TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
+          _BadgeEntrance(
+            child: conversation.unreadCount > 0
+                ? Padding(
+                    key: ValueKey(
+                      'unread-${conversation.id}-${conversation.unreadCount}',
+                    ),
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentYellow,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      constraints: const BoxConstraints(minWidth: 20),
+                      child: Text(
+                        conversation.unreadCount.toString(),
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : null,
+          ),
         ],
       ),
       onTap: busy ? null : () => _openChat(conversation),
@@ -491,6 +517,49 @@ class _ChatSection {
   List<Conversation> items = [];
   bool loading = true;
   String? error;
+}
+
+class _BadgeEntrance extends StatelessWidget {
+  final Widget? child;
+
+  const _BadgeEntrance({required this.child});
+
+  static const _duration = Duration(milliseconds: 200);
+
+  static Widget _buildTransition(Widget child, Animation<double> animation) {
+    // AnimatedSwitcher presents its initial child at full progress.
+    if (animation.isCompleted) {
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.75, end: 1.0),
+        duration: _duration,
+        curve: Curves.easeOutBack,
+        builder: (_, scale, child) =>
+            Transform.scale(scale: scale, child: child),
+        child: child,
+      );
+    }
+    return ScaleTransition(
+      scale: Tween(
+        begin: 0.75,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeOutBack)).animate(animation),
+      child: child,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return child ?? const SizedBox.shrink();
+    }
+    return AnimatedSwitcher(
+      duration: _duration,
+      layoutBuilder: (currentChild, _) =>
+          currentChild ?? const SizedBox.shrink(),
+      transitionBuilder: _buildTransition,
+      child: child,
+    );
+  }
 }
 
 class _ArchivedBadge extends StatelessWidget {
