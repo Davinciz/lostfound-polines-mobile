@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,10 +12,14 @@ import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/user.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_screen.dart';
+import 'package:campus_lostfound_mobile/screens/home/home_screen.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_detail_screen.dart';
+import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/widgets/figcraft_components.dart';
 import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
+
+import 'support/fake_http_client_adapter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +44,7 @@ void main() {
     Widget child,
     Size size, {
     double scale = 1,
+    ApiClient? apiClient,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -47,7 +53,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
-          Provider<ApiClient>(create: (_) => ApiClient()),
+          Provider<ApiClient>(create: (_) => apiClient ?? ApiClient()),
           ChangeNotifierProvider(create: (_) => AuthProvider(ApiClient())),
         ],
         child: MaterialApp(
@@ -169,6 +175,167 @@ void main() {
         }
       });
     }
+  }
+
+  for (final (size, scale) in [
+    (const Size(390, 844), 1.0),
+    (const Size(320, 640), 1.6),
+  ]) {
+    testWidgets('Home filter and standard card grid at $size / $scale', (
+      tester,
+    ) async {
+      Map<String, dynamic> report(String title, int day) => {
+        'id': '$day',
+        'title': title,
+        'created_at': '2026-11-${20 + day}T00:00:00Z',
+        'location_name': 'Gedung Teknik Elektro',
+        'status': 'pending',
+      };
+
+      final api = ApiClient();
+      api.dio.interceptors.clear();
+      api.dio.httpClientAdapter = FakeHttpClientAdapter((request, handler) {
+        expect(request.queryParameters['status'], 'pending');
+        final reports = switch (request.path) {
+          '/lost-reports' => [report('Payung lipat', 1), report('Dompet', 3)],
+          '/found-reports' => [report('Kunci motor', 2)],
+          _ => throw StateError('Unexpected request: ${request.path}'),
+        };
+        handler.resolve(
+          Response(requestOptions: request, data: {'data': reports}),
+        );
+      });
+      await pump(
+        tester,
+        const HomeScreen(),
+        size,
+        scale: scale,
+        apiClient: api,
+      );
+
+      final capsule = find.ancestor(
+        of: find.widgetWithText(Ink, 'Terbaru'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.color == AppColors.primary,
+        ),
+      );
+      expect(capsule, findsOneWidget);
+      expect(
+        tester.widget<Material>(capsule).borderRadius,
+        BorderRadius.circular(999),
+      );
+
+      final tabsRect = tester.getRect(capsule);
+      expect(tabsRect.center.dx, closeTo(size.width / 2, 0.01));
+      expect(tabsRect.left, greaterThanOrEqualTo(24));
+      expect(tabsRect.right, lessThanOrEqualTo(size.width - 24));
+
+      void expectTab(String label, {required bool selected}) {
+        final tab = find.widgetWithText(Ink, label);
+        final text = find.descendant(of: tab, matching: find.text(label));
+        final decoration = tester.widget<Ink>(tab).decoration as BoxDecoration?;
+        expect(decoration?.color, selected ? AppColors.accentYellow : null);
+        expect(
+          decoration?.borderRadius,
+          selected ? BorderRadius.circular(999) : null,
+        );
+        final style = tester.widget<Text>(text).style!;
+        expect(style.color, selected ? AppColors.primary : AppColors.onPrimary);
+        expect(style.fontWeight, selected ? FontWeight.bold : FontWeight.w500);
+        final target = tester.getRect(
+          find.descendant(of: tab, matching: find.byType(InkWell)),
+        );
+        expect(target.width, greaterThanOrEqualTo(48));
+        expect(target.height, greaterThanOrEqualTo(48));
+        expect(target.left, greaterThan(tabsRect.left));
+        expect(target.right, lessThan(tabsRect.right));
+        expect(
+          tester.getSemantics(tab),
+          isSemantics(
+            label: label,
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: selected,
+            hasTapAction: true,
+          ),
+        );
+      }
+
+      expectTab('Terbaru', selected: true);
+      expectTab('Hilang', selected: false);
+
+      if (const bool.fromEnvironment('UI_SCREENSHOTS')) {
+        await expectLater(
+          find.byKey(const ValueKey('capture')),
+          matchesGoldenFile(
+            '../build/ui-review/home-${size.width.toInt()}.png',
+          ),
+        );
+      }
+
+      final cards = find.byType(FeedReportCard);
+      final feed = find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      );
+      Future<void> scrollToCard(String title) async {
+        await tester.scrollUntilVisible(find.text(title), 80, scrollable: feed);
+        await tester.pumpAndSettle();
+      }
+
+      await scrollToCard('Payung lipat');
+      final allCards = tester.widgetList<FeedReportCard>(cards);
+      expect(allCards.map((card) => card.title), [
+        'Dompet',
+        'Kunci motor',
+        'Payung lipat',
+      ]);
+      final first = tester.getRect(cards.at(0));
+      final second = tester.getRect(cards.at(1));
+      final third = tester.getRect(cards.at(2));
+      expect(first.top, second.top);
+      expect(first.left, 24);
+      expect(second.left, closeTo(first.right + 14, 0.01));
+      expect(second.right, closeTo(size.width - 24, 0.01));
+      expect(third.left, first.left);
+      expect(third.width, first.width);
+      expect(third.top, greaterThan(first.top));
+      for (var index = 0; index < allCards.length; index++) {
+        expect(allCards.elementAt(index).featured, isFalse);
+        final surface = find.descendant(
+          of: cards.at(index),
+          matching: find.byType(Material),
+        );
+        expect(tester.widget<Material>(surface).color, AppColors.surface);
+      }
+      final oddRow = find.ancestor(of: cards.at(2), matching: find.byType(Row));
+      final rightSlot = tester.widget<Row>(oddRow).children.last as Expanded;
+      final slot = find.descendant(
+        of: oddRow,
+        matching: find.byWidget(rightSlot.child),
+      );
+      expect(tester.getSize(slot), Size(first.width, 0));
+
+      Future<void> select(String label, List<String> titles) async {
+        final tab = find.widgetWithText(Ink, label);
+        tester.state<ScrollableState>(feed).position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expectTab(label, selected: false);
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+        expectTab(label, selected: true);
+        await scrollToCard(titles.last);
+        expect(
+          tester.widgetList<FeedReportCard>(cards).map((card) => card.title),
+          titles,
+        );
+        expect(tester.takeException(), isNull);
+      }
+
+      await select('Hilang', ['Dompet', 'Payung lipat']);
+      await select('Ditemukan', ['Kunci motor']);
+      await select('Terbaru', ['Dompet', 'Kunci motor', 'Payung lipat']);
+    });
   }
 
   testWidgets('Feed cards wrap long titles and keep taps', (tester) async {
