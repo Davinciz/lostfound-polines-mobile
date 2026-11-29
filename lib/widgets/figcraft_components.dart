@@ -398,7 +398,18 @@ class AppBottomNav extends StatelessWidget {
                 ),
                 backgroundColor: AppColors.accentYellow,
                 textColor: AppColors.primary,
-                child: Icon(icon, size: 24),
+                child: AnimatedScale(
+                  scale:
+                      selectedIndex == index &&
+                          !MediaQuery.disableAnimationsOf(context)
+                      ? 1.08
+                      : 1,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: Curves.easeOutBack,
+                  child: Icon(icon, size: 24),
+                ),
               ),
             ),
           ),
