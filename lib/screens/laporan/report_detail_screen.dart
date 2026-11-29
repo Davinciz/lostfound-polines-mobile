@@ -77,6 +77,28 @@ class ReportDetailView extends StatefulWidget {
 }
 
 class _ReportDetailViewState extends State<ReportDetailView> {
+  static const _metadataStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textSecondary,
+  );
+  static const _sectionLabelStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textSecondary,
+  );
+  static const _sectionValueStyle = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    color: AppColors.text,
+  );
+  static const _descriptionStyle = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w400,
+    height: 1.6,
+    color: AppColors.text,
+  );
+
   final ApiClient _apiClient = ApiClient();
   final PageController _pageController = PageController();
   int _page = 0;
@@ -219,7 +241,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                     Text(
                       data.title,
                       style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(height: 1.28),
+                          ?.copyWith(height: 1.25),
                     ),
                     const SizedBox(height: 5),
                     Text(
@@ -227,51 +249,35 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                         if (data.code?.isNotEmpty == true) data.code!,
                         timeAgo(data.createdAt ?? data.eventDate),
                       ].join(' · '),
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: _metadataStyle,
                     ),
                     const SizedBox(height: 18),
                     if (data.category.trim().isNotEmpty) ...[
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Kategori',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
+                          const Text('Kategori', style: _sectionLabelStyle),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Text(
                               AppColors.categoryLabels[data.category] ??
                                   data.category,
                               textAlign: TextAlign.end,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: _sectionValueStyle,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 18),
                     ],
-                    Text(
-                      data.description,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.65,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
+                    Text(data.description, style: _descriptionStyle),
                     const SizedBox(height: 18),
                     if (_hasLocation)
                       _buildMiniMap()
                     else
                       Text(
                         data.locationName ?? 'Lokasi tidak diketahui',
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: _sectionValueStyle,
                       ),
                     const SizedBox(height: 18),
                     Row(
@@ -284,17 +290,11 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                             children: [
                               const Text(
                                 'Dilaporkan oleh',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
-                                ),
+                                style: _sectionLabelStyle,
                               ),
                               Text(
                                 data.reporter?.name ?? 'Nama tidak tersedia',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: _sectionValueStyle,
                               ),
                             ],
                           ),
@@ -305,7 +305,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                     const SizedBox(height: 24),
                     Text(
                       formatDate(data.eventDate, withTime: true),
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: _sectionValueStyle,
                     ),
                   ],
                 ),
@@ -435,10 +435,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                       ? data.locationName!
                       : 'Lokasi laporan',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: _sectionValueStyle,
                 ),
               ),
             ),
