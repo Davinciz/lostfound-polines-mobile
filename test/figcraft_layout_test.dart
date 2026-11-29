@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
@@ -18,8 +20,12 @@ import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_screen.dart';
 import 'package:campus_lostfound_mobile/screens/home/home_screen.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_detail_screen.dart';
+import 'package:campus_lostfound_mobile/screens/laporan/report_form_screen.dart';
+import 'package:campus_lostfound_mobile/screens/profil/info_screens.dart';
+import 'package:campus_lostfound_mobile/screens/profil/profil_screen.dart';
 import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
+import 'package:campus_lostfound_mobile/utils/widgets.dart';
 import 'package:campus_lostfound_mobile/widgets/figcraft_components.dart';
 import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
 
@@ -49,6 +55,7 @@ void main() {
     Size size, {
     double scale = 1,
     ApiClient? apiClient,
+    User? user,
     bool disableAnimations = false,
     bool settle = true,
   }) async {
@@ -60,7 +67,13 @@ void main() {
       MultiProvider(
         providers: [
           Provider<ApiClient>(create: (_) => apiClient ?? ApiClient()),
-          ChangeNotifierProvider(create: (_) => AuthProvider(ApiClient())),
+          ChangeNotifierProvider(
+            create: (_) {
+              final auth = AuthProvider(apiClient ?? ApiClient());
+              if (user != null) auth.updateUser(user);
+              return auth;
+            },
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
@@ -78,6 +91,193 @@ void main() {
     );
     if (settle) await tester.pumpAndSettle();
   }
+
+  const motionViewport = Size(390, 844);
+
+  for (final disabled in [false, true]) {
+    testWidgets('EmptyState finishes with reduced motion=$disabled', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const Scaffold(
+          body: EmptyState(icon: Icons.inbox_outlined, title: 'Belum ada data'),
+        ),
+        motionViewport,
+        disableAnimations: disabled,
+        settle: false,
+      );
+      final opacity = find.descendant(
+        of: find.byType(EmptyState),
+        matching: find.byType(Opacity),
+      );
+      expect(tester.widget<Opacity>(opacity).opacity, disabled ? 1 : 0);
+      final iconStart = tester.getTopLeft(find.byIcon(Icons.inbox_outlined));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Opacity>(opacity).opacity, 1);
+      final iconEnd = tester.getTopLeft(find.byIcon(Icons.inbox_outlined));
+      expect(iconEnd.dy, disabled ? iconStart.dy : lessThan(iconStart.dy));
+    });
+
+    testWidgets(
+      'Report form slides the pill and time field, reduced=$disabled',
+      (tester) async {
+        await pump(
+          tester,
+          const ReportFormScreen(),
+          motionViewport,
+          disableAnimations: disabled,
+        );
+        final pill = find.byType(FractionallySizedBox);
+        final start = tester.getCenter(pill).dx;
+        final time = find.byIcon(Icons.access_time);
+        expect(time, findsNothing);
+        await tester.tap(find.text('Ditemukan'));
+        await tester.pump();
+        final switched = tester.getCenter(pill).dx;
+        expect(switched, disabled ? greaterThan(start) : closeTo(start, 0.01));
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(pill).dx, greaterThan(start));
+        expect(time, findsOneWidget);
+        await tester.tap(find.text('Hilang'));
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(pill).dx, closeTo(start, 0.01));
+        expect(time, findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('ReportCard presses, releases and exposes its thumbnail hero', (
+    tester,
+  ) async {
+    var tapped = false;
+    await pump(
+      tester,
+      Scaffold(
+        body: ReportCard(
+          title: 'Tas hitam',
+          isLost: true,
+          status: 'pending',
+          heroTag: 'report-photo-lost-1',
+          onTap: () => tapped = true,
+        ),
+      ),
+      motionViewport,
+    );
+
+    final scale = find.descendant(
+      of: find.byType(ReportCard),
+      matching: find.byType(AnimatedScale),
+    );
+    expect(tester.widget<Hero>(find.byType(Hero)).tag, 'report-photo-lost-1');
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(Card)),
+    );
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(tester.widget<AnimatedScale>(scale).scale, 0.98);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedScale>(scale).scale, 1);
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('Report form switches all three photo slots and removes one', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync('report-photos-');
+    final paths = [
+      for (var i = 0; i < 3; i++)
+        (File('${directory.path}/$i.png')
+              ..writeAsBytesSync(img.encodePng(img.Image(width: 8, height: 8))))
+            .path,
+    ];
+    const picker = MethodChannel('plugins.flutter.io/image_picker');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(picker, (call) async {
+      expect(call.method, 'pickMultiImage');
+      return paths;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(picker, null);
+      for (final path in paths) {
+        File(path).deleteSync();
+      }
+      directory.deleteSync();
+    });
+
+    await pump(tester, const ReportFormScreen(), motionViewport);
+    final gallery = find.text('Galeri');
+    await tester.ensureVisible(gallery);
+    await tester.tap(gallery);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hapus foto 1'), findsOneWidget);
+    expect(find.byTooltip('Hapus foto 2'), findsOneWidget);
+    expect(find.byTooltip('Hapus foto 3'), findsOneWidget);
+    final remove = find.byTooltip('Hapus foto 2');
+    await tester.ensureVisible(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hapus foto 3'), findsNothing);
+    expect(find.byTooltip('Hapus foto 2'), findsOneWidget);
+    final remainingFiles = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((image) => image.image)
+        .whereType<FileImage>()
+        .map((image) => image.file.path);
+    expect(remainingFiles, [paths.first, paths.last]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Profile staggers its sections and menu press keeps working', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const ProfilScreen(),
+      motionViewport,
+      user: User(
+        id: 'me',
+        name: 'Pengguna Polines',
+        email: 'test@example.test',
+      ),
+      settle: false,
+    );
+    final sections = find.descendant(
+      of: find.byType(Reveal),
+      matching: find.byType(Opacity),
+    );
+    await tester.pump(const Duration(milliseconds: 45));
+    final opacity = tester.widgetList<Opacity>(sections).map((w) => w.opacity);
+    expect(opacity, [greaterThan(0), 0, 0]);
+    await tester.pumpAndSettle();
+    expect(tester.widgetList<Opacity>(sections).map((w) => w.opacity), [
+      1,
+      1,
+      1,
+    ]);
+
+    final tile = find.ancestor(
+      of: find.text('Bantuan'),
+      matching: find.byType(ListTile),
+    );
+    await tester.ensureVisible(tile);
+    final chevron = find.descendant(
+      of: tile,
+      matching: find.byIcon(Icons.chevron_right_rounded),
+    );
+    final rest = tester.getCenter(chevron).dx;
+    final finger = await tester.startGesture(tester.getCenter(tile));
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.getCenter(chevron).dx, greaterThan(rest));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(HelpScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   Finder detailCard(String label) => find.ancestor(
     of: find.text(label),

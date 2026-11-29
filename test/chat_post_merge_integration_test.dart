@@ -441,11 +441,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 4999));
     expect(_typingLabel, findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
+    await tester.pumpAndSettle();
     expect(_typingLabel, findsNothing);
     await pusher.typing(tester, 'claimant', true);
     await tester.pump();
     await pusher.typing(tester, 'claimant', false);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(_typingLabel, findsNothing);
     await fixture.chat.unsubscribe('another', owner: otherOwner);
   });

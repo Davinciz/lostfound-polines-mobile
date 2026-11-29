@@ -217,12 +217,50 @@ Future<void> _attachPhoto(WidgetTester tester, Directory directory) async {
     final jpeg = img.decodeJpg(file.readAsBytesSync())!;
     expect([jpeg.width, jpeg.height], [400, 1280]);
   });
-  await tester.pump();
+  await tester.pumpAndSettle();
 }
 
 const _photoUrl = 'https://example.test/api/messages/photo-server/image';
 
 void main() {
+  testWidgets('new bubble entrance survives HTTP ID reconciliation', (
+    tester,
+  ) async {
+    final api = _SendApi();
+    final acknowledgement = Completer<ChatMessage>();
+    api.sendOutcomes.add(acknowledgement);
+    await _pumpChat(tester, api);
+
+    final sendScale = find.ancestor(
+      of: _sendButton(),
+      matching: find.byType(AnimatedScale),
+    );
+    expect(tester.widget<AnimatedScale>(sendScale).scale, 0.92);
+    await tester.enterText(find.byType(TextField), 'Pesan baru');
+    await tester.pump();
+    expect(tester.widget<AnimatedScale>(sendScale).scale, 1);
+    await tester.tap(_sendButton());
+    await tester.pump();
+
+    final opacity = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Opacity),
+    );
+    expect(tester.widget<Opacity>(opacity).opacity, 0);
+    await tester.pump(const Duration(milliseconds: 40));
+    final beforeAck = tester.widget<Opacity>(opacity).opacity;
+    expect(beforeAck, allOf(greaterThan(0), lessThan(1)));
+    acknowledgement.complete(_serverMessage('confirmed', 'Pesan baru'));
+    await tester.pump();
+    expect(
+      tester.widget<Opacity>(opacity).opacity,
+      greaterThanOrEqualTo(beforeAck),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Opacity>(opacity).opacity, 1);
+    expect(find.text('Pesan baru'), findsOneWidget);
+  });
+
   testWidgets(
     'photo preview enables send, can be removed and hides in read-only',
     (tester) async {
@@ -401,6 +439,7 @@ void main() {
       await _attachPhoto(tester, directory);
       await tester.tap(_sendButton());
       await tester.pump();
+      await tester.pumpAndSettle();
       expect(api.sendCalls, 1);
       expect(find.text('Mengirim'), findsNWidgets(2));
 
