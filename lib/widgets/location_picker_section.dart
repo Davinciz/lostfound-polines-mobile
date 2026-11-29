@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
 import '../models/building.dart';
 import '../services/building_service.dart';
@@ -9,6 +10,7 @@ import '../services/location_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/widgets.dart';
 import '../utils/geo_utils.dart';
+import 'figcraft_components.dart';
 
 class LocationPickerSection extends StatefulWidget {
   final String reportType;
@@ -162,6 +164,10 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
   @override
   Widget build(BuildContext context) {
     final validationError = validateLocation();
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final sectionDuration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,10 +178,11 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
         ),
         const SizedBox(height: 8),
         Text(
-          isLost ? 'Di mana barang ini hilang?' : 'Di mana barang ini ditemukan?',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+          isLost
+              ? 'Di mana barang ini hilang?'
+              : 'Di mana barang ini ditemukan?',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 16),
         Container(
@@ -196,7 +203,8 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                 ),
                 children: [
                   TileLayer(
-                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.campuslostfound.mobile',
                   ),
                   if (_buildings != null)
@@ -224,10 +232,25 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                           point: LatLng(_pinLatitude!, _pinLongitude!),
                           width: 40,
                           height: 40,
-                          child: const Icon(
-                            Icons.location_on,
-                            color: AppColors.danger,
-                            size: 40,
+                          child: TweenAnimationBuilder<double>(
+                            key: ValueKey('pin-$_pinLatitude-$_pinLongitude'),
+                            tween: Tween(begin: 0.0, end: 1.0),
+                            duration: disableAnimations
+                                ? Duration.zero
+                                : const Duration(milliseconds: 280),
+                            curve: Curves.easeOutBack,
+                            builder: (_, value, child) => Transform.translate(
+                              offset: Offset(0, -18 * (1 - value)),
+                              child: Transform.scale(
+                                scale: 0.6 + 0.4 * value,
+                                child: child,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.location_on,
+                              color: AppColors.danger,
+                              size: 40,
+                            ),
                           ),
                         ),
                       ],
@@ -248,87 +271,125 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                 child: FloatingActionButton.small(
                   onPressed: _moveToCurrentLocation,
                   backgroundColor: AppColors.surface,
-                  child: const Icon(Icons.my_location, color: AppColors.primary),
+                  child: const Icon(
+                    Icons.my_location,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        if (_pinLatitude != null && _pinLongitude != null) ...[
-          if (_suggestions.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.neutralSoft,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Text(
-                'Tidak ada gedung dalam 75 m',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-            )
-          else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Gedung terdekat:',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                ..._suggestions.map((suggestion) {
-                  final isSelected = _selectedBuilding?.id == suggestion.building.id;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: InkWell(
-                      onTap: () => _onSuggestionTap(suggestion),
-                      child: Container(
+        AnimatedSize(
+          alignment: Alignment.topLeft,
+          duration: sectionDuration,
+          curve: Curves.easeOutCubic,
+          child: _pinLatitude != null && _pinLongitude != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_suggestions.isEmpty)
+                      Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isSelected ? AppColors.primarySoft : AppColors.surface,
+                          color: AppColors.neutralSoft,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isSelected ? AppColors.primary : AppColors.border,
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Text(
+                          'Tidak ada gedung dalam 75 m',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
                           ),
                         ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              isSelected ? Icons.check_circle : Icons.location_on_outlined,
-                              color: isSelected ? AppColors.primary : AppColors.textSecondary,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '${suggestion.building.name} · ${suggestion.distance.toStringAsFixed(0)} m',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      )
+                    else
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Gedung terdekat:',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                          const SizedBox(height: 8),
+                          ..._suggestions.asMap().entries.map((entry) {
+                            final suggestion = entry.value;
+                            final isSelected =
+                                _selectedBuilding?.id == suggestion.building.id;
+                            return Reveal(
+                              key: ValueKey(suggestion.building.id),
+                              delay: Duration(milliseconds: entry.key * 45),
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: InkWell(
+                                  onTap: () => _onSuggestionTap(suggestion),
+                                  child: AnimatedContainer(
+                                    duration: disableAnimations
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 180),
+                                    curve: Curves.easeOutCubic,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? AppColors.primarySoft
+                                          : AppColors.surface,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? AppColors.primary
+                                            : AppColors.border,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          isSelected
+                                              ? Icons.check_circle
+                                              : Icons.location_on_outlined,
+                                          color: isSelected
+                                              ? AppColors.primary
+                                              : AppColors.textSecondary,
+                                          size: 20,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            '${suggestion.building.name} · ${suggestion.distance.toStringAsFixed(0)} m',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal,
+                                            ),
+                                          ),
+                                        ),
+                                        if (isSelected)
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.close,
+                                              size: 18,
+                                            ),
+                                            onPressed: _clearSelectedBuilding,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (isSelected)
-                              IconButton(
-                                icon: const Icon(Icons.close, size: 18),
-                                onPressed: _clearSelectedBuilding,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                              ),
-                          ],
-                        ),
+                            );
+                          }),
+                        ],
                       ),
-                    ),
-                  );
-                }),
-              ],
-            ),
-          const SizedBox(height: 16),
-        ],
+                    const SizedBox(height: 16),
+                  ],
+                )
+              : const SizedBox.shrink(),
+        ),
         TextFormField(
           controller: _detailController,
           decoration: const InputDecoration(
@@ -338,51 +399,94 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
           ),
           onChanged: (_) => _notifyChange(),
         ),
-        if (validationError != null) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.dangerSoft,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.danger),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.error_outline, color: AppColors.danger, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    validationError,
-                    style: const TextStyle(fontSize: 12, color: AppColors.danger),
+        AnimatedSize(
+          alignment: Alignment.topLeft,
+          duration: sectionDuration,
+          curve: Curves.easeOutCubic,
+          child: validationError != null
+              ? Reveal(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.dangerSoft,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.danger),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              color: AppColors.danger,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                validationError,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-          ),
-        ],
-        if (_buildingError != null) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.warningSoft,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.warning),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.warning, color: AppColors.warning, size: 20),
-                const SizedBox(width: 8),
-                Expanded(child: Text(_buildingError!, style: const TextStyle(fontSize: 12))),
-                TextButton(
-                  onPressed: _loadBuildings,
-                  child: const Text('Coba Lagi', style: TextStyle(fontSize: 11)),
-                ),
-              ],
-            ),
-          ),
-        ],
+                )
+              : const SizedBox.shrink(),
+        ),
+        AnimatedSize(
+          alignment: Alignment.topLeft,
+          duration: sectionDuration,
+          curve: Curves.easeOutCubic,
+          child: _buildingError != null
+              ? Reveal(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningSoft,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.warning),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.warning,
+                              color: AppColors.warning,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _buildingError!,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _loadBuildings,
+                              child: const Text(
+                                'Coba Lagi',
+                                style: TextStyle(fontSize: 11),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     );
   }
