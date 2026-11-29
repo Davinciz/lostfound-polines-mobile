@@ -59,7 +59,13 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
 
   @override
   Widget build(BuildContext context) {
-    final active = context.select<AuthProvider, bool>(_isActive);
+    final accountId = widget.accountId;
+    final revision = widget.sessionRevision;
+    final tag = 'chat-photo-$accountId-$revision-${widget.messageId}';
+    bool isActive(AuthProvider auth) =>
+        auth.user?.id == accountId && auth.isSessionActive(revision);
+
+    final active = context.select<AuthProvider, bool>(isActive);
     if (!active) return const SizedBox.shrink();
     return AspectRatio(
       aspectRatio: 4 / 3,
@@ -77,8 +83,13 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
               button: true,
               label: 'Buka foto',
               child: GestureDetector(
-                onTap: () => _showViewer(context, access),
-                child: _networkPhoto(access, fit: BoxFit.cover),
+                onTap: () => _showViewer(context, access, tag, isActive),
+                child: _photoHero(
+                  context,
+                  tag,
+                  _networkPhoto(access, fit: BoxFit.cover),
+                  isActive: isActive,
+                ),
               ),
             );
           },
@@ -87,16 +98,16 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
     );
   }
 
-  void _showViewer(BuildContext context, ChatImageAccess access) {
-    final accountId = widget.accountId;
-    final revision = widget.sessionRevision;
+  void _showViewer(
+    BuildContext context,
+    ChatImageAccess access,
+    String tag,
+    bool Function(AuthProvider) isActive,
+  ) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) {
-          final active = context.select<AuthProvider, bool>(
-            (auth) =>
-                auth.user?.id == accountId && auth.isSessionActive(revision),
-          );
+          final active = context.select<AuthProvider, bool>(isActive);
           return Scaffold(
             backgroundColor: AppColors.primary,
             appBar: AppBar(
@@ -111,13 +122,40 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
             body: active
                 ? SizedBox.expand(
                     child: InteractiveViewer(
-                      child: _networkPhoto(access, fit: BoxFit.contain),
+                      child: _photoHero(
+                        context,
+                        tag,
+                        _networkPhoto(access, fit: BoxFit.contain),
+                        isActive: isActive,
+                      ),
                     ),
                   )
                 : null,
           );
         },
       ),
+    );
+  }
+
+  Widget _photoHero(
+    BuildContext context,
+    String tag,
+    Widget child, {
+    required bool Function(AuthProvider) isActive,
+  }) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return Hero(
+      tag: tag,
+      flightShuttleBuilder: (_, _, _, _, toHeroContext) {
+        final photo = (toHeroContext.widget as Hero).child;
+        // The shuttle lives in the navigator overlay during the flight.
+        return Builder(
+          builder: (context) => context.select<AuthProvider, bool>(isActive)
+              ? photo
+              : const SizedBox.shrink(),
+        );
+      },
+      child: child,
     );
   }
 
