@@ -6,7 +6,9 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
+import 'package:campus_lostfound_mobile/models/lost_report.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/found_report_detail_screen.dart';
+import 'package:campus_lostfound_mobile/screens/laporan/lost_report_detail_screen.dart';
 import 'package:campus_lostfound_mobile/screens/claim/claim_screen.dart';
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/user.dart';
@@ -71,6 +73,17 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  Finder detailCard(String label) => find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is DecoratedBox &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).borderRadius ==
+              BorderRadius.circular(20),
+    ),
+  );
 
   for (final size in [const Size(390, 844), const Size(320, 640)]) {
     for (final scale in [1.0, 1.6]) {
@@ -143,7 +156,7 @@ void main() {
               id: 'fixture',
               title: 'Dompet kulit cokelat dengan kartu mahasiswa',
               description: 'Dompet ditemukan dekat ruang kelas. Hubungi pelapor untuk verifikasi.',
-              category: '',
+              category: '  ',
               eventDate: DateTime.now(),
               photoUrls: const [],
               status: 'pending',
@@ -160,8 +173,30 @@ void main() {
           scale: scale,
         );
         expect(find.text('Kategori'), findsNothing);
+        expect(
+          find.descendant(
+            of: detailCard('Waktu Ditemukan'),
+            matching: find.byType(Divider),
+          ),
+          findsNothing,
+        );
         expect(find.text('Riwayat Status'), findsNothing);
         expect(find.text('Ajukan Claim'), findsOneWidget);
+        final location = detailCard('Lokasi Penemuan');
+        expect(
+          find.descendant(
+            of: location,
+            matching: find.byIcon(Icons.location_on_outlined),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: location,
+            matching: find.text('Lokasi tidak diketahui'),
+          ),
+          findsOneWidget,
+        );
         await tester.scrollUntilVisible(find.text('Dilaporkan oleh'), 200);
         expect(find.text('Nama pelapor dengan beberapa kata'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -395,39 +430,139 @@ void main() {
     expect(taps, 1);
     expect(tester.takeException(), isNull);
   });
-  testWidgets(
-    'Detail keeps category, map pin, reporter and existing claim route',
-    (tester) async {
-      final report = FoundReport.fromJson({
+  for (final (isLost, size, scale) in [
+    (false, const Size(390, 844), 1.0),
+    (false, const Size(390, 844), 1.6),
+    (false, const Size(320, 640), 1.6),
+    (true, const Size(390, 844), 1.6),
+    (true, const Size(320, 640), 1.6),
+  ]) {
+    final kind = isLost ? 'lost' : 'found';
+    testWidgets('Detail cards, map and $kind claim at $size / $scale', (
+      tester,
+    ) async {
+      const title = 'Dompet kulit cokelat';
+      final code = isLost ? 'LST-261129-AB12' : 'FND-261129-AB12';
+      final description = isLost
+          ? 'Dompet terakhir terlihat di gedung kuliah. Di dalam dompet ada '
+                'kartu mahasiswa dan kartu perpustakaan.'
+          : 'Dompet ditemukan dekat ruang kelas.';
+      final location = isLost
+          ? 'Gedung Perkuliahan Teknik Informatika, dekat tangga lantai dua'
+          : 'Gedung Sekolah A, lantai 2';
+      final reporter = isLost
+          ? 'Nama pelapor dengan beberapa kata'
+          : 'Pelapor Pengujian';
+      final json = <String, dynamic>{
         'id': 'fixture',
         'reporter_id': 'reporter',
-        'title': 'Dompet kulit cokelat',
-        'description': 'Dompet ditemukan dekat ruang kelas.',
-        'category': 'dompet',
+        'code': code,
+        'title': title,
+        'description': description,
+        'category': isLost ? 'Kategori dengan nama panjang' : 'dompet',
+        'lost_date': '2026-11-29T13:45:00',
+        'found_date': '2026-11-29T13:45:00',
         'latitude': -7.05,
         'longitude': 110.43,
-        'location_name': 'Gedung Sekolah A, lantai 2',
-        'reporter': {'id': 'reporter', 'name': 'Pelapor Pengujian'},
-      });
-      await pump(
-        tester,
-        FoundReportDetailScreen(report: report),
-        const Size(390, 844),
+        'location_name': location,
+        'reporter': {'id': 'reporter', 'name': reporter},
+      };
+      final report = isLost
+          ? LostReport.fromJson(json)
+          : FoundReport.fromJson(json);
+      final screen = switch (report) {
+        LostReport() => LostReportDetailScreen(report: report),
+        FoundReport() => FoundReportDetailScreen(report: report),
+        _ => throw StateError('Unknown report type'),
+      };
+      await pump(tester, screen, size, scale: scale);
+
+      final titleStyle = tester.widget<Text>(find.text(title)).style!;
+      expect(titleStyle.fontSize, inInclusiveRange(26, 28));
+      expect(titleStyle.fontWeight, FontWeight.bold);
+      expect(titleStyle.height, 1.25);
+      expect(titleStyle.color, AppColors.text);
+      final metadata = tester.widget<Text>(find.textContaining('$code · '));
+      expect(metadata.style?.color, AppColors.textSecondary);
+
+      final dateLabel = isLost ? 'Waktu Kehilangan' : 'Waktu Ditemukan';
+      final locationLabel = isLost ? 'Lokasi Kehilangan' : 'Lokasi Penemuan';
+      final sectionCards = [
+        detailCard(dateLabel),
+        detailCard('Deskripsi'),
+        detailCard(locationLabel),
+        detailCard('Dilaporkan oleh'),
+      ];
+      final sections = <DecoratedBox>{};
+      for (final card in sectionCards) {
+        expect(card, findsOneWidget);
+        final box = tester.widget<DecoratedBox>(card);
+        sections.add(box);
+        final decoration = box.decoration as BoxDecoration;
+        expect(decoration.color, AppColors.surface);
+        expect(decoration.border, Border.all(color: AppColors.border));
+      }
+      expect(sections, hasLength(4));
+      for (var i = 1; i < sectionCards.length; i++) {
+        expect(
+          tester.getTopLeft(sectionCards[i]).dy -
+              tester.getBottomLeft(sectionCards[i - 1]).dy,
+          closeTo(14, 0.01),
+        );
+      }
+
+      final summary = sectionCards[0];
+      for (final text in [
+        'Kategori',
+        isLost ? 'Kategori dengan nama panjang' : 'Dompet',
+        isLost ? '29 Nov 2026' : '29 Nov 2026, 13:45',
+      ]) {
+        expect(
+          find.descendant(of: summary, matching: find.text(text)),
+          findsOneWidget,
+        );
+      }
+      final divider = find.descendant(
+        of: summary,
+        matching: find.byType(Divider),
       );
-      expect(find.text('Dompet'), findsOneWidget);
-      await tester.scrollUntilVisible(find.byType(FlutterMap), 160);
-      expect(find.byType(MarkerLayer), findsOneWidget);
-      expect(find.text('Gedung Sekolah A, lantai 2'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Pelapor Pengujian'), 120);
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Ajukan Claim'));
+      expect(tester.widget<Divider>(divider).height, 20);
+      final descriptionText = tester.widget<Text>(
+        find.descendant(of: sectionCards[1], matching: find.text(description)),
+      );
+      expect(descriptionText.style?.color, AppColors.text);
+      expect(descriptionText.style?.height, 1.6);
+      expect(find.text('Riwayat Status'), findsNothing);
+
+      final claimAction = find.text(
+        isLost ? 'Aku Menemukan Barang Ini' : 'Ajukan Claim',
+      );
+      expect(claimAction.hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Chat').hitTestable(), findsOneWidget);
+      final map = find.byType(FlutterMap);
+      await tester.scrollUntilVisible(map, 160);
       await tester.pumpAndSettle();
-      expect(find.byType(ClaimScreen), findsOneWidget);
+      expect(find.byType(MarkerLayer), findsOneWidget);
+      expect(find.text(location), findsOneWidget);
       expect(
-        tester.widget<ClaimScreen>(find.byType(ClaimScreen)).foundReport,
-        same(report),
+        tester.getTopLeft(find.text('© OpenStreetMap contributors')).dy,
+        greaterThan(tester.getBottomLeft(map).dy),
       );
+      await tester.scrollUntilVisible(find.text(reporter), 120);
+      await tester.pumpAndSettle();
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      final reporterRect = tester.getRect(find.text(reporter));
+      expect(reporterRect.top, greaterThan(viewport.top + kToolbarHeight));
+      expect(reporterRect.bottom, lessThan(viewport.bottom));
+      expect(claimAction.hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Chat').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
-    },
-  );
+
+      await tester.tap(claimAction);
+      await tester.pumpAndSettle();
+      final claim = tester.widget<ClaimScreen>(find.byType(ClaimScreen));
+      expect(isLost ? claim.lostReport : claim.foundReport, same(report));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
