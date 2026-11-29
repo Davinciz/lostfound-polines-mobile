@@ -65,7 +65,7 @@ class ReportKindBadge extends StatelessWidget {
 }
 
 /// Data comes from the existing report response, including the original photo.
-class FeedReportCard extends StatelessWidget {
+class FeedReportCard extends StatefulWidget {
   final String title;
   final bool isLost;
   final bool featured;
@@ -73,6 +73,7 @@ class FeedReportCard extends StatelessWidget {
   final String? location;
   final DateTime createdAt;
   final VoidCallback onTap;
+  final Object? heroTag;
   const FeedReportCard({
     super.key,
     required this.title,
@@ -82,22 +83,37 @@ class FeedReportCard extends StatelessWidget {
     this.featured = false,
     this.photoUrl,
     this.location,
+    this.heroTag,
   });
 
-  Widget _photo() => ClipRRect(
-    borderRadius: BorderRadius.circular(16),
-    child: SizedBox(
-      height: 84,
-      width: double.infinity,
-      child: photoUrl != null && photoUrl!.isNotEmpty
-          ? Image.network(
-              photoUrl!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _placeholder(),
-            )
-          : _placeholder(),
-    ),
-  );
+  @override
+  State<FeedReportCard> createState() => _FeedReportCardState();
+}
+
+class _FeedReportCardState extends State<FeedReportCard> {
+  bool _pressed = false;
+
+  Widget _photo() {
+    final photo = ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        height: 84,
+        width: double.infinity,
+        child: widget.photoUrl != null && widget.photoUrl!.isNotEmpty
+            ? Image.network(
+                widget.photoUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _placeholder(),
+              )
+            : _placeholder(),
+      ),
+    );
+    final tag = widget.heroTag;
+    return tag == null || MediaQuery.disableAnimationsOf(context)
+        ? photo
+        : Hero(tag: tag, child: photo);
+  }
+
   Widget _placeholder() => const ColoredBox(
     color: AppColors.photoPlaceholder,
     child: Center(
@@ -106,82 +122,97 @@ class FeedReportCard extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: featured ? AppColors.primary : AppColors.surface,
-    borderRadius: BorderRadius.circular(featured ? 28 : 24),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.all(featured ? 20 : 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (featured) ...[
-              Row(
-                children: [
-                  ReportKindBadge(isLost: isLost),
-                  const Spacer(),
-                  if (photoUrl != null && photoUrl!.isNotEmpty)
-                    SizedBox(width: 84, child: _photo()),
-                ],
-              ),
-              const SizedBox(height: 24),
-            ] else ...[
-              _photo(),
-              const SizedBox(height: 6),
-              Text(
-                isLost ? 'Hilang' : 'Ditemukan',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isLost ? AppColors.labelLost : AppColors.primary,
+  Widget build(BuildContext context) => AnimatedScale(
+    scale: _pressed ? 0.97 : 1,
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 120),
+    curve: Curves.easeOutCubic,
+    child: Material(
+      color: widget.featured ? AppColors.primary : AppColors.surface,
+      borderRadius: BorderRadius.circular(widget.featured ? 28 : 24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        onHighlightChanged: (pressed) => setState(() {
+          _pressed = pressed;
+        }),
+        child: Padding(
+          padding: EdgeInsets.all(widget.featured ? 20 : 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.featured) ...[
+                Row(
+                  children: [
+                    ReportKindBadge(isLost: widget.isLost),
+                    const Spacer(),
+                    if (widget.photoUrl != null && widget.photoUrl!.isNotEmpty)
+                      SizedBox(width: 84, child: _photo()),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 6),
-            ],
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: featured ? 22 : 16,
-                          height: 1.28,
-                          fontWeight: FontWeight.bold,
-                          color: featured
-                              ? AppColors.onPrimary
-                              : AppColors.text,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${location?.trim().isNotEmpty == true ? location : 'Lokasi tidak diketahui'} · ${timeAgo(createdAt)}',
-                        style: TextStyle(
-                          fontSize: featured ? 13 : 12,
-                          color: featured
-                              ? AppColors.textOnInk
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 24),
+              ] else ...[
+                _photo(),
+                const SizedBox(height: 6),
+                Text(
+                  widget.isLost ? 'Hilang' : 'Ditemukan',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: widget.isLost
+                        ? AppColors.labelLost
+                        : AppColors.primary,
                   ),
                 ),
-                if (featured) ...[
-                  const SizedBox(width: 12),
-                  const CircleAvatar(
-                    radius: 22,
-                    backgroundColor: AppColors.accentYellow,
-                    child: Icon(Icons.arrow_outward, color: AppColors.primary),
-                  ),
-                ],
+                const SizedBox(height: 6),
               ],
-            ),
-          ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          style: TextStyle(
+                            fontSize: widget.featured ? 22 : 16,
+                            height: 1.28,
+                            fontWeight: FontWeight.bold,
+                            color: widget.featured
+                                ? AppColors.onPrimary
+                                : AppColors.text,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${widget.location?.trim().isNotEmpty == true ? widget.location : 'Lokasi tidak diketahui'} · ${timeAgo(widget.createdAt)}',
+                          style: TextStyle(
+                            fontSize: widget.featured ? 13 : 12,
+                            color: widget.featured
+                                ? AppColors.textOnInk
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.featured) ...[
+                    const SizedBox(width: 12),
+                    const CircleAvatar(
+                      radius: 22,
+                      backgroundColor: AppColors.accentYellow,
+                      child: Icon(
+                        Icons.arrow_outward,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     ),

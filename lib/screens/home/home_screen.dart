@@ -42,6 +42,8 @@ class _HomeItem {
     this.foundReport,
   });
 
+  String get photoHeroTag => 'report-photo-${isLost ? 'lost' : 'found'}-$id';
+
   factory _HomeItem.fromLost(LostReport r) => _HomeItem(
     id: r.id,
     createdAt: r.createdAt,
@@ -185,19 +187,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openDetail(BuildContext context, _HomeItem item) {
-    if (item.isLost) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => LostReportDetailScreen(report: item.lostReport!),
-        ),
-      );
-    } else {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => FoundReportDetailScreen(report: item.foundReport!),
-        ),
-      );
-    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: RouteSettings(arguments: item.photoHeroTag),
+        builder: (_) => item.isLost
+            ? LostReportDetailScreen(report: item.lostReport!)
+            : FoundReportDetailScreen(report: item.foundReport!),
+      ),
+    );
   }
 
   @override
@@ -394,6 +391,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return SliverFillRemaining(hasScrollBody: false, child: state);
     }
     Widget card(_HomeItem item) => FeedReportCard(
+      key: ValueKey((item.isLost, item.id)),
+      heroTag: item.photoHeroTag,
       title: item.title,
       isLost: item.isLost,
       createdAt: item.createdAt,

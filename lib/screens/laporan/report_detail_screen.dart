@@ -409,17 +409,16 @@ class _ReportDetailViewState extends State<ReportDetailView> {
   );
 
   Widget _buildGallery(List<String> photos) {
+    final tag = 'report-photo-${data.isLost ? 'lost' : 'found'}-${data.id}';
+    // Home stays mounted in the tab stack when another tab opens a report.
+    final useHero =
+        !MediaQuery.disableAnimationsOf(context) &&
+        ModalRoute.settingsOf(context)?.arguments == tag;
+    Widget firstPhoto(Widget photo) =>
+        useHero ? Hero(tag: tag, child: photo) : photo;
+
     if (photos.isEmpty) {
-      return Container(
-        color: AppColors.photoPlaceholder,
-        child: const Center(
-          child: Icon(
-            Icons.image_not_supported_outlined,
-            size: 64,
-            color: AppColors.textSecondary,
-          ),
-        ),
-      );
+      return firstPhoto(_galleryPlaceholder());
     }
 
     return Stack(
@@ -428,17 +427,17 @@ class _ReportDetailViewState extends State<ReportDetailView> {
         PageView.builder(
           controller: _pageController,
           itemCount: photos.length,
-          onPageChanged: (i) => setState(() => _page = i),
-          itemBuilder: (context, i) => Image.network(
-            photos[i],
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => Container(
-              color: AppColors.photoPlaceholder,
-              child: const Center(
-                child: Icon(Icons.image_not_supported_outlined, size: 64),
-              ),
-            ),
-          ),
+          onPageChanged: (i) => setState(() {
+            _page = i;
+          }),
+          itemBuilder: (context, i) {
+            final photo = Image.network(
+              photos[i],
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _galleryPlaceholder(),
+            );
+            return i == 0 ? firstPhoto(photo) : photo;
+          },
         ),
         Positioned(
           bottom: 12,
@@ -465,6 +464,17 @@ class _ReportDetailViewState extends State<ReportDetailView> {
       ],
     );
   }
+
+  Widget _galleryPlaceholder() => const ColoredBox(
+    color: AppColors.photoPlaceholder,
+    child: Center(
+      child: Icon(
+        Icons.image_not_supported_outlined,
+        size: 64,
+        color: AppColors.textSecondary,
+      ),
+    ),
+  );
 
   Widget _buildMiniMap() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
