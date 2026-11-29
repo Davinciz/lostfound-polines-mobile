@@ -93,6 +93,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<LostReport> _lostReports = [];
   List<FoundReport> _foundReports = [];
 
+  bool _searchPressed = false;
+
   // Status per sumber (satu endpoint gagal tidak menyembunyikan yang lain).
   bool _isLoadingLost = true;
   bool _isLoadingFound = true;
@@ -243,39 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    Material(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: widget.onOpenSearch,
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 16,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.search,
-                                size: 20,
-                                color: AppColors.textSecondary,
-                              ),
-                              SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Cari barang...',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                    _buildSearchBar(context),
                     const SizedBox(height: 22),
                   ],
                 ),
@@ -283,13 +253,55 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             SliverToBoxAdapter(child: _buildFilterTabs()),
             if (_lostError != null || _foundError != null)
-              SliverToBoxAdapter(child: _buildErrorBanner(context)),
+              SliverToBoxAdapter(
+                child: Reveal(child: _buildErrorBanner(context)),
+              ),
             _buildBody(),
           ],
         ),
       ),
     ),
   );
+
+  Widget _buildSearchBar(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    return AnimatedScale(
+      scale: !disableAnimations && _searchPressed ? 0.985 : 1,
+      duration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: widget.onOpenSearch,
+          onHighlightChanged: (value) => setState(() {
+            _searchPressed = value;
+          }),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            child: Row(
+              children: [
+                Icon(Icons.search, size: 20, color: AppColors.textSecondary),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Cari barang...',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildFilterTabs() {
     const gap = 4.0;
