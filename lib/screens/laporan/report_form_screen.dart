@@ -293,10 +293,33 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
         color: AppColors.neutralSoft,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          _toggleOption('Hilang', true),
-          _toggleOption('Ditemukan', false),
+          Positioned.fill(
+            child: AnimatedAlign(
+              alignment: _isLost ? Alignment.centerLeft : Alignment.centerRight,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              _toggleOption('Hilang', true),
+              _toggleOption('Ditemukan', false),
+            ],
+          ),
         ],
       ),
     );
@@ -305,24 +328,26 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   Widget _toggleOption(String label, bool isLost) {
     final selected = _isLost == isLost;
     return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          if (_isLost == isLost) return;
-          setState(() => _isLost = isLost);
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.primary : AppColors.neutralSoft,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: selected ? AppColors.onPrimary : AppColors.textSecondary,
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (selected) return;
+            setState(() {
+              _isLost = isLost;
+            });
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: selected ? AppColors.onPrimary : AppColors.textSecondary,
+              ),
             ),
           ),
         ),
@@ -374,46 +399,74 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   }
 
   Widget _photoSlot(int index) {
-    if (index < _photos.length) {
-      return SizedBox(
-        width: 72,
-        height: 72,
-        child: Stack(
+    final photo = index < _photos.length ? _photos[index] : null;
+    return SizedBox.square(
+      dimension: 72,
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.file(
-                _photos[index],
-                width: 72,
-                height: 72,
-                fit: BoxFit.cover,
-              ),
-            ),
-            Positioned(
-              top: -8,
-              right: -8,
-              child: GestureDetector(
-                onTap: () => setState(() => _photos.removeAt(index)),
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.close,
-                    size: 14,
-                    color: AppColors.onPrimary,
-                  ),
-                ),
-              ),
-            ),
+            for (final child in previous)
+              ExcludeSemantics(child: IgnorePointer(child: child)),
+            ?current,
           ],
         ),
-      );
-    }
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: animation.drive(
+            Tween(
+              begin: 0.85,
+              end: 1.0,
+            ).chain(CurveTween(curve: Curves.easeOutBack)),
+          ),
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: photo == null
+            ? KeyedSubtree(
+                key: const ValueKey('empty'),
+                child: _emptyPhotoSlot(),
+              )
+            : Stack(
+                key: ValueKey(photo.path),
+                clipBehavior: Clip.none,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.file(
+                      photo,
+                      width: 72,
+                      height: 72,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: IconButton(
+                      tooltip: 'Hapus foto ${index + 1}',
+                      onPressed: () => setState(() {
+                        _photos.removeAt(index);
+                      }),
+                      icon: const Icon(Icons.close, size: 14),
+                      style: IconButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(24, 24),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.onPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
 
+  Widget _emptyPhotoSlot() {
     return GestureDetector(
       onTap: () => showModalBottomSheet<void>(
         context: context,
@@ -459,9 +512,22 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
 
   Widget _buildDateField(BuildContext context) {
     final label = _isLost ? 'Tanggal Hilang *' : 'Tanggal & Jam Ditemukan *';
-    final dateStr =
-        '${_date.day} ${_monthName(_date.month)} ${_date.year}';
+    final dateStr = '${_date.day} ${_monthName(_date.month)} ${_date.year}';
     final timeStr = TimeOfDay.fromDateTime(_date).format(context);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+
+    final timeButton = _isLost
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: OutlinedButton.icon(
+              onPressed: _selectTime,
+              icon: const Icon(Icons.access_time, size: 18),
+              label: Text(timeStr),
+            ),
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -477,14 +543,19 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                 label: Text(dateStr, overflow: TextOverflow.ellipsis),
               ),
             ),
-            if (!_isLost) ...[
-              const SizedBox(width: 12),
-              OutlinedButton.icon(
-                onPressed: _selectTime,
-                icon: const Icon(Icons.access_time, size: 18),
-                label: Text(timeStr),
+            if (duration == Duration.zero)
+              timeButton
+            else
+              AnimatedSize(
+                duration: duration,
+                alignment: Alignment.centerRight,
+                curve: Curves.easeOutCubic,
+                child: AnimatedSwitcher(
+                  duration: duration,
+                  reverseDuration: Duration.zero,
+                  child: timeButton,
+                ),
               ),
-            ],
           ],
         ),
       ],
