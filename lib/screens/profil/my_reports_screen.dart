@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/figcraft_components.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
@@ -35,6 +37,10 @@ class _MyReport {
     this.lostReport,
     this.foundReport,
   });
+
+  String get photoHeroTag => isLost
+      ? 'report-photo-lost-${lostReport!.id}'
+      : 'report-photo-found-${foundReport!.id}';
 
   factory _MyReport.fromLost(LostReport r) => _MyReport(
         isLost: true,
@@ -263,17 +269,22 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
               );
             }
             final r = items[index];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: ReportCard(
-                title: r.title,
-                isLost: r.isLost,
-                status: r.status,
-                locationName: r.locationName,
-                createdAt: r.createdAt,
-                photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
-                code: r.code,
-                onTap: () => _openDetail(r),
+            return Reveal(
+              key: ValueKey(r.photoHeroTag),
+              delay: Duration(milliseconds: index.clamp(0, 5) * 45),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: ReportCard(
+                  title: r.title,
+                  isLost: r.isLost,
+                  status: r.status,
+                  locationName: r.locationName,
+                  createdAt: r.createdAt,
+                  photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
+                  code: r.code,
+                  heroTag: r.photoHeroTag,
+                  onTap: () => _openDetail(r),
+                ),
               ),
             );
           },
@@ -286,6 +297,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: RouteSettings(arguments: r.photoHeroTag),
         builder: (_) => r.isLost
             ? LostReportDetailScreen(report: r.lostReport!)
             : FoundReportDetailScreen(report: r.foundReport!),

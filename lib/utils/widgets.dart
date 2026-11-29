@@ -142,7 +142,11 @@ class FilterChipPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.primary : AppColors.surface,
@@ -353,30 +357,56 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 64, color: AppColors.textSecondary),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            if (message != null) ...[
-              const SizedBox(height: 8),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 380),
+          builder: (context, value, text) {
+            final progress = disableAnimations ? 1.0 : value;
+            final pop = Curves.easeOutBack.transform(progress);
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Transform.translate(
+                  offset: Offset(0, 8 * (1 - pop)),
+                  child: Transform.scale(
+                    scale: 0.75 + 0.25 * pop,
+                    child: Icon(icon, size: 64, color: AppColors.textSecondary),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Opacity(
+                  opacity: Curves.easeOut.transform(progress),
+                  child: text,
+                ),
+                if (action != null) ...[const SizedBox(height: 16), action!],
+              ],
+            );
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Text(
-                message!,
+                title,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: AppColors.textSecondary),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
+              if (message != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  message!,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: AppColors.textSecondary),
+                ),
+              ],
             ],
-            if (action != null) ...[const SizedBox(height: 16), action!],
-          ],
+          ),
         ),
       ),
     );
@@ -384,7 +414,7 @@ class EmptyState extends StatelessWidget {
 }
 
 /// Kartu laporan bersama (Home / Search / Laporan Saya) — Design.md §5.6.
-class ReportCard extends StatelessWidget {
+class ReportCard extends StatefulWidget {
   final String title;
   final bool isLost;
   final dynamic status; // ReportStatus / FoundStatus
@@ -393,6 +423,7 @@ class ReportCard extends StatelessWidget {
   final String? photoUrl;
   final String? code;
   final VoidCallback onTap;
+  final Object? heroTag;
 
   const ReportCard({
     super.key,
@@ -404,79 +435,108 @@ class ReportCard extends StatelessWidget {
     this.createdAt,
     this.photoUrl,
     this.code,
+    this.heroTag,
   });
 
   @override
+  State<ReportCard> createState() => _ReportCardState();
+}
+
+class _ReportCardState extends State<ReportCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: _thumbnail(),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: Theme.of(context).textTheme.titleMedium,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final thumbnail = ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: _thumbnail(),
+    );
+    final tag = widget.heroTag;
+    return AnimatedScale(
+      scale: _pressed && !disableAnimations ? 0.98 : 1,
+      duration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          onHighlightChanged: (pressed) {
+            setState(() {
+              _pressed = pressed;
+            });
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (tag == null || disableAnimations)
+                  thumbnail
+                else
+                  Hero(tag: tag, child: thumbnail),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              widget.title,
+                              style: Theme.of(context).textTheme.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        StatusBadge(status: status),
-                      ],
-                    ),
-                    if (code != null) ...[
-                      const SizedBox(height: 2),
-                      Text(code!, style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                    const SizedBox(height: 4),
-                    ReportTypeLabel(isLost: isLost),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            locationName ?? 'Lokasi tidak diketahui',
-                            style: Theme.of(context).textTheme.bodySmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (createdAt != null) ...[
                           const SizedBox(width: 8),
-                          Text(
-                            formatDate(createdAt!),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
+                          StatusBadge(status: widget.status),
                         ],
+                      ),
+                      if (widget.code != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.code!,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ],
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      ReportTypeLabel(isLost: widget.isLost),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              widget.locationName ?? 'Lokasi tidak diketahui',
+                              style: Theme.of(context).textTheme.bodySmall,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (widget.createdAt != null) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              formatDate(widget.createdAt!),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -484,9 +544,9 @@ class ReportCard extends StatelessWidget {
   }
 
   Widget _thumbnail() {
-    if (photoUrl != null && photoUrl!.isNotEmpty) {
+    if (widget.photoUrl != null && widget.photoUrl!.isNotEmpty) {
       return Image.network(
-        photoUrl!,
+        widget.photoUrl!,
         width: 72,
         height: 72,
         fit: BoxFit.cover,
