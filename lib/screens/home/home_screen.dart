@@ -292,6 +292,18 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _buildFilterTabs() {
+    const gap = 4.0;
+    const tabs = [
+      ('all', 'Terbaru'),
+      ('lost', 'Hilang'),
+      ('found', 'Ditemukan'),
+    ];
+    final alignment = switch (_filter) {
+      'lost' => Alignment.center,
+      'found' => Alignment.centerRight,
+      _ => Alignment.centerLeft,
+    };
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Material(
@@ -299,37 +311,50 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(999),
         child: Padding(
           padding: const EdgeInsets.all(4),
-          child: Row(
-            spacing: 4,
-            children: [
-              Expanded(
-                child: _FeedTab(
-                  label: 'Terbaru',
-                  selected: _filter == 'all',
-                  onTap: () => setState(() {
-                    _filter = 'all';
-                  }),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Stack(
+              children: [
+                Positioned.fill(
+                  child: AnimatedAlign(
+                    alignment: alignment,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: SizedBox(
+                      width:
+                          (constraints.maxWidth - gap * (tabs.length - 1)) /
+                          tabs.length,
+                      height: 36,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.accentYellow,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _FeedTab(
-                  label: 'Hilang',
-                  selected: _filter == 'lost',
-                  onTap: () => setState(() {
-                    _filter = 'lost';
-                  }),
+                Material(
+                  type: MaterialType.transparency,
+                  child: Row(
+                    spacing: gap,
+                    children: [
+                      for (final (filter, label) in tabs)
+                        Expanded(
+                          child: _FeedTab(
+                            label: label,
+                            selected: _filter == filter,
+                            onTap: () => setState(() {
+                              _filter = filter;
+                            }),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _FeedTab(
-                  label: 'Ditemukan',
-                  selected: _filter == 'found',
-                  onTap: () => setState(() {
-                    _filter = 'found';
-                  }),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -421,7 +446,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           );
-          return row == 0 ? Reveal(child: gridRow) : gridRow;
+          return Reveal(
+            key: ValueKey('feed-$_filter-$row'),
+            delay: Duration(milliseconds: row.clamp(0, 4) * 55),
+            child: gridRow,
+          );
         }, childCount: (items.length / 2).ceil()),
       ),
     );
@@ -471,29 +500,21 @@ class _FeedTab extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    child: Ink(
-      decoration: selected
-          ? BoxDecoration(
-              color: AppColors.accentYellow,
-              borderRadius: _borderRadius,
-            )
-          : null,
-      child: InkWell(
-        borderRadius: _borderRadius,
-        onTap: onTap,
-        child: SizedBox(
-          height: 36,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                  color: selected ? AppColors.primary : AppColors.onPrimary,
-                ),
+    child: InkWell(
+      borderRadius: _borderRadius,
+      onTap: onTap,
+      child: SizedBox(
+        height: 36,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                color: selected ? AppColors.primary : AppColors.onPrimary,
               ),
             ),
           ),
