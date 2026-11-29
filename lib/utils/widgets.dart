@@ -63,22 +63,68 @@ class LoadingButton extends StatefulWidget {
 }
 
 class _LoadingButtonState extends State<LoadingButton> {
+  int? _pressedPointer;
+
+  void _release(PointerEvent event) {
+    if (_pressedPointer != event.pointer) return;
+    setState(() {
+      _pressedPointer = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDisabled = widget.disabled || widget.isLoading;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final pressed =
+        !disableAnimations && !isDisabled && _pressedPointer != null;
 
-    return ElevatedButton(
-      onPressed: isDisabled ? null : widget.onPressed,
-      child: widget.isLoading
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(AppColors.onPrimary),
+    return Listener(
+      onPointerDown: (event) {
+        if (isDisabled || _pressedPointer != null) return;
+        setState(() {
+          _pressedPointer = event.pointer;
+        });
+      },
+      onPointerUp: _release,
+      onPointerCancel: _release,
+      child: AnimatedScale(
+        scale: pressed ? 0.98 : 1,
+        duration: disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        child: ElevatedButton(
+          onPressed: isDisabled ? null : widget.onPressed,
+          child: AnimatedSwitcher(
+            duration: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
+            layoutBuilder: (currentChild, _) => currentChild!,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween(begin: 0.9, end: 1.0).animate(animation),
+                child: child,
               ),
-            )
-          : Text(widget.text),
+            ),
+            child: widget.isLoading
+                ? SizedBox(
+                    key: const ValueKey('loading'),
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      value: disableAnimations ? 0.75 : null,
+                      strokeWidth: 2,
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        AppColors.onPrimary,
+                      ),
+                    ),
+                  )
+                : Text(widget.text, key: ValueKey(widget.text)),
+          ),
+        ),
+      ),
     );
   }
 }
