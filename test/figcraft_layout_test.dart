@@ -226,9 +226,23 @@ void main() {
       );
 
       final tabsRect = tester.getRect(capsule);
-      expect(tabsRect.center.dx, closeTo(size.width / 2, 0.01));
-      expect(tabsRect.left, greaterThanOrEqualTo(24));
-      expect(tabsRect.right, lessThanOrEqualTo(size.width - 24));
+      final searchBar = find.ancestor(
+        of: find.text('Cari barang...'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.color == AppColors.surface,
+        ),
+      );
+      final searchRect = tester.getRect(searchBar);
+      expect(tabsRect.width, closeTo(size.width - 48, 0.01));
+      expect(tabsRect.left, closeTo(24, 0.01));
+      expect(tabsRect.left, closeTo(searchRect.left, 0.01));
+      expect(tabsRect.right, closeTo(searchRect.right, 0.01));
+      expect(tabsRect.height, inInclusiveRange(40, 44));
+      expect(tabsRect.height, lessThan(searchRect.height));
+
+      const capsuleInset = 4;
+      const tabGap = 4;
+      final tabWidth = (tabsRect.width - 2 * capsuleInset - 2 * tabGap) / 3;
 
       void expectTab(String label, {required bool selected}) {
         final tab = find.widgetWithText(Ink, label);
@@ -245,10 +259,11 @@ void main() {
         final target = tester.getRect(
           find.descendant(of: tab, matching: find.byType(InkWell)),
         );
-        expect(target.width, greaterThanOrEqualTo(48));
-        expect(target.height, greaterThanOrEqualTo(48));
-        expect(target.left, greaterThan(tabsRect.left));
-        expect(target.right, lessThan(tabsRect.right));
+        final labelRect = tester.getRect(text);
+        expect(target.width, closeTo(tabWidth, 0.01));
+        expect(labelRect.center.dx, closeTo(target.center.dx, 0.01));
+        expect(labelRect.center.dy, closeTo(target.center.dy, 0.01));
+        expect(labelRect.intersect(target), labelRect);
         expect(
           tester.getSemantics(tab),
           isSemantics(
@@ -263,6 +278,8 @@ void main() {
 
       expectTab('Terbaru', selected: true);
       expectTab('Hilang', selected: false);
+      expectTab('Ditemukan', selected: false);
+      expect(tester.takeException(), isNull);
 
       if (const bool.fromEnvironment('UI_SCREENSHOTS')) {
         await expectLater(
@@ -294,9 +311,9 @@ void main() {
       final second = tester.getRect(cards.at(1));
       final third = tester.getRect(cards.at(2));
       expect(first.top, second.top);
-      expect(first.left, 24);
+      expect(first.left, closeTo(tabsRect.left, 0.01));
       expect(second.left, closeTo(first.right + 14, 0.01));
-      expect(second.right, closeTo(size.width - 24, 0.01));
+      expect(second.right, closeTo(tabsRect.right, 0.01));
       expect(third.left, first.left);
       expect(third.width, first.width);
       expect(third.top, greaterThan(first.top));

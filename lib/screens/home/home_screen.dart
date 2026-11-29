@@ -297,49 +297,42 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildFilterTabs() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Center(
-        child: Material(
-          color: AppColors.primary,
-          borderRadius: BorderRadius.circular(999),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              // Give longer labels more room when the capsule reaches its width limit.
-              children: [
-                Flexible(
-                  flex: 7,
-                  child: _FeedTab(
-                    label: 'Terbaru',
-                    selected: _filter == 'all',
-                    onTap: () => setState(() {
-                      _filter = 'all';
-                    }),
-                  ),
+      child: Material(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            spacing: 4,
+            children: [
+              Expanded(
+                child: _FeedTab(
+                  label: 'Terbaru',
+                  selected: _filter == 'all',
+                  onTap: () => setState(() {
+                    _filter = 'all';
+                  }),
                 ),
-                Flexible(
-                  flex: 6,
-                  child: _FeedTab(
-                    label: 'Hilang',
-                    selected: _filter == 'lost',
-                    onTap: () => setState(() {
-                      _filter = 'lost';
-                    }),
-                  ),
+              ),
+              Expanded(
+                child: _FeedTab(
+                  label: 'Hilang',
+                  selected: _filter == 'lost',
+                  onTap: () => setState(() {
+                    _filter = 'lost';
+                  }),
                 ),
-                Flexible(
-                  flex: 9,
-                  child: _FeedTab(
-                    label: 'Ditemukan',
-                    selected: _filter == 'found',
-                    onTap: () => setState(() {
-                      _filter = 'found';
-                    }),
-                  ),
+              ),
+              Expanded(
+                child: _FeedTab(
+                  label: 'Ditemukan',
+                  selected: _filter == 'found',
+                  onTap: () => setState(() {
+                    _filter = 'found';
+                  }),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -488,10 +481,10 @@ class _FeedTab extends StatelessWidget {
       child: InkWell(
         borderRadius: _borderRadius,
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: SizedBox(
+          height: 36,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
