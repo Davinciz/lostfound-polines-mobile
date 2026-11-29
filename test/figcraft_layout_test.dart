@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +49,8 @@ void main() {
     Size size, {
     double scale = 1,
     ApiClient? apiClient,
+    bool disableAnimations = false,
+    bool settle = true,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -63,6 +67,7 @@ void main() {
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(scale),
+              disableAnimations: disableAnimations,
               padding: const EdgeInsets.only(bottom: 34),
             ),
             child: child!,
@@ -71,7 +76,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
   Finder detailCard(String label) => find.ancestor(
@@ -214,13 +219,20 @@ void main() {
 
   for (final (size, scale) in [
     (const Size(390, 844), 1.0),
+    (const Size(390, 844), 1.6),
     (const Size(320, 640), 1.6),
   ]) {
     testWidgets('Home filter and standard card grid at $size / $scale', (
       tester,
     ) async {
-      Map<String, dynamic> report(String title, int day) => {
-        'id': '$day',
+      Map<String, dynamic> report(
+        String title,
+        int day, {
+        String? id,
+        List<String> photos = const [],
+      }) => {
+        'id': id ?? '$day',
+        'photo_urls': photos,
         'title': title,
         'created_at': '2026-11-${20 + day}T00:00:00Z',
         'location_name': 'Gedung Teknik Elektro',
@@ -233,7 +245,17 @@ void main() {
         expect(request.queryParameters['status'], 'pending');
         final reports = switch (request.path) {
           '/lost-reports' => [report('Payung lipat', 1), report('Dompet', 3)],
-          '/found-reports' => [report('Kunci motor', 2)],
+          '/found-reports' => [
+            report(
+              'Kunci motor',
+              2,
+              id: '3',
+              photos: [
+                'https://example.test/first.jpg',
+                'https://example.test/second.jpg',
+              ],
+            ),
+          ],
           _ => throw StateError('Unexpected request: ${request.path}'),
         };
         handler.resolve(
@@ -249,10 +271,14 @@ void main() {
       );
 
       final capsule = find.ancestor(
-        of: find.widgetWithText(Ink, 'Terbaru'),
+        of: find.widgetWithText(InkWell, 'Terbaru'),
         matching: find.byWidgetPredicate(
           (widget) => widget is Material && widget.color == AppColors.primary,
         ),
+      );
+      Finder tabFor(String label) => find.descendant(
+        of: capsule,
+        matching: find.widgetWithText(InkWell, label),
       );
       expect(capsule, findsOneWidget);
       expect(
@@ -279,21 +305,41 @@ void main() {
       const tabGap = 4;
       final tabWidth = (tabsRect.width - 2 * capsuleInset - 2 * tabGap) / 3;
 
+      final pill = find.descendant(
+        of: find.descendant(of: capsule, matching: find.byType(AnimatedAlign)),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).color ==
+                  AppColors.accentYellow,
+        ),
+      );
+      expect(pill, findsOneWidget);
+      expect(
+        (tester.widget<DecoratedBox>(pill).decoration as BoxDecoration)
+            .borderRadius,
+        BorderRadius.circular(999),
+      );
+
       void expectTab(String label, {required bool selected}) {
-        final tab = find.widgetWithText(Ink, label);
+        final tab = tabFor(label);
         final text = find.descendant(of: tab, matching: find.text(label));
-        final decoration = tester.widget<Ink>(tab).decoration as BoxDecoration?;
-        expect(decoration?.color, selected ? AppColors.accentYellow : null);
-        expect(
-          decoration?.borderRadius,
-          selected ? BorderRadius.circular(999) : null,
-        );
         final style = tester.widget<Text>(text).style!;
         expect(style.color, selected ? AppColors.primary : AppColors.onPrimary);
         expect(style.fontWeight, selected ? FontWeight.bold : FontWeight.w500);
-        final target = tester.getRect(
-          find.descendant(of: tab, matching: find.byType(InkWell)),
+        final target = tester.getRect(tab);
+        expect(
+          tester.getRect(pill).left,
+          selected
+              ? closeTo(target.left, 0.01)
+              : isNot(closeTo(target.left, 0.01)),
         );
+        if (selected) {
+          expect(tester.getRect(pill).top, closeTo(target.top, 0.01));
+          expect(tester.getRect(pill).width, closeTo(target.width, 0.01));
+          expect(tester.getRect(pill).height, target.height);
+        }
         final labelRect = tester.getRect(text);
         expect(target.width, closeTo(tabWidth, 0.01));
         expect(labelRect.center.dx, closeTo(target.center.dx, 0.01));
@@ -316,7 +362,8 @@ void main() {
       expectTab('Ditemukan', selected: false);
       expect(tester.takeException(), isNull);
 
-      if (const bool.fromEnvironment('UI_SCREENSHOTS')) {
+      if ((size.width == 320 || scale == 1) &&
+          const bool.fromEnvironment('UI_SCREENSHOTS')) {
         await expectLater(
           find.byKey(const ValueKey('capture')),
           matchesGoldenFile(
@@ -360,6 +407,10 @@ void main() {
         );
         expect(tester.widget<Material>(surface).color, AppColors.surface);
       }
+      final secondRow = tester.widget<Reveal>(
+        find.byKey(const ValueKey('feed-all-1')),
+      );
+      expect(secondRow.delay, const Duration(milliseconds: 55));
       final oddRow = find.ancestor(of: cards.at(2), matching: find.byType(Row));
       final rightSlot = tester.widget<Row>(oddRow).children.last as Expanded;
       final slot = find.descendant(
@@ -368,12 +419,43 @@ void main() {
       );
       expect(tester.getSize(slot), Size(first.width, 0));
 
-      Future<void> select(String label, List<String> titles) async {
-        final tab = find.widgetWithText(Ink, label);
+      Future<void> select(
+        String label,
+        String filter,
+        List<String> titles,
+      ) async {
+        final tab = tabFor(label);
         tester.state<ScrollableState>(feed).position.jumpTo(0);
         await tester.pumpAndSettle();
         expectTab(label, selected: false);
+        final start = tester.getTopLeft(pill).dx;
+        final end = tester.getTopLeft(tab).dx;
+
         await tester.tap(tab);
+        await tester.pump();
+        final firstRow = find.byKey(ValueKey('feed-$filter-0'));
+        final opacity = find.descendant(
+          of: firstRow,
+          matching: find.byType(Opacity),
+        );
+        expect(tester.widget<Opacity>(opacity).opacity, 0);
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(
+          tester.getTopLeft(pill).dx,
+          inExclusiveRange(
+            start < end ? start : end,
+            start < end ? end : start,
+          ),
+        );
+        expect(tester.widget<Opacity>(opacity).opacity, inExclusiveRange(0, 1));
+        if (filter == 'all' && size.height == 844) {
+          final nextRow = find.byKey(const ValueKey('feed-all-1'));
+          final nextOpacity = find.descendant(
+            of: nextRow,
+            matching: find.byType(Opacity),
+          );
+          expect(tester.widget<Opacity>(nextOpacity).opacity, 0);
+        }
         await tester.pumpAndSettle();
         expectTab(label, selected: true);
         await scrollToCard(titles.last);
@@ -384,11 +466,243 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
-      await select('Hilang', ['Dompet', 'Payung lipat']);
-      await select('Ditemukan', ['Kunci motor']);
-      await select('Terbaru', ['Dompet', 'Kunci motor', 'Payung lipat']);
+      await select('Hilang', 'lost', ['Dompet', 'Payung lipat']);
+      await select('Ditemukan', 'found', ['Kunci motor']);
+      await select('Terbaru', 'all', ['Dompet', 'Kunci motor', 'Payung lipat']);
+
+      for (final (title, tag, hasPhoto) in [
+        ('Dompet', 'report-photo-lost-3', false),
+        ('Kunci motor', 'report-photo-found-3', true),
+      ]) {
+        tester.state<ScrollableState>(feed).position.jumpTo(0);
+        await tester.pumpAndSettle();
+        final hero = find.byWidgetPredicate(
+          (widget) => widget is Hero && widget.tag == tag,
+        );
+        expect(find.descendant(of: cards, matching: hero), findsOneWidget);
+        await tester.tap(find.text(title));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        final galleryHero = find.descendant(
+          of: find.byType(ReportDetailView),
+          matching: hero,
+        );
+        // The destination child flies in the Navigator overlay until landing.
+        expect(
+          find.descendant(of: galleryHero, matching: find.byType(SizedBox)),
+          findsOneWidget,
+        );
+        await tester.pumpAndSettle();
+        final child = tester.widget<Hero>(galleryHero).child;
+        if (hasPhoto) {
+          expect((child as Image).image, isA<NetworkImage>());
+          expect((child.image as NetworkImage).url, endsWith('/first.jpg'));
+          await tester.drag(find.byType(PageView), const Offset(-400, 0));
+          await tester.pumpAndSettle();
+          final secondPhoto = find.byWidgetPredicate(
+            (widget) =>
+                widget is Image &&
+                widget.image is NetworkImage &&
+                (widget.image as NetworkImage).url.endsWith('/second.jpg'),
+          );
+          expect(secondPhoto, findsOneWidget);
+          expect(
+            find.ancestor(of: secondPhoto, matching: find.byType(Hero)),
+            findsNothing,
+          );
+        } else {
+          expect(child, isA<ColoredBox>());
+        }
+        await tester.tap(find.byTooltip('Kembali'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
     });
   }
+
+  for (final reducedMotion in [false, true]) {
+    testWidgets(
+      'Home skeleton while requests are pending (reduced motion $reducedMotion)',
+      (tester) async {
+        final pending = Completer<void>();
+        final api = ApiClient();
+        api.dio.interceptors.clear();
+        api.dio.httpClientAdapter = FakeHttpClientAdapter((
+          request,
+          handler,
+        ) async {
+          await pending.future;
+          handler.resolve(
+            Response(requestOptions: request, data: {'data': []}),
+          );
+        });
+
+        await pump(
+          tester,
+          const HomeScreen(),
+          const Size(320, 640),
+          scale: 1.6,
+          apiClient: api,
+          disableAnimations: reducedMotion,
+          settle: reducedMotion,
+        );
+        final skeleton = find.byType(FeedSkeletonGrid);
+        final cards = find.descendant(
+          of: skeleton,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration as BoxDecoration).color == AppColors.surface,
+          ),
+        );
+        expect(cards, findsNWidgets(4));
+        final rects = List.generate(
+          4,
+          (index) => tester.getRect(cards.at(index)),
+        );
+        expect(rects.first.left, 24);
+        expect(rects[1].right, 320 - 24);
+        expect(rects[1].left - rects[0].right, 14);
+        expect(rects[2].top - rects[0].bottom, 14);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+
+        final fades = find.descendant(
+          of: skeleton,
+          matching: find.byType(FadeTransition),
+        );
+        expect(fades, findsNWidgets(4));
+        final opacity = tester.widget<FadeTransition>(fades.first).opacity;
+        expect(opacity.value, 1);
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(opacity.value, reducedMotion ? 1 : inExclusiveRange(0.45, 1));
+
+        if (reducedMotion) {
+          final tab = find.widgetWithText(InkWell, 'Ditemukan');
+          final align = find.byType(AnimatedAlign);
+          final pill = find.descendant(
+            of: align,
+            matching: find.byType(DecoratedBox),
+          );
+          expect(tester.widget<AnimatedAlign>(align).duration, Duration.zero);
+          await tester.tap(tab);
+          await tester.pump();
+          expect(
+            tester.getTopLeft(pill).dx,
+            closeTo(tester.getTopLeft(tab).dx, 0.01),
+          );
+        }
+
+        pending.complete();
+        await tester.pumpAndSettle();
+        expect(skeleton, findsNothing);
+        expect(find.text('Belum ada laporan'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Report card scales on press and resets (reduced motion $reducedMotion)',
+      (tester) async {
+        var taps = 0;
+        await pump(
+          tester,
+          Scaffold(
+            body: FeedReportCard(
+              title: 'Dompet',
+              isLost: true,
+              createdAt: DateTime(2026, 11, 29),
+              onTap: () => taps++,
+              heroTag: 'report-photo-lost-3',
+            ),
+          ),
+          const Size(390, 844),
+          disableAnimations: reducedMotion,
+        );
+        final card = find.byType(FeedReportCard);
+        final scale = find.descendant(
+          of: card,
+          matching: find.byType(ScaleTransition),
+        );
+        final scaleConfig = tester.widget<AnimatedScale>(
+          find.byType(AnimatedScale),
+        );
+        expect(
+          scaleConfig.duration,
+          Duration(milliseconds: reducedMotion ? 0 : 120),
+        );
+        expect(scaleConfig.curve, Curves.easeOutCubic);
+        expect(
+          find.byType(Hero),
+          reducedMotion ? findsNothing : findsOneWidget,
+        );
+        double value() => tester.widget<ScaleTransition>(scale).scale.value;
+        expect(value(), 1);
+        final press = await tester.startGesture(tester.getCenter(card));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(value(), reducedMotion ? 0.97 : inExclusiveRange(0.97, 1));
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(value(), 0.97);
+        await press.cancel();
+        await tester.pumpAndSettle();
+        expect(value(), 1);
+        expect(taps, 0);
+
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(value(), 1);
+        expect(taps, 1);
+      },
+    );
+  }
+
+  testWidgets('Detail sections use timed reveals and respect reduced motion', (
+    tester,
+  ) async {
+    final report = LostReport.fromJson({
+      'id': '3',
+      'title': 'Dompet',
+      'description': 'Dompet cokelat',
+      'lost_date': '2026-11-29',
+    });
+    final screen = LostReportDetailScreen(report: report);
+    final reveals = [
+      for (final delay in [40, 80, 120, 160])
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Reveal && widget.delay == Duration(milliseconds: delay),
+        ),
+    ];
+    Iterable<double> opacities() => reveals.map((reveal) {
+      final fade = find.descendant(of: reveal, matching: find.byType(Opacity));
+      return tester.widget<Opacity>(fade).opacity;
+    });
+
+    await pump(tester, screen, const Size(390, 844), settle: false);
+    expect(opacities(), [0, 0, 0, 0]);
+    await tester.pump(const Duration(milliseconds: 100));
+    final progress = opacities().toList();
+    expect(progress[0], greaterThan(progress[1]));
+    expect(progress[1], greaterThan(0));
+    expect(progress.skip(2), [0, 0]);
+    await tester.pumpAndSettle();
+    expect(opacities(), [1, 1, 1, 1]);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pump(
+      tester,
+      screen,
+      const Size(320, 640),
+      scale: 1.6,
+      disableAnimations: true,
+      settle: false,
+    );
+    expect(opacities(), [1, 1, 1, 1]);
+    expect(find.byType(Hero), findsNothing);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Feed cards wrap long titles and keep taps', (tester) async {
     var taps = 0;
