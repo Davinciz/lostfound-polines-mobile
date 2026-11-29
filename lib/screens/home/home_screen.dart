@@ -372,10 +372,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBody() {
     final items = _items;
     if (items.isEmpty) {
-      final Widget state;
       if (_isAnyLoading) {
-        state = const Center(child: CircularProgressIndicator());
-      } else if (_lostError != null && _foundError != null) {
+        return const SliverToBoxAdapter(child: FeedSkeletonGrid());
+      }
+      final Widget state;
+      if (_lostError != null && _foundError != null) {
         state = _buildFullErrorState();
       } else {
         state = EmptyState(

@@ -219,6 +219,110 @@ class _FeedReportCardState extends State<FeedReportCard> {
   );
 }
 
+class FeedSkeletonGrid extends StatefulWidget {
+  const FeedSkeletonGrid({super.key});
+
+  @override
+  State<FeedSkeletonGrid> createState() => _FeedSkeletonGridState();
+}
+
+class _FeedSkeletonGridState extends State<FeedSkeletonGrid>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    value: 1,
+  );
+  late final _opacity = _pulse
+      .drive(CurveTween(curve: Curves.easeInOut))
+      .drive(Tween(begin: 0.45, end: 1.0));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.value = 1;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    label: 'Memuat laporan',
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
+      child: Column(
+        children: [
+          for (var row = 0; row < 2; row++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                spacing: 14,
+                children: [
+                  for (var column = 0; column < 2; column++)
+                    Expanded(child: _FeedSkeletonCard(opacity: _opacity)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _FeedSkeletonCard extends StatelessWidget {
+  const _FeedSkeletonCard({required this.opacity});
+
+  final Animation<double> opacity;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: FadeTransition(
+        opacity: opacity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            _block(width: double.infinity, height: 84, radius: 16),
+            _block(width: 56, height: 12),
+            _block(width: double.infinity, height: 16),
+            _block(width: 110, height: 12),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _block({
+    required double width,
+    required double height,
+    double radius = 6,
+  }) => SizedBox(
+    width: width,
+    height: height,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.photoPlaceholder,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    ),
+  );
+}
+
 /// Five equally sized hit targets; reporting stays an action, not a route.
 class AppBottomNav extends StatelessWidget {
   final int selectedIndex;
