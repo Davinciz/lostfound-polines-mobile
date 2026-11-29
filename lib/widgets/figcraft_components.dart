@@ -8,8 +8,14 @@ import '../utils/time_ago.dart';
 class Reveal extends StatelessWidget {
   final Widget child;
   final Duration delay;
+  final bool enabled;
 
-  const Reveal({super.key, required this.child, this.delay = Duration.zero});
+  const Reveal({
+    super.key,
+    required this.child,
+    this.delay = Duration.zero,
+    this.enabled = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -19,8 +25,8 @@ class Reveal extends StatelessWidget {
     final duration = entrance + wait;
 
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: disableAnimations ? Duration.zero : duration,
+      tween: Tween(begin: 0, end: enabled ? 1 : 0),
+      duration: disableAnimations || !enabled ? Duration.zero : duration,
       curve: disableAnimations || wait == Duration.zero
           ? Curves.easeOutCubic
           : Interval(
@@ -29,7 +35,7 @@ class Reveal extends StatelessWidget {
               curve: Curves.easeOutCubic,
             ),
       builder: (_, value, child) {
-        final progress = disableAnimations ? 1.0 : value;
+        final progress = disableAnimations || !enabled ? 1.0 : value;
         return Opacity(
           opacity: progress,
           child: Transform.translate(

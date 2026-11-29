@@ -20,6 +20,8 @@ const int _chatTabIndex = 2;
 /// Index of the Search tab.
 const int _searchTabIndex = 1;
 
+const int _profileTabIndex = 3;
+
 final mainTabRouteObserver = _MainTabRouteObserver();
 
 class _MainTabRouteObserver extends RouteObserver<ModalRoute<dynamic>> {
@@ -63,7 +65,6 @@ class _MainTabScreenState extends State<MainTabScreen>
     HomeScreen(onOpenSearch: () => _selectTab(1)),
     SearchScreen(key: _searchKey),
     ConversationListScreen(key: _chatKey),
-    const ProfilScreen(),
   ];
 
   @override
@@ -162,6 +163,10 @@ class _MainTabScreenState extends State<MainTabScreen>
           children: [
             for (final (index, screen) in _screens.indexed)
               HeroMode(enabled: index == _currentIndex, child: screen),
+            HeroMode(
+              enabled: _currentIndex == _profileTabIndex,
+              child: ProfilScreen(isActive: _currentIndex == _profileTabIndex),
+            ),
           ],
         ),
       ),
