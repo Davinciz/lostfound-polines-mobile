@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/time_ago.dart';
 import '../screens/laporan/report_form_screen.dart';
+import '../widgets/figcraft_components.dart';
 
 class AppSnackBar {
   static void show({
@@ -606,6 +607,7 @@ class _ReportCardState extends State<ReportCard> {
         width: 72,
         height: 72,
         fit: BoxFit.cover,
+        frameBuilder: fadeInReportPhoto,
         errorBuilder: (_, _, _) => _placeholder(),
       );
     }

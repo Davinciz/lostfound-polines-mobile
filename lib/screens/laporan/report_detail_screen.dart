@@ -411,9 +411,9 @@ class _ReportDetailViewState extends State<ReportDetailView> {
   Widget _buildGallery(List<String> photos) {
     final tag = 'report-photo-${data.isLost ? 'lost' : 'found'}-${data.id}';
     // Home stays mounted in the tab stack when another tab opens a report.
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final useHero =
-        !MediaQuery.disableAnimationsOf(context) &&
-        ModalRoute.settingsOf(context)?.arguments == tag;
+        !disableAnimations && ModalRoute.settingsOf(context)?.arguments == tag;
     Widget firstPhoto(Widget photo) =>
         useHero ? Hero(tag: tag, child: photo) : photo;
 
@@ -434,6 +434,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
             final photo = Image.network(
               photos[i],
               fit: BoxFit.cover,
+              frameBuilder: fadeInReportPhoto,
               errorBuilder: (_, _, _) => _galleryPlaceholder(),
             );
             return i == 0 ? firstPhoto(photo) : photo;
@@ -447,12 +448,16 @@ class _ReportDetailViewState extends State<ReportDetailView> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               for (var i = 0; i < photos.length; i++)
-                Container(
-                  width: 6,
+                AnimatedContainer(
+                  duration: disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  width: i == _page ? 18 : 6,
                   height: 6,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(999),
                     color: i == _page
                         ? AppColors.surface
                         : AppColors.surface.withValues(alpha: 0.5),

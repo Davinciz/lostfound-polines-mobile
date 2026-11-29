@@ -49,6 +49,24 @@ class Reveal extends StatelessWidget {
   }
 }
 
+/// Fades in report images when the first frame arrives asynchronously.
+Widget fadeInReportPhoto(
+  BuildContext context,
+  Widget child,
+  int? frame,
+  bool wasSynchronouslyLoaded,
+) {
+  if (wasSynchronouslyLoaded || MediaQuery.disableAnimationsOf(context)) {
+    return child;
+  }
+  return AnimatedOpacity(
+    opacity: frame == null ? 0 : 1,
+    duration: const Duration(milliseconds: 200),
+    curve: Curves.easeOutCubic,
+    child: child,
+  );
+}
+
 class ReportKindBadge extends StatelessWidget {
   final bool isLost;
   const ReportKindBadge({super.key, required this.isLost});
@@ -109,6 +127,7 @@ class _FeedReportCardState extends State<FeedReportCard> {
             ? Image.network(
                 widget.photoUrl!,
                 fit: BoxFit.cover,
+                frameBuilder: fadeInReportPhoto,
                 errorBuilder: (_, _, _) => _placeholder(),
               )
             : _placeholder(),
