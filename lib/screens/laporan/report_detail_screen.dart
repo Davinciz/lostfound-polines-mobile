@@ -252,60 +252,27 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                       style: _metadataStyle,
                     ),
                     const SizedBox(height: 18),
-                    if (data.category.trim().isNotEmpty) ...[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Kategori', style: _sectionLabelStyle),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(
-                              AppColors.categoryLabels[data.category] ??
-                                  data.category,
-                              textAlign: TextAlign.end,
-                              style: _sectionValueStyle,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                    ],
-                    Text(data.description, style: _descriptionStyle),
-                    const SizedBox(height: 18),
-                    if (_hasLocation)
-                      _buildMiniMap()
-                    else
-                      Text(
-                        data.locationName ?? 'Lokasi tidak diketahui',
-                        style: _sectionValueStyle,
-                      ),
-                    const SizedBox(height: 18),
-                    Row(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 14,
                       children: [
-                        InitialsAvatar(name: data.reporter?.name, size: 36),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
+                        _buildSectionCard(_buildSummary()),
+                        _buildSectionCard(
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text(
-                                'Dilaporkan oleh',
+                                'Deskripsi',
                                 style: _sectionLabelStyle,
                               ),
-                              Text(
-                                data.reporter?.name ?? 'Nama tidak tersedia',
-                                style: _sectionValueStyle,
-                              ),
+                              const SizedBox(height: 8),
+                              Text(data.description, style: _descriptionStyle),
                             ],
                           ),
                         ),
-                        if (_isOwner) const _OwnerTag(),
+                        _buildSectionCard(_buildLocation()),
+                        _buildSectionCard(_buildReporter()),
                       ],
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      formatDate(data.eventDate, withTime: true),
-                      style: _sectionValueStyle,
                     ),
                   ],
                 ),
@@ -319,6 +286,112 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           : _buildBottomBar(canClaimFound, canClaimLost),
     );
   }
+
+  Widget _buildSectionCard(Widget child) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.all(Radius.circular(20)),
+      border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+    ),
+    child: Padding(padding: const EdgeInsets.all(16), child: child),
+  );
+
+  Widget _buildSummary() => Column(
+    children: [
+      if (data.category.trim().isNotEmpty) ...[
+        _buildSummaryRow(
+          'Kategori',
+          AppColors.categoryLabels[data.category] ?? data.category,
+        ),
+        const Divider(height: 20, color: AppColors.border),
+      ],
+      _buildSummaryRow(
+        data.isLost ? 'Waktu Kehilangan' : 'Waktu Ditemukan',
+        formatDate(data.eventDate, withTime: !data.isLost),
+      ),
+    ],
+  );
+
+  Widget _buildSummaryRow(String label, String value) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 12,
+    children: [
+      Expanded(child: Text(label, style: _sectionLabelStyle)),
+      Expanded(
+        child: Text(value, textAlign: TextAlign.end, style: _sectionValueStyle),
+      ),
+    ],
+  );
+
+  Widget _buildLocation() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 8,
+    children: [
+      Text(
+        data.isLost ? 'Lokasi Kehilangan' : 'Lokasi Penemuan',
+        style: _sectionLabelStyle,
+      ),
+      if (_hasLocation) ...[
+        _buildMiniMap(),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.all(Radius.circular(18)),
+            border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(
+              data.locationName?.trim().isNotEmpty == true
+                  ? data.locationName!
+                  : 'Lokasi laporan',
+              style: _sectionValueStyle,
+            ),
+          ),
+        ),
+      ] else
+        Row(
+          spacing: 8,
+          children: [
+            const Icon(
+              Icons.location_on_outlined,
+              size: 20,
+              color: AppColors.textSecondary,
+            ),
+            Expanded(
+              child: Text(
+                data.locationName ?? 'Lokasi tidak diketahui',
+                style: _sectionValueStyle,
+              ),
+            ),
+          ],
+        ),
+    ],
+  );
+
+  Widget _buildReporter() => Row(
+    spacing: 12,
+    children: [
+      InitialsAvatar(name: data.reporter?.name, size: 40),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Dilaporkan oleh', style: _sectionLabelStyle),
+            Text(
+              data.reporter?.name ?? 'Nama tidak tersedia',
+              style: _sectionValueStyle,
+            ),
+            if (_isOwner)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: _OwnerTag(),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _buildGallery(List<String> photos) {
     if (photos.isEmpty) {
@@ -378,13 +451,15 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     );
   }
 
-  Widget _buildMiniMap() => ClipRRect(
-    borderRadius: BorderRadius.circular(24),
-    child: SizedBox(
-      height: 140,
-      child: Stack(
-        children: [
-          FlutterMap(
+  Widget _buildMiniMap() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 4,
+    children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          height: 140,
+          child: FlutterMap(
             options: MapOptions(
               initialCenter: LatLng(data.latitude, data.longitude),
               initialZoom: 16,
@@ -416,44 +491,14 @@ class _ReportDetailViewState extends State<ReportDetailView> {
               ),
             ],
           ),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 26,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  data.locationName?.trim().isNotEmpty == true
-                      ? data.locationName!
-                      : 'Lokasi laporan',
-                  textAlign: TextAlign.center,
-                  style: _sectionValueStyle,
-                ),
-              ),
-            ),
-          ),
-          const Positioned(
-            bottom: 2,
-            right: 6,
-            child: ColoredBox(
-              color: AppColors.surface,
-              child: Text(
-                '© OpenStreetMap contributors',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
+      const Text(
+        '© OpenStreetMap contributors',
+        textAlign: TextAlign.end,
+        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+      ),
+    ],
   );
 
   Widget _buildBottomBar(bool canClaimFound, bool canClaimLost) {
