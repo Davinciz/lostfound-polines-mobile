@@ -162,6 +162,9 @@ class _ClaimActionsState extends State<ClaimActions> {
     final claimant = claim.isClaimant(widget.userId);
     final receiver = claim.isReceiver(widget.userId);
     if (!claimant && !receiver) return const SizedBox.shrink();
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
     final pending = claim.status == ClaimStatus.pending;
     final accepted = claim.status == ClaimStatus.accepted;
     final String hint;
@@ -190,13 +193,24 @@ class _ClaimActionsState extends State<ClaimActions> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.neutralSoft,
-            borderRadius: BorderRadius.circular(12),
+        AnimatedSize(
+          alignment: Alignment.topLeft,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.neutralSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: AnimatedSwitcher(
+              duration: duration,
+              layoutBuilder: (currentChild, _) => currentChild!,
+              child: Text(hint, key: ValueKey(hint)),
+            ),
           ),
-          child: Text(hint),
         ),
         if (pending && receiver) ...[
           const SizedBox(height: 8),
@@ -264,7 +278,17 @@ class _ClaimTransferDialogState extends State<ClaimTransferDialog> {
           const Text('Upload foto bukti serah terima. Wajib 1 foto.'),
           if (_photo != null) ...[
             const SizedBox(height: 12),
-            Image.file(_photo!, height: 160, fit: BoxFit.contain),
+            TweenAnimationBuilder<double>(
+              key: ValueKey(_photo!.path),
+              tween: Tween(begin: 0.92, end: 1.0),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              builder: (_, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Image.file(_photo!, height: 160, fit: BoxFit.contain),
+            ),
           ],
           OutlinedButton.icon(
             onPressed: _picking ? null : _pick,

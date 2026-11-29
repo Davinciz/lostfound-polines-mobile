@@ -193,19 +193,29 @@ class StatusBadge extends StatelessWidget {
         ? AppColors.claimStatusLabels
         : AppColors.reportStatusLabels;
     final label = labels[key] ?? _capitalize(key);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
-    return Container(
+    return AnimatedContainer(
+      duration: duration,
+      curve: Curves.easeOutCubic,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: style.background,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: style.foreground,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+      child: AnimatedSwitcher(
+        duration: duration,
+        layoutBuilder: (currentChild, _) => currentChild!,
+        child: Text(
+          label,
+          key: ValueKey(label),
+          style: TextStyle(
+            color: style.foreground,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
