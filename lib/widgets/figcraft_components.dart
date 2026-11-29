@@ -7,24 +7,40 @@ import '../utils/time_ago.dart';
 /// A short entrance that also respects the system's reduced-motion setting.
 class Reveal extends StatelessWidget {
   final Widget child;
-  const Reveal({super.key, required this.child});
+  final Duration delay;
+
+  const Reveal({super.key, required this.child, this.delay = Duration.zero});
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 360),
-    curve: Curves.easeOutCubic,
-    builder: (_, value, child) => Opacity(
-      opacity: value,
-      child: Transform.translate(
-        offset: Offset(0, 12 * (1 - value)),
-        child: child,
-      ),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    const entrance = Duration(milliseconds: 360);
+    final wait = delay.isNegative ? Duration.zero : delay;
+    final duration = entrance + wait;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: disableAnimations ? Duration.zero : duration,
+      curve: disableAnimations || wait == Duration.zero
+          ? Curves.easeOutCubic
+          : Interval(
+              wait.inMicroseconds / duration.inMicroseconds,
+              1,
+              curve: Curves.easeOutCubic,
+            ),
+      builder: (_, value, child) {
+        final progress = disableAnimations ? 1.0 : value;
+        return Opacity(
+          opacity: progress,
+          child: Transform.translate(
+            offset: Offset(0, 12 * (1 - progress)),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
 }
 
 class ReportKindBadge extends StatelessWidget {

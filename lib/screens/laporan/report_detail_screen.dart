@@ -224,58 +224,70 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Reveal(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Reveal(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ReportKindBadge(isLost: data.isLost),
-                        StatusBadge(status: data.status),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      data.title,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(height: 1.25),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      [
-                        if (data.code?.isNotEmpty == true) data.code!,
-                        timeAgo(data.createdAt ?? data.eventDate),
-                      ].join(' · '),
-                      style: _metadataStyle,
-                    ),
-                    const SizedBox(height: 18),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 14,
-                      children: [
-                        _buildSectionCard(_buildSummary()),
-                        _buildSectionCard(
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Deskripsi',
-                                style: _sectionLabelStyle,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(data.description, style: _descriptionStyle),
-                            ],
-                          ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            ReportKindBadge(isLost: data.isLost),
+                            StatusBadge(status: data.status),
+                          ],
                         ),
-                        _buildSectionCard(_buildLocation()),
-                        _buildSectionCard(_buildReporter()),
+                        const SizedBox(height: 18),
+                        Text(
+                          data.title,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(height: 1.25),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          [
+                            if (data.code?.isNotEmpty == true) data.code!,
+                            timeAgo(data.createdAt ?? data.eventDate),
+                          ].join(' · '),
+                          style: _metadataStyle,
+                        ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 18),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 14,
+                    children: [
+                      _buildSectionCard(
+                        _buildSummary(),
+                        delay: const Duration(milliseconds: 40),
+                      ),
+                      _buildSectionCard(
+                        delay: const Duration(milliseconds: 80),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Deskripsi', style: _sectionLabelStyle),
+                            const SizedBox(height: 8),
+                            Text(data.description, style: _descriptionStyle),
+                          ],
+                        ),
+                      ),
+                      _buildSectionCard(
+                        _buildLocation(),
+                        delay: const Duration(milliseconds: 120),
+                      ),
+                      _buildSectionCard(
+                        _buildReporter(),
+                        delay: const Duration(milliseconds: 160),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -287,13 +299,16 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     );
   }
 
-  Widget _buildSectionCard(Widget child) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.all(Radius.circular(20)),
-      border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+  Widget _buildSectionCard(Widget child, {required Duration delay}) => Reveal(
+    delay: delay,
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+        border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     ),
-    child: Padding(padding: const EdgeInsets.all(16), child: child),
   );
 
   Widget _buildSummary() => Column(
