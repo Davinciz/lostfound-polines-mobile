@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
 import '../../api/api_client.dart';
 import '../../models/claim.dart';
 import '../../models/lost_report.dart';
@@ -9,18 +10,19 @@ import '../../models/found_report.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/figcraft_components.dart';
 
 class ClaimScreen extends StatefulWidget {
   final FoundReport? foundReport;
   final LostReport? lostReport;
 
   const ClaimScreen.forFoundReport(this.foundReport, {super.key})
-      : lostReport = null,
-        assert(foundReport != null);
+    : lostReport = null,
+      assert(foundReport != null);
 
   const ClaimScreen.forLostReport(this.lostReport, {super.key})
-      : foundReport = null,
-        assert(lostReport != null);
+    : foundReport = null,
+      assert(lostReport != null);
 
   @override
   State<ClaimScreen> createState() => _ClaimScreenState();
@@ -114,7 +116,9 @@ class _ClaimScreenState extends State<ClaimScreen> {
   Future<void> _submitClaim() async {
     if (!_formKey.currentState!.validate()) return;
     if (_linkOwnReport && _selectedReport == null) {
-      setState(() => _error = 'Pilih laporan atau matikan tautan laporan sendiri');
+      setState(
+        () => _error = 'Pilih laporan atau matikan tautan laporan sendiri',
+      );
       return;
     }
 
@@ -127,14 +131,14 @@ class _ClaimScreenState extends State<ClaimScreen> {
       final claim = Claim(
         lostReportId: widget.foundReport != null
             ? (_linkOwnReport && _selectedReport is LostReport
-                ? _selectedReport.id
-                : null)
+                  ? _selectedReport.id
+                  : null)
             : widget.lostReport!.id,
         foundReportId: widget.foundReport != null
             ? widget.foundReport!.id
             : (_linkOwnReport && _selectedReport is FoundReport
-                ? _selectedReport.id
-                : null),
+                  ? _selectedReport.id
+                  : null),
         reason: _reasonController.text.trim(),
         status: ClaimStatus.pending,
       );
@@ -168,6 +172,9 @@ class _ClaimScreenState extends State<ClaimScreen> {
   Widget build(BuildContext context) {
     final targetReport = widget.foundReport ?? widget.lostReport;
     final isTargetFound = widget.foundReport != null;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ajukan Claim')),
@@ -178,68 +185,91 @@ class _ClaimScreenState extends State<ClaimScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildTargetCard(context, targetReport!, isTargetFound),
+              Reveal(
+                child: _buildTargetCard(context, targetReport!, isTargetFound),
+              ),
               const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Tautkan laporan ${isTargetFound ? 'hilang' : 'temuan'} milikku (opsional)',
+              Reveal(
+                delay: const Duration(milliseconds: 50),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Tautkan laporan ${isTargetFound ? 'hilang' : 'temuan'} milikku (opsional)',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    Switch(
+                      value: _linkOwnReport,
+                      onChanged: (v) {
+                        setState(() {
+                          _linkOwnReport = v;
+                          if (v && _myReports.isEmpty && !_isLoadingOwn) {
+                            _loadMyReports();
+                          }
+                          if (!v) {
+                            _selectedReport = null;
+                            _loadError = null;
+                          }
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedSize(
+                alignment: Alignment.topLeft,
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                child: AnimatedSwitcher(
+                  duration: duration,
+                  // The outgoing form fields must leave the Form immediately.
+                  layoutBuilder: (currentChild, _) =>
+                      currentChild ?? const SizedBox.shrink(),
+                  child: _linkOwnReport
+                      ? Padding(
+                          key: const ValueKey('own-report-selector'),
+                          padding: const EdgeInsets.only(top: 8),
+                          child: _buildOwnReportSelector(context),
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Reveal(
+                delay: const Duration(milliseconds: 100),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Jelaskan ciri khusus/alasan klaim',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
-                  ),
-                  Switch(
-                    value: _linkOwnReport,
-                    onChanged: (v) {
-                      setState(() {
-                        _linkOwnReport = v;
-                        if (v && _myReports.isEmpty && !_isLoadingOwn) {
-                          _loadMyReports();
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _reasonController,
+                      decoration: const InputDecoration(
+                        hintText: 'Contoh: Ada goresan di sudut kanan dan stiker di belakang...',
+                      ),
+                      maxLines: 5,
+                      maxLength: 1000,
+                      validator: (value) {
+                        final v = value?.trim() ?? '';
+                        if (v.isEmpty) {
+                          return 'Alasan wajib diisi';
                         }
-                        if (!v) {
-                          _selectedReport = null;
-                          _loadError = null;
+                        if (v.length < 10) {
+                          return 'Alasan minimal 10 karakter';
                         }
-                      });
-                    },
-                  ),
-                ],
-              ),
-              if (_linkOwnReport) ...[
-                const SizedBox(height: 8),
-                _buildOwnReportSelector(context),
-              ],
-              const SizedBox(height: 24),
-              Text(
-                'Jelaskan ciri khusus/alasan klaim',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _reasonController,
-                decoration: const InputDecoration(
-                  hintText:
-                      'Contoh: Ada goresan di sudut kanan dan stiker di belakang...',
+                        return null;
+                      },
+                    ),
+                  ],
                 ),
-                maxLines: 5,
-                maxLength: 1000,
-                validator: (value) {
-                  final v = value?.trim() ?? '';
-                  if (v.isEmpty) {
-                    return 'Alasan wajib diisi';
-                  }
-                  if (v.length < 10) {
-                    return 'Alasan minimal 10 karakter';
-                  }
-                  return null;
-                },
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: const TextStyle(color: AppColors.danger),
-                ),
+                Text(_error!, style: const TextStyle(color: AppColors.danger)),
               ],
             ],
           ),
@@ -280,8 +310,9 @@ class _ClaimScreenState extends State<ClaimScreen> {
         ? (report as FoundReport).title
         : (report as LostReport).title;
     final code = isFound ? report.code : (report as LostReport).code;
-    final photoUrls =
-        isFound ? report.photoUrls : (report as LostReport).photoUrls;
+    final photoUrls = isFound
+        ? report.photoUrls
+        : (report as LostReport).photoUrls;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -326,9 +357,8 @@ class _ClaimScreenState extends State<ClaimScreen> {
                   const SizedBox(height: 2),
                   Text(
                     code,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.textSecondary),
                   ),
                 ],
               ],
@@ -353,10 +383,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _loadError!,
-            style: const TextStyle(color: AppColors.danger),
-          ),
+          Text(_loadError!, style: const TextStyle(color: AppColors.danger)),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _loadMyReports,
@@ -385,14 +412,13 @@ class _ClaimScreenState extends State<ClaimScreen> {
           ),
           items: _myReports.map((r) {
             final title = r is LostReport ? r.title : (r as FoundReport).title;
-            final date = r is LostReport ? r.lostDate : (r as FoundReport).foundDate;
+            final date = r is LostReport
+                ? r.lostDate
+                : (r as FoundReport).foundDate;
             final dateStr = DateFormat('dd MMM yyyy').format(date);
             return DropdownMenuItem<dynamic>(
               value: r,
-              child: Text(
-                '$title • $dateStr',
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text('$title • $dateStr', overflow: TextOverflow.ellipsis),
             );
           }).toList(),
           onChanged: (v) {
@@ -407,7 +433,19 @@ class _ClaimScreenState extends State<ClaimScreen> {
         ),
         if (_selectedReport != null) ...[
           const SizedBox(height: 12),
-          _buildSelectedCard(context),
+          Reveal(
+            key: ValueKey(_selectedReport.id),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.94, end: 1.0),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeOutBack,
+              builder: (_, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: _buildSelectedCard(context),
+            ),
+          ),
         ],
       ],
     );
