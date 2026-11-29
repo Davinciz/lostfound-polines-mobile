@@ -284,7 +284,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            SliverToBoxAdapter(child: _buildFilterChips()),
+            SliverToBoxAdapter(child: _buildFilterTabs()),
             if (_lostError != null || _foundError != null)
               SliverToBoxAdapter(child: _buildErrorBanner(context)),
             _buildBody(),
@@ -294,32 +294,54 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget _buildFilterChips() {
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        children: [
-          _FeedTab(
-            label: 'Terbaru',
-            selected: _filter == 'all',
-            onTap: () => setState(() => _filter = 'all'),
+  Widget _buildFilterTabs() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Center(
+        child: Material(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(999),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              // Give longer labels more room when the capsule reaches its width limit.
+              children: [
+                Flexible(
+                  flex: 7,
+                  child: _FeedTab(
+                    label: 'Terbaru',
+                    selected: _filter == 'all',
+                    onTap: () => setState(() {
+                      _filter = 'all';
+                    }),
+                  ),
+                ),
+                Flexible(
+                  flex: 6,
+                  child: _FeedTab(
+                    label: 'Hilang',
+                    selected: _filter == 'lost',
+                    onTap: () => setState(() {
+                      _filter = 'lost';
+                    }),
+                  ),
+                ),
+                Flexible(
+                  flex: 9,
+                  child: _FeedTab(
+                    label: 'Ditemukan',
+                    selected: _filter == 'found',
+                    onTap: () => setState(() {
+                      _filter = 'found';
+                    }),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(width: 8),
-          _FeedTab(
-            label: 'Hilang',
-            selected: _filter == 'lost',
-            onTap: () => setState(() => _filter = 'lost'),
-          ),
-          const SizedBox(width: 8),
-          _FeedTab(
-            label: 'Ditemukan',
-            selected: _filter == 'found',
-            onTap: () => setState(() => _filter = 'found'),
-          ),
-          const SizedBox(width: 8),
-        ],
+        ),
       ),
     );
   }
@@ -378,12 +400,11 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return SliverFillRemaining(hasScrollBody: false, child: state);
     }
-    Widget card(_HomeItem item, {bool featured = false}) => FeedReportCard(
+    Widget card(_HomeItem item) => FeedReportCard(
       title: item.title,
       isLost: item.isLost,
       createdAt: item.createdAt,
       location: item.locationName,
-      featured: featured,
       photoUrl: item.photoUrls.isEmpty ? null : item.photoUrls.first,
       onTap: () => _openDetail(context, item),
     );
@@ -391,16 +412,8 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, row) {
-          if (row == 0) {
-            return Reveal(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 22),
-                child: card(items.first, featured: true),
-              ),
-            );
-          }
-          final index = 1 + (row - 1) * 2;
-          return Padding(
+          final index = row * 2;
+          final gridRow = Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -415,7 +428,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           );
-        }, childCount: 1 + ((items.length - 1) / 2).ceil()),
+          return row == 0 ? Reveal(child: gridRow) : gridRow;
+        }, childCount: (items.length / 2).ceil()),
       ),
     );
   }
@@ -450,6 +464,8 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _FeedTab extends StatelessWidget {
+  static final _borderRadius = BorderRadius.circular(999);
+
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -459,34 +475,36 @@ class _FeedTab extends StatelessWidget {
     required this.onTap,
   });
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-              color: selected ? AppColors.text : AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 7),
-          AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 180),
-            height: 3,
-            width: selected ? 54 : 0,
-            decoration: BoxDecoration(
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    child: Ink(
+      decoration: selected
+          ? BoxDecoration(
               color: AppColors.accentYellow,
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: _borderRadius,
+            )
+          : null,
+      child: InkWell(
+        borderRadius: _borderRadius,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                  color: selected ? AppColors.primary : AppColors.onPrimary,
+                ),
+              ),
             ),
           ),
-        ],
+        ),
       ),
     ),
   );
