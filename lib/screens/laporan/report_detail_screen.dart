@@ -224,58 +224,70 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Reveal(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Reveal(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ReportKindBadge(isLost: data.isLost),
-                        StatusBadge(status: data.status),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      data.title,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(height: 1.25),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      [
-                        if (data.code?.isNotEmpty == true) data.code!,
-                        timeAgo(data.createdAt ?? data.eventDate),
-                      ].join(' · '),
-                      style: _metadataStyle,
-                    ),
-                    const SizedBox(height: 18),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 14,
-                      children: [
-                        _buildSectionCard(_buildSummary()),
-                        _buildSectionCard(
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Deskripsi',
-                                style: _sectionLabelStyle,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(data.description, style: _descriptionStyle),
-                            ],
-                          ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            ReportKindBadge(isLost: data.isLost),
+                            StatusBadge(status: data.status),
+                          ],
                         ),
-                        _buildSectionCard(_buildLocation()),
-                        _buildSectionCard(_buildReporter()),
+                        const SizedBox(height: 18),
+                        Text(
+                          data.title,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(height: 1.25),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          [
+                            if (data.code?.isNotEmpty == true) data.code!,
+                            timeAgo(data.createdAt ?? data.eventDate),
+                          ].join(' · '),
+                          style: _metadataStyle,
+                        ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 18),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 14,
+                    children: [
+                      _buildSectionCard(
+                        _buildSummary(),
+                        delay: const Duration(milliseconds: 40),
+                      ),
+                      _buildSectionCard(
+                        delay: const Duration(milliseconds: 80),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Deskripsi', style: _sectionLabelStyle),
+                            const SizedBox(height: 8),
+                            Text(data.description, style: _descriptionStyle),
+                          ],
+                        ),
+                      ),
+                      _buildSectionCard(
+                        _buildLocation(),
+                        delay: const Duration(milliseconds: 120),
+                      ),
+                      _buildSectionCard(
+                        _buildReporter(),
+                        delay: const Duration(milliseconds: 160),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -287,13 +299,16 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     );
   }
 
-  Widget _buildSectionCard(Widget child) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.all(Radius.circular(20)),
-      border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+  Widget _buildSectionCard(Widget child, {required Duration delay}) => Reveal(
+    delay: delay,
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+        border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     ),
-    child: Padding(padding: const EdgeInsets.all(16), child: child),
   );
 
   Widget _buildSummary() => Column(
@@ -394,17 +409,16 @@ class _ReportDetailViewState extends State<ReportDetailView> {
   );
 
   Widget _buildGallery(List<String> photos) {
+    final tag = 'report-photo-${data.isLost ? 'lost' : 'found'}-${data.id}';
+    // Home stays mounted in the tab stack when another tab opens a report.
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final useHero =
+        !disableAnimations && ModalRoute.settingsOf(context)?.arguments == tag;
+    Widget firstPhoto(Widget photo) =>
+        useHero ? Hero(tag: tag, child: photo) : photo;
+
     if (photos.isEmpty) {
-      return Container(
-        color: AppColors.photoPlaceholder,
-        child: const Center(
-          child: Icon(
-            Icons.image_not_supported_outlined,
-            size: 64,
-            color: AppColors.textSecondary,
-          ),
-        ),
-      );
+      return firstPhoto(_galleryPlaceholder());
     }
 
     return Stack(
@@ -413,17 +427,18 @@ class _ReportDetailViewState extends State<ReportDetailView> {
         PageView.builder(
           controller: _pageController,
           itemCount: photos.length,
-          onPageChanged: (i) => setState(() => _page = i),
-          itemBuilder: (context, i) => Image.network(
-            photos[i],
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => Container(
-              color: AppColors.photoPlaceholder,
-              child: const Center(
-                child: Icon(Icons.image_not_supported_outlined, size: 64),
-              ),
-            ),
-          ),
+          onPageChanged: (i) => setState(() {
+            _page = i;
+          }),
+          itemBuilder: (context, i) {
+            final photo = Image.network(
+              photos[i],
+              fit: BoxFit.cover,
+              frameBuilder: fadeInReportPhoto,
+              errorBuilder: (_, _, _) => _galleryPlaceholder(),
+            );
+            return i == 0 ? firstPhoto(photo) : photo;
+          },
         ),
         Positioned(
           bottom: 12,
@@ -433,12 +448,16 @@ class _ReportDetailViewState extends State<ReportDetailView> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               for (var i = 0; i < photos.length; i++)
-                Container(
-                  width: 6,
+                AnimatedContainer(
+                  duration: disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  width: i == _page ? 18 : 6,
                   height: 6,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(999),
                     color: i == _page
                         ? AppColors.surface
                         : AppColors.surface.withValues(alpha: 0.5),
@@ -450,6 +469,17 @@ class _ReportDetailViewState extends State<ReportDetailView> {
       ],
     );
   }
+
+  Widget _galleryPlaceholder() => const ColoredBox(
+    color: AppColors.photoPlaceholder,
+    child: Center(
+      child: Icon(
+        Icons.image_not_supported_outlined,
+        size: 64,
+        color: AppColors.textSecondary,
+      ),
+    ),
+  );
 
   Widget _buildMiniMap() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../models/claim.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/figcraft_components.dart';
 import 'claim_detail_screen.dart';
 
 /// Claim Saya (Design.md §5.12).
@@ -99,29 +100,45 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
       padding: const EdgeInsets.all(16),
       itemCount: _claims.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, i) => _ClaimCard(
-        claim: _claims[i],
-        onTap: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ClaimDetailScreen(claim: _claims[i]),
-            ),
-          );
-          if (mounted) _load();
-        },
-      ),
+      itemBuilder: (context, index) {
+        final claim = _claims[index];
+        return Reveal(
+          key: ValueKey(claim.id),
+          delay: Duration(milliseconds: index.clamp(0, 5) * 45),
+          child: _ClaimCard(
+            claim: claim,
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ClaimDetailScreen(claim: claim),
+                ),
+              );
+              if (mounted) _load();
+            },
+          ),
+        );
+      },
     );
   }
 }
 
-class _ClaimCard extends StatelessWidget {
+class _ClaimCard extends StatefulWidget {
   final Claim claim;
   final VoidCallback onTap;
 
   const _ClaimCard({required this.claim, required this.onTap});
 
   @override
+  State<_ClaimCard> createState() => _ClaimCardState();
+}
+
+class _ClaimCardState extends State<_ClaimCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final claim = widget.claim;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final found = claim.foundReport;
     final lost = claim.lostReport;
     final photos = claim.targetsFound ? found?.photoUrls : lost?.photoUrls;
@@ -130,52 +147,64 @@ class _ClaimCard extends StatelessWidget {
     final date = DateFormat('dd MMM yyyy')
         .format(claim.createdAt ?? DateTime.now());
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                child: photo != null
-                    ? Image.network(
-                        photo,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const _PhotoFallback(),
-                      )
-                    : const _PhotoFallback(),
+    return AnimatedScale(
+      scale: _pressed && !disableAnimations ? 0.98 : 1,
+      duration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+      child: InkWell(
+        onTap: widget.onTap,
+        onHighlightChanged: (pressed) {
+          setState(() {
+            _pressed = pressed;
+          });
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: photo != null
+                      ? Image.network(
+                          photo,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              const _PhotoFallback(),
+                        )
+                      : const _PhotoFallback(),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(date, style: Theme.of(context).textTheme.bodySmall),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(date, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            StatusBadge(status: claim.status, kind: StatusKind.claim),
-          ],
+              const SizedBox(width: 8),
+              StatusBadge(status: claim.status, kind: StatusKind.claim),
+            ],
+          ),
         ),
       ),
     );

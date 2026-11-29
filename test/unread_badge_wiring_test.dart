@@ -10,7 +10,10 @@ import 'package:campus_lostfound_mobile/models/lost_report.dart';
 import 'package:campus_lostfound_mobile/models/user.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/claim/claim_detail_screen.dart';
+import 'package:campus_lostfound_mobile/screens/chat/conversation_list_screen.dart';
+import 'package:campus_lostfound_mobile/screens/home/home_screen.dart';
 import 'package:campus_lostfound_mobile/screens/home/main_tab_screen.dart';
+import 'package:campus_lostfound_mobile/screens/home/search_screen.dart';
 import 'package:campus_lostfound_mobile/services/chat_service.dart';
 import 'package:campus_lostfound_mobile/services/fcm_service.dart';
 import 'package:campus_lostfound_mobile/services/notification_router.dart';
@@ -269,6 +272,101 @@ void main() {
     );
     expect(find.text('99+'), findsOneWidget);
   });
+
+  for (final disabled in [false, true]) {
+    testWidgets('Tab entrance and mounted state, reduced=$disabled', (
+      tester,
+    ) async {
+      final api = _BadgeApiClient();
+      api.failReports = true;
+      final auth = _AuthenticatedAuth(api)
+        ..updateUser(User(id: 'me', name: 'Pengguna Polines'));
+      final unreadBadge = app.createUnreadBadgeNotifier(api, auth);
+      unreadBadge.startSession();
+      final fcm = FcmService(
+        apiClient: api,
+        auth: auth,
+        router: NotificationRouter(
+          navigatorKey: GlobalKey<NavigatorState>(),
+          apiClient: api,
+          auth: auth,
+        ),
+        unreadBadgeNotifier: unreadBadge,
+        enabled: false,
+      );
+      addTearDown(auth.dispose);
+      addTearDown(unreadBadge.dispose);
+      addTearDown(fcm.dispose);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ApiClient>.value(value: api),
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            ChangeNotifierProvider<UnreadBadgeNotifier>.value(
+              value: unreadBadge,
+            ),
+            Provider<ChatService>(
+              create: (_) => ChatService(api),
+              dispose: (_, service) => service.dispose(),
+            ),
+            Provider<FcmService>.value(value: fcm),
+          ],
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: disabled),
+              child: child!,
+            ),
+            home: const MainTabScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final home = tester.element(find.byType(HomeScreen));
+      final search = tester.state<SearchScreenState>(
+        find.byType(SearchScreen, skipOffstage: false),
+      );
+      final chat = tester.state<ConversationListScreenState>(
+        find.byType(ConversationListScreen, skipOffstage: false),
+      );
+      final stack = find.byType(IndexedStack);
+      final tabOpacity = find.ancestor(
+        of: stack,
+        matching: find.byType(Opacity),
+      );
+      expect(tester.widget<Opacity>(tabOpacity).opacity, 1);
+
+      await tester.tap(find.byTooltip('Profil'));
+      await tester.pump();
+      expect(tester.widget<IndexedStack>(stack).index, 3);
+      expect(tester.widget<Opacity>(tabOpacity).opacity, disabled ? 1 : 0);
+      final header = find.ancestor(
+        of: find.text('Edit Profil'),
+        matching: find.byType(Opacity),
+      );
+      expect(
+        tester.widgetList<Opacity>(header).map((w) => w.opacity),
+        disabled ? everyElement(1) : everyElement(0),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Opacity>(tabOpacity).opacity, 1);
+
+      await tester.tap(find.byTooltip('Beranda'));
+      await tester.pumpAndSettle();
+      expect(tester.element(find.byType(HomeScreen)), same(home));
+      expect(
+        tester.state(find.byType(SearchScreen, skipOffstage: false)),
+        same(search),
+      );
+      expect(
+        tester.state(find.byType(ConversationListScreen, skipOffstage: false)),
+        same(chat),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('resume and pop refreshes stay gated during and after manual logout', (
     tester,

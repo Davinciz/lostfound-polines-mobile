@@ -18,6 +18,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
+  bool _pressed = false;
   late final GoogleSignInService _googleSignInService;
 
   @override
@@ -28,7 +29,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signInWithGoogle() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _pressed = false;
+    });
     final authProvider = context.read<AuthProvider>();
 
     try {
@@ -80,35 +84,67 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() {
+      _pressed = value;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final switchDuration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ElevatedButton.icon(
-          onPressed: _isLoading ? null : _signInWithGoogle,
-          icon: _isLoading
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.onPrimary,
-                  ),
-                )
-              : SvgPicture.asset(
-                  'assets/images/logo/google-g.svg',
-                  width: 20,
-                  height: 20,
-                  semanticsLabel: 'Google',
+        Listener(
+          onPointerDown: _isLoading ? null : (_) => _setPressed(true),
+          onPointerUp: (_) => _setPressed(false),
+          onPointerCancel: (_) => _setPressed(false),
+          child: AnimatedScale(
+            scale: !disableAnimations && !_isLoading && _pressed ? 0.98 : 1,
+            duration: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
+            curve: Curves.easeOutCubic,
+            child: ElevatedButton.icon(
+              onPressed: _isLoading ? null : _signInWithGoogle,
+              icon: AnimatedSwitcher(
+                duration: switchDuration,
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.onPrimary,
+                        ),
+                      )
+                    : SvgPicture.asset(
+                        'assets/images/logo/google-g.svg',
+                        width: 20,
+                        height: 20,
+                        semanticsLabel: 'Google',
+                      ),
+              ),
+              label: AnimatedSwitcher(
+                duration: switchDuration,
+                child: Text(
+                  _isLoading ? 'Memproses...' : 'Masuk dengan Google',
+                  key: ValueKey(_isLoading),
                 ),
-          label: Text(_isLoading ? 'Memproses...' : 'Masuk dengan Google'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: AppColors.onPrimary,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
             ),
           ),
         ),

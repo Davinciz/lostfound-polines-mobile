@@ -8,6 +8,7 @@ import '../../services/building_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/figcraft_components.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
@@ -398,48 +399,75 @@ class SearchScreenState extends State<SearchScreen> {
       children: [
         if (lost.isNotEmpty) ...[
           SectionHeader(title: 'Barang Hilang (${lost.length})'),
-          for (final r in lost)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: ReportCard(
-                title: r.title,
-                isLost: true,
-                status: r.status,
-                locationName: r.locationName,
-                createdAt: r.createdAt,
-                photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
-                code: r.code,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LostReportDetailScreen(report: r),
-                  ),
-                ),
-              ),
+          for (final (index, report) in lost.indexed)
+            _resultCard(
+              index: index,
+              tag: 'report-photo-lost-${report.id}',
+              title: report.title,
+              isLost: true,
+              status: report.status,
+              locationName: report.locationName,
+              createdAt: report.createdAt,
+              photos: report.photoUrls,
+              code: report.code,
+              detail: (_) => LostReportDetailScreen(report: report),
             ),
           const SizedBox(height: 8),
         ],
         if (found.isNotEmpty) ...[
           SectionHeader(title: 'Barang Ditemukan (${found.length})'),
-          for (final r in found)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: ReportCard(
-                title: r.title,
-                isLost: false,
-                status: r.status,
-                locationName: r.locationName,
-                createdAt: r.createdAt,
-                photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
-                code: r.code,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => FoundReportDetailScreen(report: r),
-                  ),
-                ),
-              ),
+          for (final (index, report) in found.indexed)
+            _resultCard(
+              index: lost.length + index,
+              tag: 'report-photo-found-${report.id}',
+              title: report.title,
+              isLost: false,
+              status: report.status,
+              locationName: report.locationName,
+              createdAt: report.createdAt,
+              photos: report.photoUrls,
+              code: report.code,
+              detail: (_) => FoundReportDetailScreen(report: report),
             ),
         ],
       ],
+    );
+  }
+
+  Widget _resultCard({
+    required int index,
+    required String tag,
+    required String title,
+    required bool isLost,
+    required Enum status,
+    required String? locationName,
+    required DateTime? createdAt,
+    required List<String> photos,
+    required String? code,
+    required WidgetBuilder detail,
+  }) {
+    return Reveal(
+      key: ValueKey(tag),
+      delay: Duration(milliseconds: index.clamp(0, 5) * 45),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: ReportCard(
+          title: title,
+          isLost: isLost,
+          status: status,
+          locationName: locationName,
+          createdAt: createdAt,
+          photoUrl: photos.firstOrNull,
+          code: code,
+          heroTag: tag,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              settings: RouteSettings(arguments: tag),
+              builder: detail,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -460,7 +488,11 @@ class _SheetCategoryChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.primarySoft : AppColors.surface,

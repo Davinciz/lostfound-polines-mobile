@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
@@ -13,6 +14,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const _ReducedMotionPageTransitionsTheme(),
       fontFamily: 'Plus Jakarta Sans',
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
@@ -167,5 +169,53 @@ class AppTheme {
       labelMedium: s(12, FontWeight.w500, AppColors.textSecondary),
       labelSmall: s(12, FontWeight.w500, AppColors.textSecondary),
     );
+  }
+}
+
+class _ReducedMotionPageTransitionsTheme extends PageTransitionsTheme {
+  const _ReducedMotionPageTransitionsTheme()
+    : super(
+        builders: const {
+          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: ZoomPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+        },
+      );
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    return super.buildTransitions(
+      route,
+      context,
+      disableAnimations ? kAlwaysCompleteAnimation : animation,
+      disableAnimations ? kAlwaysDismissedAnimation : secondaryAnimation,
+      child,
+    );
+  }
+
+  @override
+  DelegatedTransitionBuilder? delegatedTransition(TargetPlatform platform) {
+    final transition = super.delegatedTransition(platform);
+    if (transition == null) return null;
+    return (context, animation, secondaryAnimation, allowSnapshotting, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      return transition(
+        context,
+        animation,
+        secondaryAnimation,
+        allowSnapshotting,
+        child,
+      );
+    };
   }
 }

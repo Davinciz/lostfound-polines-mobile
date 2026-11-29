@@ -34,6 +34,10 @@ import '../../widgets/quick_reply_chips.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
+class _MessageRowKey extends ValueKey<String> {
+  const _MessageRowKey(super.value);
+}
+
 class ChatScreen extends StatefulWidget {
   final String conversationId;
   final String? claimId;
@@ -94,6 +98,8 @@ class _ChatScreenState extends State<ChatScreen>
   late final int _authRevision;
 
   late final MessageStore _store = MessageStore(pageSize: _messageLimit);
+  final Set<String> _pendingMessageEntrances = {};
+  final Map<String, String> _reconciledRowIds = {};
 
   ChatService? _chatService;
   final Object _subscriptionOwner = Object();
@@ -358,11 +364,16 @@ class _ChatScreenState extends State<ChatScreen>
     final changed = _store.mergeIncomingMessage(
       message,
       currentUserId: _currentUserId ?? '',
-      onReconciled: _releaseLocalPhoto,
+      onReconciled: (localMessage) {
+        _keepMessageRow(localMessage.id, message.id);
+        _releaseLocalPhoto(localMessage);
+      },
     );
     if (!changed) return;
     setState(() {
-      // The store already merged the event; rebuild the message list.
+      if (!wasKnown && !_reconciledRowIds.containsKey(message.id)) {
+        _pendingMessageEntrances.add(message.id);
+      }
     });
     if (wasKnown) return;
     _scrollToBottom();
@@ -607,6 +618,7 @@ class _ChatScreenState extends State<ChatScreen>
     setState(() {
       _draftPhoto = null;
       _store.merge([localMessage]);
+      _pendingMessageEntrances.add(localMessage.id);
     });
     _typing?.onMessageSent();
     _messageController.clear();
@@ -663,6 +675,7 @@ class _ChatScreenState extends State<ChatScreen>
       );
       if (!mounted) return;
       setState(() {
+        _keepMessageRow(localMessage.id, serverMessage.id);
         _store.replaceLocalWithServer(localMessage.id, serverMessage);
       });
       _scrollToBottom();
@@ -772,6 +785,7 @@ class _ChatScreenState extends State<ChatScreen>
 
       if (duplicate.isNotEmpty) {
         setState(() {
+          _keepMessageRow(message.id, duplicate.first.id);
           _store.replaceLocalWithServer(message.id, duplicate.first);
         });
         _releaseLocalPhoto(message);
@@ -804,8 +818,45 @@ class _ChatScreenState extends State<ChatScreen>
     if (_isSending(message)) return;
     setState(() {
       _store.remove(message.id);
+      _pendingMessageEntrances.remove(message.id);
     });
     _releaseLocalPhoto(message);
+  }
+
+  // Keep the optimistic bubble mounted when HTTP or Pusher supplies its ID.
+  void _keepMessageRow(String localId, String serverId) {
+    _reconciledRowIds.putIfAbsent(serverId, () => localId);
+    if (_pendingMessageEntrances.remove(localId)) {
+      _pendingMessageEntrances.add(serverId);
+    }
+  }
+
+  String _messageRowId(ChatMessage message) =>
+      _reconciledRowIds[message.id] ?? message.id;
+
+  Widget _slideIn({
+    Key? key,
+    required Widget child,
+    required Duration duration,
+  }) {
+    return TweenAnimationBuilder<double>(
+      key: key,
+      tween: Tween(begin: duration == Duration.zero ? 1 : 0, end: 1),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        final progress = MediaQuery.disableAnimationsOf(context) ? 1.0 : value;
+        return Opacity(
+          opacity: progress,
+          alwaysIncludeSemantics: true,
+          child: Transform.translate(
+            offset: Offset(0, 6 * (1 - progress)),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
   }
 
   String _formatMessageTime(DateTime dateTime) {
@@ -958,6 +1009,14 @@ class _ChatScreenState extends State<ChatScreen>
     final messageLength = _messageController.text.runes.length;
     final readonlyReason = _effectiveReadonlyReason;
     final canSend = _canSubmit;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final controlDuration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    final messageIndices = {
+      for (final (index, message) in messages.indexed)
+        _messageRowId(message): index,
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -1005,8 +1064,18 @@ class _ChatScreenState extends State<ChatScreen>
                   if (readonlyReason == null && _typing != null)
                     ValueListenableBuilder<bool>(
                       valueListenable: _typing!.peerTyping,
-                      builder: (context, isTyping, child) =>
-                          isTyping ? child! : const SizedBox.shrink(),
+                      builder: (context, isTyping, child) => AnimatedSwitcher(
+                        duration: controlDuration,
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.centerLeft,
+                          children: [
+                            for (final label in previous)
+                              ExcludeSemantics(child: label),
+                            ?current,
+                          ],
+                        ),
+                        child: isTyping ? child : const SizedBox.shrink(),
+                      ),
                       child: const Text(
                         'mengetik...',
                         style: TextStyle(fontSize: 12),
@@ -1087,6 +1156,8 @@ class _ChatScreenState extends State<ChatScreen>
                     reverse: true,
                     padding: const EdgeInsets.all(16),
                     itemCount: messages.length + (_isLoadingMore ? 1 : 0),
+                    findChildIndexCallback: (key) =>
+                        messageIndices[(key as _MessageRowKey).value],
                     itemBuilder: (context, index) {
                       if (_isLoadingMore && index == messages.length) {
                         return const Center(
@@ -1098,7 +1169,14 @@ class _ChatScreenState extends State<ChatScreen>
                       }
                       final message = messages[index];
                       final isMine = message.senderId == _currentUserId;
-                      return _buildMessageBubble(message, isMine);
+                      final animate = _pendingMessageEntrances.remove(
+                        message.id,
+                      );
+                      return _slideIn(
+                        key: _MessageRowKey(_messageRowId(message)),
+                        duration: animate ? controlDuration : Duration.zero,
+                        child: _buildMessageBubble(message, isMine),
+                      );
                     },
                   ),
           ),
@@ -1126,32 +1204,7 @@ class _ChatScreenState extends State<ChatScreen>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_draftPhoto case final photo?)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8, left: 8),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.file(
-                                photo,
-                                width: 64,
-                                height: 64,
-                                fit: BoxFit.cover,
-                                semanticLabel: 'Pratinjau foto',
-                                errorBuilder: (_, _, _) =>
-                                    const Icon(Icons.broken_image_outlined),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Hapus lampiran',
-                              icon: const Icon(Icons.close),
-                              onPressed: _removeDraftPhoto,
-                            ),
-                          ],
-                        ),
-                      ),
+                    _buildDraftPreview(controlDuration),
                     Row(
                       children: [
                         IconButton(
@@ -1193,19 +1246,30 @@ class _ChatScreenState extends State<ChatScreen>
                           ),
                         ),
                         const SizedBox(width: 8),
-                        CircleAvatar(
-                          radius: 24,
-                          backgroundColor: canSend
-                              ? AppColors.accentYellow
-                              : AppColors.textSecondary,
-                          child: IconButton(
-                            tooltip: 'Kirim pesan',
-                            icon: Icon(
-                              Icons.send,
-                              color: AppColors.primary,
-                              size: 20,
+                        AnimatedScale(
+                          scale: canSend || disableAnimations ? 1 : 0.92,
+                          duration: controlDuration,
+                          curve: Curves.easeOutCubic,
+                          child: AnimatedContainer(
+                            duration: controlDuration,
+                            curve: Curves.easeOutCubic,
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: canSend
+                                  ? AppColors.accentYellow
+                                  : AppColors.textSecondary,
                             ),
-                            onPressed: canSend ? _sendMessage : null,
+                            child: IconButton(
+                              tooltip: 'Kirim pesan',
+                              icon: const Icon(
+                                Icons.send,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                              onPressed: canSend ? _sendMessage : null,
+                            ),
                           ),
                         ),
                       ],
@@ -1218,6 +1282,50 @@ class _ChatScreenState extends State<ChatScreen>
       ),
     );
   }
+
+  Widget _buildDraftPreview(Duration entranceDuration) {
+    final preview = switch (_draftPhoto) {
+      final File photo => _slideIn(
+        key: ValueKey(photo.path),
+        duration: entranceDuration,
+        child: _buildDraftPhoto(photo),
+      ),
+      null => const SizedBox.shrink(),
+    };
+    if (entranceDuration == Duration.zero) return preview;
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      alignment: Alignment.bottomLeft,
+      curve: Curves.easeOutCubic,
+      child: preview,
+    );
+  }
+
+  Widget _buildDraftPhoto(File photo) => Padding(
+    padding: const EdgeInsets.only(bottom: 8, left: 8),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.file(
+            photo,
+            width: 64,
+            height: 64,
+            fit: BoxFit.cover,
+            semanticLabel: 'Pratinjau foto',
+            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Hapus lampiran',
+          icon: const Icon(Icons.close),
+          onPressed: _removeDraftPhoto,
+        ),
+      ],
+    ),
+  );
 
   @override
   void dispose() {

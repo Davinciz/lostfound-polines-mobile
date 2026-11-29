@@ -20,6 +20,8 @@ const int _chatTabIndex = 2;
 /// Index of the Search tab.
 const int _searchTabIndex = 1;
 
+const int _profileTabIndex = 3;
+
 final mainTabRouteObserver = _MainTabRouteObserver();
 
 class _MainTabRouteObserver extends RouteObserver<ModalRoute<dynamic>> {
@@ -46,7 +48,13 @@ class MainTabScreen extends StatefulWidget {
 }
 
 class _MainTabScreenState extends State<MainTabScreen>
-    with WidgetsBindingObserver, RouteAware {
+    with WidgetsBindingObserver, RouteAware, SingleTickerProviderStateMixin {
+  static const _tabDuration = Duration(milliseconds: 200);
+  late final AnimationController _tabEntrance = AnimationController(
+    vsync: this,
+    duration: _tabDuration,
+    value: 1,
+  );
   int _currentIndex = 0;
 
   final GlobalKey<ConversationListScreenState> _chatKey = GlobalKey();
@@ -57,7 +65,6 @@ class _MainTabScreenState extends State<MainTabScreen>
     HomeScreen(onOpenSearch: () => _selectTab(1)),
     SearchScreen(key: _searchKey),
     ConversationListScreen(key: _chatKey),
-    const ProfilScreen(),
   ];
 
   @override
@@ -86,6 +93,7 @@ class _MainTabScreenState extends State<MainTabScreen>
 
   @override
   void dispose() {
+    _tabEntrance.dispose();
     WidgetsBinding.instance.removeObserver(this);
     mainTabRouteObserver.unsubscribe(this);
     super.dispose();
@@ -113,7 +121,14 @@ class _MainTabScreenState extends State<MainTabScreen>
     if (index == _currentIndex) return;
     final leavingChat = _currentIndex == _chatTabIndex;
     final enteringChat = index == _chatTabIndex;
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = index;
+    });
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _tabEntrance.value = 1;
+    } else {
+      _tabEntrance.forward(from: 0);
+    }
     if (enteringChat) _chatKey.currentState?.refresh();
     if (index == _searchTabIndex) _searchKey.currentState?.focusSearch();
     // Muat ulang badge saat masuk/keluar tab Chat.
@@ -124,10 +139,37 @@ class _MainTabScreenState extends State<MainTabScreen>
   Widget build(BuildContext context) {
     // Keyboard terbuka → sembunyikan FAB agar tidak menutupi konten/input.
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final unreadCount = context.watch<UnreadBadgeNotifier>().count;
 
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _screens),
+      // Keep the stack mounted while replaying the entrance on tab changes.
+      body: AnimatedBuilder(
+        animation: _tabEntrance,
+        builder: (context, child) {
+          final progress = disableAnimations
+              ? 1.0
+              : Curves.easeOutCubic.transform(_tabEntrance.value);
+          return Opacity(
+            opacity: progress,
+            child: Transform.translate(
+              offset: Offset(0, 6 * (1 - progress)),
+              child: child,
+            ),
+          );
+        },
+        child: IndexedStack(
+          index: _currentIndex,
+          children: [
+            for (final (index, screen) in _screens.indexed)
+              HeroMode(enabled: index == _currentIndex, child: screen),
+            HeroMode(
+              enabled: _currentIndex == _profileTabIndex,
+              child: ProfilScreen(isActive: _currentIndex == _profileTabIndex),
+            ),
+          ],
+        ),
+      ),
       bottomNavigationBar: keyboardOpen
           ? null
           : AppBottomNav(

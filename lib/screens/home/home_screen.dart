@@ -42,6 +42,8 @@ class _HomeItem {
     this.foundReport,
   });
 
+  String get photoHeroTag => 'report-photo-${isLost ? 'lost' : 'found'}-$id';
+
   factory _HomeItem.fromLost(LostReport r) => _HomeItem(
     id: r.id,
     createdAt: r.createdAt,
@@ -90,6 +92,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // Data mentah per sumber.
   List<LostReport> _lostReports = [];
   List<FoundReport> _foundReports = [];
+
+  bool _searchPressed = false;
 
   // Status per sumber (satu endpoint gagal tidak menyembunyikan yang lain).
   bool _isLoadingLost = true;
@@ -185,19 +189,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openDetail(BuildContext context, _HomeItem item) {
-    if (item.isLost) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => LostReportDetailScreen(report: item.lostReport!),
-        ),
-      );
-    } else {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => FoundReportDetailScreen(report: item.foundReport!),
-        ),
-      );
-    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: RouteSettings(arguments: item.photoHeroTag),
+        builder: (_) => item.isLost
+            ? LostReportDetailScreen(report: item.lostReport!)
+            : FoundReportDetailScreen(report: item.foundReport!),
+      ),
+    );
   }
 
   @override
@@ -246,39 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    Material(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: widget.onOpenSearch,
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 16,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.search,
-                                size: 20,
-                                color: AppColors.textSecondary,
-                              ),
-                              SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Cari barang...',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                    _buildSearchBar(context),
                     const SizedBox(height: 22),
                   ],
                 ),
@@ -286,7 +253,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             SliverToBoxAdapter(child: _buildFilterTabs()),
             if (_lostError != null || _foundError != null)
-              SliverToBoxAdapter(child: _buildErrorBanner(context)),
+              SliverToBoxAdapter(
+                child: Reveal(child: _buildErrorBanner(context)),
+              ),
             _buildBody(),
           ],
         ),
@@ -294,7 +263,59 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
+  Widget _buildSearchBar(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    return AnimatedScale(
+      scale: !disableAnimations && _searchPressed ? 0.985 : 1,
+      duration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: widget.onOpenSearch,
+          onHighlightChanged: (value) => setState(() {
+            _searchPressed = value;
+          }),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            child: Row(
+              children: [
+                Icon(Icons.search, size: 20, color: AppColors.textSecondary),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Cari barang...',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFilterTabs() {
+    const gap = 4.0;
+    const tabs = [
+      ('all', 'Terbaru'),
+      ('lost', 'Hilang'),
+      ('found', 'Ditemukan'),
+    ];
+    final alignment = switch (_filter) {
+      'lost' => Alignment.center,
+      'found' => Alignment.centerRight,
+      _ => Alignment.centerLeft,
+    };
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Material(
@@ -302,37 +323,50 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(999),
         child: Padding(
           padding: const EdgeInsets.all(4),
-          child: Row(
-            spacing: 4,
-            children: [
-              Expanded(
-                child: _FeedTab(
-                  label: 'Terbaru',
-                  selected: _filter == 'all',
-                  onTap: () => setState(() {
-                    _filter = 'all';
-                  }),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Stack(
+              children: [
+                Positioned.fill(
+                  child: AnimatedAlign(
+                    alignment: alignment,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: SizedBox(
+                      width:
+                          (constraints.maxWidth - gap * (tabs.length - 1)) /
+                          tabs.length,
+                      height: 36,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.accentYellow,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _FeedTab(
-                  label: 'Hilang',
-                  selected: _filter == 'lost',
-                  onTap: () => setState(() {
-                    _filter = 'lost';
-                  }),
+                Material(
+                  type: MaterialType.transparency,
+                  child: Row(
+                    spacing: gap,
+                    children: [
+                      for (final (filter, label) in tabs)
+                        Expanded(
+                          child: _FeedTab(
+                            label: label,
+                            selected: _filter == filter,
+                            onTap: () => setState(() {
+                              _filter = filter;
+                            }),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _FeedTab(
-                  label: 'Ditemukan',
-                  selected: _filter == 'found',
-                  onTap: () => setState(() {
-                    _filter = 'found';
-                  }),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -375,10 +409,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBody() {
     final items = _items;
     if (items.isEmpty) {
-      final Widget state;
       if (_isAnyLoading) {
-        state = const Center(child: CircularProgressIndicator());
-      } else if (_lostError != null && _foundError != null) {
+        return const SliverToBoxAdapter(child: FeedSkeletonGrid());
+      }
+      final Widget state;
+      if (_lostError != null && _foundError != null) {
         state = _buildFullErrorState();
       } else {
         state = EmptyState(
@@ -394,6 +429,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return SliverFillRemaining(hasScrollBody: false, child: state);
     }
     Widget card(_HomeItem item) => FeedReportCard(
+      key: ValueKey((item.isLost, item.id)),
+      heroTag: item.photoHeroTag,
       title: item.title,
       isLost: item.isLost,
       createdAt: item.createdAt,
@@ -421,7 +458,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           );
-          return row == 0 ? Reveal(child: gridRow) : gridRow;
+          return Reveal(
+            key: ValueKey('feed-$_filter-$row'),
+            delay: Duration(milliseconds: row.clamp(0, 4) * 55),
+            child: gridRow,
+          );
         }, childCount: (items.length / 2).ceil()),
       ),
     );
@@ -471,29 +512,21 @@ class _FeedTab extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    child: Ink(
-      decoration: selected
-          ? BoxDecoration(
-              color: AppColors.accentYellow,
-              borderRadius: _borderRadius,
-            )
-          : null,
-      child: InkWell(
-        borderRadius: _borderRadius,
-        onTap: onTap,
-        child: SizedBox(
-          height: 36,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                  color: selected ? AppColors.primary : AppColors.onPrimary,
-                ),
+    child: InkWell(
+      borderRadius: _borderRadius,
+      onTap: onTap,
+      child: SizedBox(
+        height: 36,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                color: selected ? AppColors.primary : AppColors.onPrimary,
               ),
             ),
           ),

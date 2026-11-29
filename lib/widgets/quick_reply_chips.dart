@@ -46,6 +46,7 @@ class QuickReplyChips extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return SizedBox(
       width: double.infinity,
       child: SingleChildScrollView(
@@ -56,27 +57,55 @@ class QuickReplyChips extends StatelessWidget {
           children: [
             for (var i = 0; i < templates.length; i++) ...[
               if (i > 0) const SizedBox(width: 8),
-              ActionChip(
-                label: Text(templates[i]),
-                labelStyle: const TextStyle(
-                  color: AppColors.text,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-                color: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.pressed)
-                      ? AppColors.primarySoft
-                      : AppColors.surface,
-                ),
-                side: const BorderSide(color: AppColors.border),
-                shape: const StadiumBorder(),
-                elevation: 0,
-                pressElevation: 0,
-                onPressed: () => onSelected(templates[i]),
-              ),
+              _buildChip(i, disableAnimations),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildChip(int index, bool disableAnimations) {
+    final template = templates[index];
+    final delay = Duration(milliseconds: index * 35);
+    final duration = delay + const Duration(milliseconds: 220);
+    return TweenAnimationBuilder<double>(
+      key: ValueKey((index, template)),
+      tween: Tween(begin: 0, end: 1),
+      duration: disableAnimations ? Duration.zero : duration,
+      curve: Interval(
+        delay.inMicroseconds / duration.inMicroseconds,
+        1,
+        curve: Curves.easeOutCubic,
+      ),
+      builder: (_, value, child) {
+        final progress = disableAnimations ? 1.0 : value;
+        return Opacity(
+          opacity: progress,
+          child: Transform.translate(
+            // Keep the first chip's tap target in place from the first frame.
+            offset: Offset(index == 0 ? 0 : 8 * (1 - progress), 0),
+            child: child,
+          ),
+        );
+      },
+      child: ActionChip(
+        label: Text(template),
+        labelStyle: const TextStyle(
+          color: AppColors.text,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        color: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.pressed)
+              ? AppColors.primarySoft
+              : AppColors.surface,
+        ),
+        side: const BorderSide(color: AppColors.border),
+        shape: const StadiumBorder(),
+        elevation: 0,
+        pressElevation: 0,
+        onPressed: () => onSelected(template),
       ),
     );
   }

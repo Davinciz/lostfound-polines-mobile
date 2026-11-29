@@ -12,6 +12,7 @@ import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../utils/api_error.dart';
 import '../../widgets/claim_actions.dart';
+import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 import '../chat/chat_screen.dart';
 
@@ -158,77 +159,93 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
     final title = (claim.targetsFound ? found?.title : lost?.title) ?? 'Barang';
     final code = claim.targetsFound ? found?.code : lost?.code;
     final createdAt = claim.createdAt ?? DateTime.now();
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Claim')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.neutralSoft,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: photo != null
-                        ? Image.network(
-                            photo,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const _PhotoFallback(),
-                          )
-                        : const _PhotoFallback(),
+          Reveal(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.neutralSoft,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: photo != null
+                          ? Image.network(
+                              photo,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const _PhotoFallback(),
+                            )
+                          : const _PhotoFallback(),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      if (code != null && code.isNotEmpty) ...[
-                        const SizedBox(height: 2),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          code,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textSecondary),
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
+                        if (code != null && code.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            code,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                StatusBadge(status: claim.status, kind: StatusKind.claim),
-              ],
+                  const SizedBox(width: 8),
+                  StatusBadge(status: claim.status, kind: StatusKind.claim),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 16),
-          _InfoRow(
-            label: 'Tanggal pengajuan',
-            value: DateFormat('dd MMMM yyyy, HH:mm').format(createdAt),
-          ),
-          if (claim.reason.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text('Alasan klaim', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 4),
-            Text(
-              claim.reason,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.textSecondary),
+          Reveal(
+            delay: const Duration(milliseconds: 50),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _InfoRow(
+                  label: 'Tanggal pengajuan',
+                  value: DateFormat('dd MMMM yyyy, HH:mm').format(createdAt),
+                ),
+                if (claim.reason.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Alasan klaim',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    claim.reason,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: AppColors.textSecondary),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
           if (claim.rejectedByAdmin) ...[
             const SizedBox(height: 16),
             Container(
@@ -252,61 +269,89 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             ),
           ],
           const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: _isOpeningChat ? null : _openChat,
-            icon: const Icon(Icons.chat_bubble_outline, size: 18),
-            label: const Text('Buka Chat'),
-          ),
-          if (_counterpartWhatsapp != null)
-            OutlinedButton.icon(
-              onPressed: () => _openWhatsApp(title, code),
-              icon: const Icon(Icons.chat_outlined, size: 18),
-              label: const Text('WhatsApp'),
+          Reveal(
+            delay: const Duration(milliseconds: 100),
+            child: OutlinedButton.icon(
+              onPressed: _isOpeningChat ? null : _openChat,
+              icon: const Icon(Icons.chat_bubble_outline, size: 18),
+              label: const Text('Buka Chat'),
             ),
-          ClaimActions(
-            claim: claim,
-            userId: context.watch<AuthProvider>().user?.id,
-            api: _apiClient,
-            onReloaded: _applyActionClaim,
-            onReloadStarted: _beginActionRequest,
-            onReloadedFromGet: _applyActionRefresh,
           ),
-          if (claim.transferredAt != null) ...[
-            const SizedBox(height: 24),
-            Text(
-              'Bukti Serah Terima',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            if (claim.proofOfTransferPhotoUrl != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  claim.proofOfTransferPhotoUrl!,
-                  height: 200,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    height: 200,
-                    color: AppColors.neutralSoft,
-                    child: const Center(
-                      child: Icon(
-                        Icons.image_not_supported_outlined,
-                        color: AppColors.textSecondary,
-                      ),
+          AnimatedSize(
+            alignment: Alignment.topCenter,
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            child: _counterpartWhatsapp != null
+                ? Reveal(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openWhatsApp(title, code),
+                      icon: const Icon(Icons.chat_outlined, size: 18),
+                      label: const Text('WhatsApp'),
                     ),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 8),
-            Text(
-              'Diserahkan pada '
-              '${DateFormat('dd MMM yyyy, HH:mm').format(claim.transferredAt!)}'
-              '${claim.transferredBy?.name != null ? ' · Oleh: ${claim.transferredBy!.name}' : ''}',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AppColors.textSecondary),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          Reveal(
+            delay: const Duration(milliseconds: 120),
+            child: ClaimActions(
+              claim: claim,
+              userId: context.watch<AuthProvider>().user?.id,
+              api: _apiClient,
+              onReloaded: _applyActionClaim,
+              onReloadStarted: _beginActionRequest,
+              onReloadedFromGet: _applyActionRefresh,
             ),
-          ],
+          ),
+          AnimatedSize(
+            alignment: Alignment.topLeft,
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            child: claim.transferredAt != null
+                ? Reveal(
+                    delay: const Duration(milliseconds: 160),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 24),
+                        Text(
+                          'Bukti Serah Terima',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        if (claim.proofOfTransferPhotoUrl != null)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.network(
+                              claim.proofOfTransferPhotoUrl!,
+                              height: 200,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Container(
+                                    height: 200,
+                                    color: AppColors.neutralSoft,
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.image_not_supported_outlined,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Diserahkan pada '
+                          '${DateFormat('dd MMM yyyy, HH:mm').format(claim.transferredAt!)}'
+                          '${claim.transferredBy?.name != null ? ' · Oleh: ${claim.transferredBy!.name}' : ''}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );

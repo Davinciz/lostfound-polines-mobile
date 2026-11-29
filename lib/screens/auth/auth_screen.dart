@@ -47,20 +47,29 @@ class AuthScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Masuk',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Gunakan akun Google Polines (mhs, dsn, atau polines.ac.id).',
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.6,
-                          color: AppColors.textSecondary,
+                      Reveal(
+                        delay: const Duration(milliseconds: 80),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Masuk',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Gunakan akun Google Polines (mhs, dsn, atau polines.ac.id).',
+                              style: TextStyle(
+                                fontSize: 14,
+                                height: 1.6,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       SizedBox(
@@ -68,7 +77,10 @@ class AuthScreen extends StatelessWidget {
                             .clamp(32, 180)
                             .toDouble(),
                       ),
-                      const LoginScreen(),
+                      const Reveal(
+                        delay: Duration(milliseconds: 140),
+                        child: LoginScreen(),
+                      ),
                     ],
                   ),
                 ),
