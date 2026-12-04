@@ -63,4 +63,17 @@ void main() {
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
   });
+
+testWidgets('InfoPageScreen memakai header krem, judul gelap 22 bold', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const InfoPageScreen(title: 'Dokumen Uji', content: Text('konten uji')),
+    );
+
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(scaffold.backgroundColor, AppColors.bg);
+    _expectCreamHeader(tester, 'Dokumen Uji');
+  });
 }
