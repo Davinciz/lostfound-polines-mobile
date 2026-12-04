@@ -25,7 +25,8 @@ class InfoPageScreen extends StatelessWidget {
         title: Text(
           title,
           style: const TextStyle(
-            fontSize: 18,
+            color: AppColors.text,
+            fontSize: 22,
             fontWeight: FontWeight.bold,
             color: AppColors.onPrimary,
           ),
