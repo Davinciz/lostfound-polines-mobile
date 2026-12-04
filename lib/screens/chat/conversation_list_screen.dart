@@ -13,6 +13,7 @@ import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
+import '../../widgets/network_error_state.dart';
 import 'chat_screen.dart';
 
 class ConversationListScreen extends StatefulWidget {
@@ -105,7 +106,7 @@ class ConversationListScreenState extends State<ConversationListScreen>
       if (!mounted) return;
       setState(() {
         section.loading = false;
-        section.error = apiErrorMessage(e);
+        section.error = e;
       });
     }
   }
@@ -340,10 +341,13 @@ class ConversationListScreenState extends State<ConversationListScreen>
     }
 
     if (section.error != null) {
+      if (isNetworkError(section.error!)) {
+        return NetworkErrorState(onRetry: _loadAll);
+      }
       return EmptyState(
         icon: Icons.error_outline,
-        title: 'Gagal memuat percakapan',
-        message: section.error,
+        title: 'Server bermasalah',
+        message: apiErrorMessage(section.error!),
         action: ElevatedButton(
           onPressed: _loadAll,
           child: const Text('Coba Lagi'),
@@ -516,7 +520,7 @@ class ConversationListScreenState extends State<ConversationListScreen>
 class _ChatSection {
   List<Conversation> items = [];
   bool loading = true;
-  String? error;
+  Object? error;
 }
 
 class _BadgeEntrance extends StatelessWidget {
