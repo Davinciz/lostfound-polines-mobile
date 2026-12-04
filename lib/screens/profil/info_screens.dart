@@ -15,6 +15,8 @@ class InfoPageScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
+        backgroundColor: AppColors.bg,
+        elevation: 0,
         title: Text(
           title,
           style: const TextStyle(
