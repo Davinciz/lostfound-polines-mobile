@@ -76,4 +76,26 @@ testWidgets('InfoPageScreen memakai header krem, judul gelap 22 bold', (
     expect(scaffold.backgroundColor, AppColors.bg);
     _expectCreamHeader(tester, 'Dokumen Uji');
   });
+
+testWidgets('Keempat halaman info merender header krem AppColors.bg', (
+    tester,
+  ) async {
+    final pages = <String, Widget>{
+      'Bantuan & FAQ': const HelpScreen(),
+      'Tentang Aplikasi': const AboutScreen(),
+      'Kebijakan Privasi': const InfoPageScreen(
+        title: 'Kebijakan Privasi',
+        content: PrivacyPolicyText(),
+      ),
+      'Syarat & Ketentuan': const InfoPageScreen(
+        title: 'Syarat & Ketentuan',
+        content: TermsText(),
+      ),
+    };
+
+    for (final entry in pages.entries) {
+      await _pump(tester, entry.value);
+      _expectCreamHeader(tester, entry.key);
+    }
+  });
 }
