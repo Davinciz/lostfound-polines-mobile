@@ -324,15 +324,8 @@ class AboutScreen extends StatelessWidget {
                 'assets/images/logo/lostfound-icon.png',
                 width: 72,
                 height: 72,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Icon(
-                  Icons.search_rounded,
-                  size: 36,
-                  color: AppColors.accentYellow,
-                ),
+                fit: BoxFit.contain,
+                semanticLabel: 'Logo Lost & Found',
               ),
             ),
             const SizedBox(height: 16),
