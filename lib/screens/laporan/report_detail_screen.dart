@@ -9,6 +9,7 @@ import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../models/user.dart';
+import '../../services/maps_service.dart';
 import '../../services/unread_badge_notifier.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/time_ago.dart';
@@ -361,6 +362,25 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                   ? data.locationName!
                   : 'Lokasi laporan',
               style: _sectionValueStyle,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: () => MapsService.openGoogleMaps(
+              context: context,
+              latitude: data.latitude,
+              longitude: data.longitude,
+            ),
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('Buka di Google Maps'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              shape: const StadiumBorder(),
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(vertical: 8),
             ),
           ),
         ),
