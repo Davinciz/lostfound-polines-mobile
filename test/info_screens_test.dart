@@ -112,5 +112,8 @@ testWidgets('AboutScreen menampilkan logo aset, bukan ikon search', (
     expect(logo.width, 72);
     expect(logo.height, 72);
     expect(logo.semanticLabel, 'Logo Lost & Found');
+
+    expect(find.byIcon(Icons.search), findsNothing);
+    expect(find.byIcon(Icons.search_rounded), findsNothing);
   });
 }
