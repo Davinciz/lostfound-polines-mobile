@@ -32,3 +32,35 @@ Future<void> _pump(
   );
   if (settle) await tester.pumpAndSettle();
 }
+
+/// Memastikan header mengikuti gaya `settings_screen.dart`.
+void _expectCreamHeader(WidgetTester tester, String title) {
+  final appBar = tester.widget<AppBar>(find.byType(AppBar));
+  expect(appBar.backgroundColor, AppColors.bg);
+  expect(appBar.elevation, 0);
+  expect(appBar.scrolledUnderElevation, 0);
+  expect(appBar.titleSpacing, 0);
+
+  final titleText = tester.widget<Text>(find.text(title));
+  expect(titleText.style?.color, AppColors.text);
+  expect(titleText.style?.fontSize, 22);
+  expect(titleText.style?.fontWeight, FontWeight.bold);
+
+  final backIcon = tester.widget<Icon>(find.byIcon(Icons.arrow_back));
+  expect(backIcon.color, AppColors.text);
+}
+
+void main() {
+  setUpAll(() async {
+    final text = FontLoader('Plus Jakarta Sans');
+    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      text.addFont(
+        rootBundle.load('assets/images/google_fonts/PlusJakartaSans-$weight.ttf'),
+      );
+    }
+    await text.load();
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await icons.load();
+  });
+}
