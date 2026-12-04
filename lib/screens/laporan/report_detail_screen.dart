@@ -9,6 +9,7 @@ import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../models/user.dart';
+import '../../services/maps_service.dart';
 import '../../services/unread_badge_notifier.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/time_ago.dart';
@@ -348,6 +349,24 @@ class _ReportDetailViewState extends State<ReportDetailView> {
       ),
       if (_hasLocation) ...[
         _buildMiniMap(),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: () => MapsService.openGoogleMaps(
+              context: context,
+              latitude: data.latitude,
+              longitude: data.longitude,
+            ),
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('Buka di Google Maps'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.accentYellow,
+              foregroundColor: AppColors.primary,
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+          ),
+        ),
         DecoratedBox(
           decoration: const BoxDecoration(
             color: AppColors.surface,
