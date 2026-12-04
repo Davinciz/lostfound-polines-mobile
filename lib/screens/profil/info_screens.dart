@@ -320,7 +320,8 @@ class AboutScreen extends StatelessWidget {
                 scale: disableAnimations ? 1 : scale,
                 child: child,
               ),
-              child: Container(
+              child: Image.asset(
+                'assets/images/logo/lostfound-icon.png',
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
