@@ -349,24 +349,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
       ),
       if (_hasLocation) ...[
         _buildMiniMap(),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: () => MapsService.openGoogleMaps(
-              context: context,
-              latitude: data.latitude,
-              longitude: data.longitude,
-            ),
-            icon: const Icon(Icons.map_outlined),
-            label: const Text('Buka di Google Maps'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accentYellow,
-              foregroundColor: AppColors.primary,
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-          ),
-        ),
         DecoratedBox(
           decoration: const BoxDecoration(
             color: AppColors.surface,
@@ -380,6 +362,25 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                   ? data.locationName!
                   : 'Lokasi laporan',
               style: _sectionValueStyle,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: () => MapsService.openGoogleMaps(
+              context: context,
+              latitude: data.latitude,
+              longitude: data.longitude,
+            ),
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('Buka di Google Maps'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              shape: const StadiumBorder(),
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(vertical: 8),
             ),
           ),
         ),

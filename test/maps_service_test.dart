@@ -3,6 +3,7 @@ import 'package:campus_lostfound_mobile/models/user.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_detail_screen.dart';
 import 'package:campus_lostfound_mobile/services/maps_service.dart';
+import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -55,7 +56,18 @@ void main() {
     ) async {
       await _pumpReportDetail(tester, latitude: -6.9, longitude: 110.4);
 
-      expect(find.text('Buka di Google Maps'), findsOneWidget);
+      final buttonLabel = find.text('Buka di Google Maps');
+      expect(buttonLabel, findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Kampus')).dy,
+        lessThan(tester.getTopLeft(buttonLabel).dy),
+      );
+
+      final button = tester.widget<ElevatedButton>(
+        find.ancestor(of: buttonLabel, matching: find.byType(ElevatedButton)),
+      );
+      expect(button.style?.backgroundColor?.resolve({}), AppColors.primary);
+      expect(button.style?.minimumSize?.resolve({})?.height, 40);
     });
 
     testWidgets('hides the button when coordinates are unavailable', (
