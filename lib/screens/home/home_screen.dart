@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
 import '../../widgets/app_logo.dart';
+import '../../widgets/network_error_state.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 import '../profil/notification_screen.dart';
@@ -98,8 +100,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // Status per sumber (satu endpoint gagal tidak menyembunyikan yang lain).
   bool _isLoadingLost = true;
   bool _isLoadingFound = true;
-  String? _lostError;
-  String? _foundError;
+  Object? _lostError;
+  Object? _foundError;
 
   @override
   void initState() {
@@ -128,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _lostError = 'Gagal memuat laporan hilang';
+          _lostError = e;
           _isLoadingLost = false;
         });
       }
@@ -152,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _foundError = 'Gagal memuat laporan ditemukan';
+          _foundError = e;
           _isLoadingFound = false;
         });
       }
@@ -374,9 +376,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildErrorBanner(BuildContext context) {
-    final messages = <String>[];
-    if (_lostError != null) messages.add(_lostError!);
-    if (_foundError != null) messages.add(_foundError!);
+    final errors = [_lostError, _foundError].whereType<Object>().toList();
+    final networkError = errors.where(isNetworkError).firstOrNull;
+    if (networkError != null) {
+      return Column(
+        children: [
+          NetworkErrorState(onRetry: _refresh, compact: true),
+          const Text('(menampilkan data yang berhasil dimuat)'),
+        ],
+      );
+    }
+    final message = errors
+        .map((error) => 'Server bermasalah: ${apiErrorMessage(error)}')
+        .join(' • ');
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -396,7 +408,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '${messages.join(' • ')} (menampilkan data yang berhasil dimuat)',
+              '$message (menampilkan data yang berhasil dimuat)',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -469,6 +481,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildFullErrorState() {
+    final networkError = [
+      _lostError,
+      _foundError,
+    ].whereType<Object>().where(isNetworkError).firstOrNull;
+    if (networkError != null) {
+      return NetworkErrorState(onRetry: _refresh);
+    }
+
+    final message = [_lostError, _foundError]
+        .whereType<Object>()
+        .map((error) => 'Server bermasalah: ${apiErrorMessage(error)}')
+        .join(' • ');
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -483,7 +507,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Periksa koneksi Anda dan coba lagi.',
+              message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: AppColors.textSecondary),

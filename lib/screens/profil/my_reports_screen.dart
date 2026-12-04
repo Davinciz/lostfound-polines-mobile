@@ -1,14 +1,17 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
+import '../../widgets/network_error_state.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
@@ -43,28 +46,28 @@ class _MyReport {
       : 'report-photo-found-${foundReport!.id}';
 
   factory _MyReport.fromLost(LostReport r) => _MyReport(
-        isLost: true,
-        title: r.title,
-        code: r.code,
-        category: r.category,
-        locationName: r.locationName,
-        photoUrls: r.photoUrls,
-        createdAt: r.createdAt,
-        status: r.status.toJson(),
-        lostReport: r,
-      );
+    isLost: true,
+    title: r.title,
+    code: r.code,
+    category: r.category,
+    locationName: r.locationName,
+    photoUrls: r.photoUrls,
+    createdAt: r.createdAt,
+    status: r.status.toJson(),
+    lostReport: r,
+  );
 
   factory _MyReport.fromFound(FoundReport r) => _MyReport(
-        isLost: false,
-        title: r.title,
-        code: r.code,
-        category: r.category,
-        locationName: r.locationName,
-        photoUrls: r.photoUrls,
-        createdAt: r.createdAt,
-        status: r.status.toJson(),
-        foundReport: r,
-      );
+    isLost: false,
+    title: r.title,
+    code: r.code,
+    category: r.category,
+    locationName: r.locationName,
+    photoUrls: r.photoUrls,
+    createdAt: r.createdAt,
+    status: r.status.toJson(),
+    foundReport: r,
+  );
 }
 
 class MyReportsScreen extends StatefulWidget {
@@ -75,12 +78,12 @@ class MyReportsScreen extends StatefulWidget {
 }
 
 class _MyReportsScreenState extends State<MyReportsScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient = context.read<ApiClient>();
 
   List<_MyReport> _all = [];
   bool _isLoading = true;
   bool _isLoadingMore = false;
-  String? _error;
+  Object? _error;
   int _page = 1;
   int _lastPage = 1;
 
@@ -122,7 +125,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        if (_all.isEmpty) _error = e.toString();
+        if (_all.isEmpty) _error = e;
       });
       if (_all.isNotEmpty) {
         AppSnackBar.error(context, 'Gagal memuat ulang laporan');
@@ -198,20 +201,31 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     }
 
     if (_error != null) {
+      if (isNetworkError(_error!)) {
+        return NetworkErrorState(onRetry: _load);
+      }
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 64, color: AppColors.danger),
+              const Icon(
+                Icons.error_outline,
+                size: 64,
+                color: AppColors.danger,
+              ),
               const SizedBox(height: 16),
-              Text('Terjadi kesalahan',
-                  style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                'Server bermasalah',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               const SizedBox(height: 8),
-              Text(_error!,
-                  style: Theme.of(context).textTheme.bodySmall,
-                  textAlign: TextAlign.center),
+              Text(
+                apiErrorMessage(_error!),
+                style: Theme.of(context).textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 16),
               ElevatedButton(onPressed: _load, child: const Text('Coba Lagi')),
             ],
@@ -221,9 +235,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     }
 
     return TabBarView(
-      children: [
-        for (final tab in ReportsTab.values) _buildTab(tab),
-      ],
+      children: [for (final tab in ReportsTab.values) _buildTab(tab)],
     );
   }
 

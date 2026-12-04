@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 
 import '../../api/api_client.dart';
 import '../../models/auth_response.dart';
 import '../../models/user.dart';
 import '../../services/google_sign_in_service.dart';
+import '../../utils/api_error.dart';
 
 abstract interface class AuthSessionLifecycle {
   Future<void> endSession();
@@ -17,6 +19,7 @@ class AuthProvider extends ChangeNotifier {
   User? _user;
   bool _isLoading = false;
   String? _error;
+  bool _hasNetworkError = false;
   AuthSessionLifecycle? _sessionLifecycle;
   Future<void>? _logoutFuture;
   bool _isLoggingOut = false;
@@ -28,6 +31,7 @@ class AuthProvider extends ChangeNotifier {
   User? get user => _user;
   bool get isLoading => _isLoading;
   String? get error => _error;
+  bool get hasNetworkError => _hasNetworkError;
   bool get isAuthenticated => _user != null;
   bool get isLoggingOut => _isLoggingOut;
   int get sessionRevision => _authRevision;
@@ -55,17 +59,40 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> checkAuth() async {
     final revision = _authRevision;
+    User? cachedUser;
     _isLoading = true;
+    _error = null;
+    _hasNetworkError = false;
     notifyListeners();
 
     try {
       final isAuth = await _apiClient.isAuthenticated();
-      if (isAuth) {
-        final user = await _apiClient.getCachedUser();
-        if (revision == _authRevision) _user = user;
+      if (!isAuth) {
+        if (revision == _authRevision) _user = null;
+        return;
+      }
+      cachedUser = await _apiClient.getCachedUser();
+      final user = await _apiClient.me();
+      if (revision == _authRevision) {
+        _user = cachedUser ?? user;
+        if (cachedUser == null) await _apiClient.saveCachedUser(user);
+      }
+    } on DioException catch (e) {
+      if (revision == _authRevision) {
+        if (isNetworkError(e)) {
+          _user = cachedUser;
+          _hasNetworkError = true;
+          _error =
+              'Tidak ada koneksi internet. Periksa jaringanmu lalu coba lagi.';
+        } else if (e.response?.statusCode == 401) {
+          forceLogout();
+        } else {
+          _user = cachedUser;
+          _error = apiErrorMessage(e);
+        }
       }
     } catch (e) {
-      // Not authenticated
+      if (revision == _authRevision) _error = e.toString();
     } finally {
       if (revision == _authRevision) {
         _isLoading = false;

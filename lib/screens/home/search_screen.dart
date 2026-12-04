@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
+import '../../utils/api_error.dart';
 import '../../services/building_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
+import '../../widgets/network_error_state.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
@@ -28,6 +30,7 @@ class SearchScreenState extends State<SearchScreen> {
   List<FoundReport> _foundReports = [];
   bool _isLoading = false;
   bool _hasSearched = false;
+  Object? _error;
 
   SearchCriteria _filter = SearchCriteria();
 
@@ -66,6 +69,7 @@ class SearchScreenState extends State<SearchScreen> {
     setState(() {
       _isLoading = true;
       _hasSearched = true;
+      _error = null;
       if (query.isNotEmpty && !_recent.contains(query)) {
         _recent.insert(0, query);
         if (_recent.length > 6) _recent.removeLast();
@@ -87,11 +91,14 @@ class SearchScreenState extends State<SearchScreen> {
         _lostReports = lostRes.data;
         _foundReports = foundRes.data;
         _isLoading = false;
+        _error = null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
-      AppSnackBar.error(context, 'Gagal mencari: ${e.toString()}');
+      setState(() {
+        _isLoading = false;
+        _error = e;
+      });
     }
   }
 
@@ -380,6 +387,21 @@ class SearchScreenState extends State<SearchScreen> {
     if (_isLoading) {
       return const Center(
         child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
+    if (_error != null) {
+      if (isNetworkError(_error!)) {
+        return NetworkErrorState(onRetry: _search);
+      }
+      return EmptyState(
+        icon: Icons.error_outline,
+        title: 'Server bermasalah',
+        message: apiErrorMessage(_error!),
+        action: ElevatedButton(
+          onPressed: _search,
+          child: const Text('Coba Lagi'),
+        ),
       );
     }
 

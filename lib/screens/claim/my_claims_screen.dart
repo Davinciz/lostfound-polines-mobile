@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/claim.dart';
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
+import '../../widgets/network_error_state.dart';
 import 'claim_detail_screen.dart';
 
 /// Claim Saya (Design.md §5.12).
@@ -21,7 +23,7 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
   late final ApiClient _apiClient = context.read<ApiClient>();
   List<Claim> _claims = [];
   bool _isLoading = true;
-  String? _error;
+  Object? _error;
 
   @override
   void initState() {
@@ -41,10 +43,10 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
         _claims = response.data;
         _isLoading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Gagal memuat claim. Silakan coba lagi.';
+        _error = e;
         _isLoading = false;
       });
     }
@@ -66,13 +68,19 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
     }
 
     if (_error != null) {
+      if (isNetworkError(_error!)) {
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [NetworkErrorState(onRetry: _load)],
+        );
+      }
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
           EmptyState(
             icon: Icons.error_outline,
-            title: 'Gagal memuat',
-            message: _error,
+            title: 'Server bermasalah',
+            message: apiErrorMessage(_error!),
             action: OutlinedButton.icon(
               onPressed: _load,
               icon: const Icon(Icons.refresh),

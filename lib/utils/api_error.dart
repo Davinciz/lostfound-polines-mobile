@@ -1,5 +1,15 @@
 import 'package:dio/dio.dart';
 
+bool isNetworkError(Object e) =>
+    e is DioException &&
+    e.response == null &&
+    const {
+      DioExceptionType.connectionError,
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.sendTimeout,
+      DioExceptionType.receiveTimeout,
+    }.contains(e.type);
+
 /// Ekstrak pesan error dari DioException atau exception lain.
 String apiErrorMessage(Object e) {
   if (e is DioException) {
