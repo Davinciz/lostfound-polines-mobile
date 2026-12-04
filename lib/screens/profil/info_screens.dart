@@ -18,6 +18,10 @@ class InfoPageScreen extends StatelessWidget {
         backgroundColor: AppColors.bg,
         elevation: 0,
         scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.text),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: Text(
           title,
           style: const TextStyle(
