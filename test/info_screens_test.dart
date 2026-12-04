@@ -98,4 +98,19 @@ testWidgets('Keempat halaman info merender header krem AppColors.bg', (
       _expectCreamHeader(tester, entry.key);
     }
   });
+
+testWidgets('AboutScreen menampilkan logo aset, bukan ikon search', (
+    tester,
+  ) async {
+    await _pump(tester, const AboutScreen());
+
+    final images = tester.widgetList<Image>(find.byType(Image)).toList();
+    expect(images, hasLength(1));
+    final logo = images.single;
+    expect(logo.image, isA<AssetImage>());
+    expect((logo.image as AssetImage).assetName, _logoAsset);
+    expect(logo.width, 72);
+    expect(logo.height, 72);
+    expect(logo.semanticLabel, 'Logo Lost & Found');
+  });
 }
