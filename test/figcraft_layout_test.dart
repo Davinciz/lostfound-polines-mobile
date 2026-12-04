@@ -238,7 +238,7 @@ void main() {
         disableAnimations: disabled,
         settle: false,
       );
-      final logo = find.byIcon(Icons.search_rounded);
+      final logo = find.byType(Image);
       final title = find.text('Campus Lost & Found');
       final description = find.textContaining('Aplikasi pelaporan');
       double logoScale() => tester

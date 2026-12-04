@@ -15,19 +15,22 @@ class InfoPageScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
+        backgroundColor: AppColors.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.text),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: Text(
           title,
           style: const TextStyle(
-            fontSize: 18,
+            color: AppColors.text,
+            fontSize: 22,
             fontWeight: FontWeight.bold,
-            color: AppColors.onPrimary,
           ),
         ),
-        backgroundColor: AppColors.primary,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        iconTheme: const IconThemeData(color: AppColors.onPrimary),
+        titleSpacing: 0,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
@@ -317,18 +320,12 @@ class AboutScreen extends StatelessWidget {
                 scale: disableAnimations ? 1 : scale,
                 child: child,
               ),
-              child: Container(
+              child: Image.asset(
+                'assets/images/logo/lostfound-icon.png',
                 width: 72,
                 height: 72,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Icon(
-                  Icons.search_rounded,
-                  size: 36,
-                  color: AppColors.accentYellow,
-                ),
+                fit: BoxFit.contain,
+                semanticLabel: 'Logo Lost & Found',
               ),
             ),
             const SizedBox(height: 16),
