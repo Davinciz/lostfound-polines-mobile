@@ -132,4 +132,23 @@ testWidgets('AboutScreen langsung skala 1 saat disableAnimations aktif', (
         .findAncestorWidgetOfExactType<Transform>()!;
     expect(logoTransform.transform.entry(0, 0), 1);
   });
+
+testWidgets('AboutScreen menganimasikan skala logo dari 0.75 ke 1', (
+    tester,
+  ) async {
+    double logoScale() => tester
+        .element(find.byType(Image))
+        .findAncestorWidgetOfExactType<Transform>()!
+        .transform
+        .entry(0, 0);
+
+    await _pump(tester, const AboutScreen(), settle: false);
+    expect(logoScale(), 0.75);
+
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(logoScale(), greaterThan(0.75));
+
+    await tester.pumpAndSettle();
+    expect(logoScale(), 1);
+  });
 }
