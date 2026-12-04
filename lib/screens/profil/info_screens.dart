@@ -17,6 +17,7 @@ class InfoPageScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: AppColors.bg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         title: Text(
           title,
           style: const TextStyle(
