@@ -64,7 +64,7 @@ void main() {
     await icons.load();
   });
 
-testWidgets('InfoPageScreen memakai header krem, judul gelap 22 bold', (
+  testWidgets('InfoPageScreen memakai header krem, judul gelap 22 bold', (
     tester,
   ) async {
     await _pump(
@@ -77,7 +77,7 @@ testWidgets('InfoPageScreen memakai header krem, judul gelap 22 bold', (
     _expectCreamHeader(tester, 'Dokumen Uji');
   });
 
-testWidgets('Keempat halaman info merender header krem AppColors.bg', (
+  testWidgets('Keempat halaman info merender header krem AppColors.bg', (
     tester,
   ) async {
     final pages = <String, Widget>{
@@ -99,7 +99,7 @@ testWidgets('Keempat halaman info merender header krem AppColors.bg', (
     }
   });
 
-testWidgets('AboutScreen menampilkan logo aset, bukan ikon search', (
+  testWidgets('AboutScreen menampilkan logo aset, bukan ikon search', (
     tester,
   ) async {
     await _pump(tester, const AboutScreen());
@@ -117,7 +117,7 @@ testWidgets('AboutScreen menampilkan logo aset, bukan ikon search', (
     expect(find.byIcon(Icons.search_rounded), findsNothing);
   });
 
-testWidgets('AboutScreen langsung skala 1 saat disableAnimations aktif', (
+  testWidgets('AboutScreen langsung skala 1 saat disableAnimations aktif', (
     tester,
   ) async {
     await _pump(
@@ -133,7 +133,7 @@ testWidgets('AboutScreen langsung skala 1 saat disableAnimations aktif', (
     expect(logoTransform.transform.entry(0, 0), 1);
   });
 
-testWidgets('AboutScreen menganimasikan skala logo dari 0.75 ke 1', (
+  testWidgets('AboutScreen menganimasikan skala logo dari 0.75 ke 1', (
     tester,
   ) async {
     double logoScale() => tester
@@ -150,5 +150,42 @@ testWidgets('AboutScreen menganimasikan skala logo dari 0.75 ke 1', (
 
     await tester.pumpAndSettle();
     expect(logoScale(), 1);
+  });
+
+  testWidgets('Tombol kembali InfoPageScreen menjalankan Navigator.pop', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const InfoPageScreen(
+                    title: 'Halaman Uji',
+                    content: Text('isi halaman'),
+                  ),
+                ),
+              ),
+              child: const Text('Buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Halaman Uji'), findsOneWidget);
+    expect(find.byType(InfoPageScreen), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(InfoPageScreen), findsNothing);
+    expect(find.text('Halaman Uji'), findsNothing);
+    expect(find.text('Buka'), findsOneWidget);
   });
 }
