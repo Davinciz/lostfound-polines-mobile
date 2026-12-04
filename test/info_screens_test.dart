@@ -116,4 +116,20 @@ testWidgets('AboutScreen menampilkan logo aset, bukan ikon search', (
     expect(find.byIcon(Icons.search), findsNothing);
     expect(find.byIcon(Icons.search_rounded), findsNothing);
   });
+
+testWidgets('AboutScreen langsung skala 1 saat disableAnimations aktif', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const AboutScreen(),
+      disableAnimations: true,
+      settle: false,
+    );
+
+    final logoTransform = tester
+        .element(find.byType(Image))
+        .findAncestorWidgetOfExactType<Transform>()!;
+    expect(logoTransform.transform.entry(0, 0), 1);
+  });
 }
