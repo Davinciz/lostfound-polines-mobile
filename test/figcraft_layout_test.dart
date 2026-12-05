@@ -33,6 +33,7 @@ import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/utils/widgets.dart';
 import 'package:campus_lostfound_mobile/widgets/figcraft_components.dart';
 import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
+import 'package:campus_lostfound_mobile/widgets/app_surface.dart';
 import 'package:campus_lostfound_mobile/widgets/chat_report_reference.dart';
 import 'package:campus_lostfound_mobile/widgets/quick_reply_chips.dart';
 
@@ -924,36 +925,35 @@ void main() {
       );
 
       final dark = themeMode == ThemeMode.dark;
-      final surfaceColor = dark ? const Color(0xFF141414) : AppColors.surface;
       final capsule = find.ancestor(
         of: find.widgetWithText(InkWell, 'Terbaru'),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Material &&
-              widget.color == (dark ? surfaceColor : AppColors.primary) &&
-              (widget.borderRadius != null || widget.shape != null),
-        ),
+        matching: find.byType(AppSurface),
       );
       Finder tabFor(String label) => find.descendant(
         of: capsule,
         matching: find.widgetWithText(InkWell, label),
       );
       expect(capsule, findsOneWidget);
-      final capsuleMaterial = tester.widget<Material>(capsule);
-      if (dark) {
-        final shape = capsuleMaterial.shape! as RoundedRectangleBorder;
-        expect(shape.borderRadius, BorderRadius.circular(999));
-        expect(shape.side.color, const Color(0xFF262626));
-      } else {
-        expect(capsuleMaterial.borderRadius, BorderRadius.circular(999));
-      }
+      final capsuleMaterial = tester.widget<Material>(
+        find.descendant(
+          of: capsule,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Material && widget.shape is RoundedRectangleBorder,
+          ),
+        ),
+      );
+      final shape = capsuleMaterial.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(999));
+      expect(
+        shape.side.color,
+        dark ? const Color(0xFF262626) : AppColors.border,
+      );
 
       final tabsRect = tester.getRect(capsule);
       final searchBar = find.ancestor(
         of: find.text('Cari barang...'),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Material && widget.color == surfaceColor,
-        ),
+        matching: find.byType(AppSurface),
       );
       final searchRect = tester.getRect(searchBar);
       expect(tabsRect.width, closeTo(size.width - 48, 0.01));
@@ -999,7 +999,7 @@ void main() {
         final tab = tabFor(label);
         final text = find.descendant(of: tab, matching: find.text(label));
         final style = tester.widget<Text>(text).style!;
-        final inactiveColor = dark ? const Color(0xFFD4D4D4) : AppColors.onPrimary;
+        final inactiveColor = dark ? const Color(0xFFD4D4D4) : AppColors.text;
         expect(style.color, selected ? const Color(0xFF111111) : inactiveColor);
         expect(style.fontWeight, selected ? FontWeight.bold : FontWeight.w500);
         final target = tester.getRect(tab);
@@ -1078,9 +1078,19 @@ void main() {
         expect(allCards.elementAt(index).featured, isFalse);
         final surface = find.descendant(
           of: cards.at(index),
-          matching: find.byType(Material),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration as BoxDecoration).boxShadow != null,
+          ),
         );
-        expect(tester.widget<Material>(surface).color, surfaceColor);
+        final decoration =
+            tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
+        expect(
+          decoration.color,
+          dark ? const Color(0xFF141414) : AppColors.surface,
+        );
       }
       final secondRow = tester.widget<Reveal>(
         find.byKey(const ValueKey('feed-all-1')),
