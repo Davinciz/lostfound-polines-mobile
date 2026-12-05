@@ -16,7 +16,9 @@ import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  final double bottomNavigationClearance;
+
+  const SearchScreen({super.key, this.bottomNavigationClearance = 0});
 
   @override
   State<SearchScreen> createState() => SearchScreenState();
@@ -304,6 +306,7 @@ class SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
+        bottom: widget.bottomNavigationClearance == 0,
         child: Column(
           children: [
             Padding(
@@ -360,17 +363,27 @@ class SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildResults() {
+    final padding = EdgeInsets.fromLTRB(
+      16,
+      16,
+      16,
+      widget.bottomNavigationClearance == 0
+          ? 16
+          : widget.bottomNavigationClearance,
+    );
     if (!_hasSearched) {
       if (_recent.isEmpty) {
-        return const EmptyState(
-          icon: Icons.search,
-          title: 'Cari barang hilang atau ditemukan',
-          message: 'Masukkan kata kunci seperti judul barang',
+        return _scrollableState(
+          const EmptyState(
+            icon: Icons.search,
+            title: 'Cari barang hilang atau ditemukan',
+            message: 'Masukkan kata kunci seperti judul barang',
+          ),
         );
       }
 
       return ListView(
-        padding: const EdgeInsets.all(16),
+        padding: padding,
         children: [
           Text(
             'Pencarian Terakhir',
@@ -403,15 +416,17 @@ class SearchScreenState extends State<SearchScreen> {
 
     if (_error != null) {
       if (isNetworkError(_error!)) {
-        return NetworkErrorState(onRetry: _search);
+        return _scrollableState(NetworkErrorState(onRetry: _search));
       }
-      return EmptyState(
-        icon: Icons.error_outline,
-        title: 'Server bermasalah',
-        message: apiErrorMessage(_error!),
-        action: ElevatedButton(
-          onPressed: _search,
-          child: const Text('Coba Lagi'),
+      return _scrollableState(
+        EmptyState(
+          icon: Icons.error_outline,
+          title: 'Server bermasalah',
+          message: apiErrorMessage(_error!),
+          action: ElevatedButton(
+            onPressed: _search,
+            child: const Text('Coba Lagi'),
+          ),
         ),
       );
     }
@@ -420,15 +435,17 @@ class SearchScreenState extends State<SearchScreen> {
     final found = _filteredFound;
 
     if (lost.isEmpty && found.isEmpty) {
-      return const EmptyState(
-        icon: Icons.search_off,
-        title: 'Tidak ditemukan hasil untuk pencarian ini',
-        message: 'Coba kata kunci atau filter lain',
+      return _scrollableState(
+        const EmptyState(
+          icon: Icons.search_off,
+          title: 'Tidak ditemukan hasil untuk pencarian ini',
+          message: 'Coba kata kunci atau filter lain',
+        ),
       );
     }
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: padding,
       children: [
         if (lost.isNotEmpty) ...[
           SectionHeader(title: 'Barang Hilang (${lost.length})'),
@@ -466,6 +483,11 @@ class SearchScreenState extends State<SearchScreen> {
       ],
     );
   }
+
+  Widget _scrollableState(Widget child) => ScrollableTabState(
+    bottomClearance: widget.bottomNavigationClearance,
+    child: child,
+  );
 
   Widget _resultCard({
     required int index,

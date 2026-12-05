@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -80,7 +82,13 @@ class HomeScreen extends StatefulWidget {
   /// Dipanggil saat search bar beranda ditap → pindah ke tab Cari.
   final VoidCallback? onOpenSearch;
 
-  const HomeScreen({super.key, this.onOpenSearch});
+  final double bottomNavigationClearance;
+
+  const HomeScreen({
+    super.key,
+    this.onOpenSearch,
+    this.bottomNavigationClearance = 0,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -424,7 +432,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final items = _items;
     if (items.isEmpty) {
       if (_isAnyLoading) {
-        return const SliverToBoxAdapter(child: FeedSkeletonGrid());
+        return SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: widget.bottomNavigationClearance),
+            child: const FeedSkeletonGrid(),
+          ),
+        );
       }
       final Widget state;
       if (_lostError != null && _foundError != null) {
@@ -440,7 +453,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       }
-      return SliverFillRemaining(hasScrollBody: false, child: state);
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: widget.bottomNavigationClearance),
+          child: state,
+        ),
+      );
     }
     Widget card(_HomeItem item) => FeedReportCard(
       key: ValueKey((item.isLost, item.id)),
@@ -453,12 +472,17 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: () => _openDetail(context, item),
     );
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        22,
+        24,
+        math.max(38, widget.bottomNavigationClearance),
+      ),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, row) {
           final index = row * 2;
           final gridRow = Padding(
-            padding: const EdgeInsets.only(bottom: 14),
+            padding: EdgeInsets.only(bottom: index + 2 < items.length ? 14 : 0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

@@ -17,8 +17,13 @@ import 'info_screens.dart';
 /// Profil Screen Compact (1 layar tanpa scroll berlebih).
 class ProfilScreen extends StatelessWidget {
   final bool isActive;
+  final double bottomNavigationClearance;
 
-  const ProfilScreen({super.key, this.isActive = true});
+  const ProfilScreen({
+    super.key,
+    this.isActive = true,
+    this.bottomNavigationClearance = 0,
+  });
 
   Future<void> _logout(BuildContext context, AuthProvider authProvider) async {
     final confirmed = await showDialog<bool>(
@@ -86,8 +91,14 @@ class ProfilScreen extends StatelessWidget {
           final initials = _getInitials(user.name);
 
           return SafeArea(
+            bottom: bottomNavigationClearance == 0,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                bottomNavigationClearance == 0 ? 12 : bottomNavigationClearance,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

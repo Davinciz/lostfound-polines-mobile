@@ -346,6 +346,31 @@ class _FeedSkeletonCard extends StatelessWidget {
   );
 }
 
+/// Centers tab feedback and keeps its actions reachable on short viewports.
+class ScrollableTabState extends StatelessWidget {
+  const ScrollableTabState({
+    super.key,
+    required this.bottomClearance,
+    required this.child,
+  });
+
+  final double bottomClearance;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    slivers: [
+      SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottomClearance),
+          child: child,
+        ),
+      ),
+    ],
+  );
+}
+
 /// Four tab destinations and a central report action.
 class AppBottomNav extends StatelessWidget {
   static const height = 68.0;

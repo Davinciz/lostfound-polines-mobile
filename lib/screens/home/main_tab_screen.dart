@@ -61,12 +61,6 @@ class _MainTabScreenState extends State<MainTabScreen>
   final GlobalKey<SearchScreenState> _searchKey = GlobalKey();
   ModalRoute<dynamic>? _subscribedRoute;
 
-  late final List<Widget> _screens = [
-    HomeScreen(onOpenSearch: () => _selectTab(1)),
-    SearchScreen(key: _searchKey),
-    ConversationListScreen(key: _chatKey),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -139,6 +133,12 @@ class _MainTabScreenState extends State<MainTabScreen>
   Widget build(BuildContext context) {
     // Sembunyikan navigasi saat keyboard membuka area input Cari.
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+    final bottomClearance = keyboardOpen
+        ? 0.0
+        : MediaQuery.paddingOf(context).bottom +
+              AppBottomNav.height +
+              AppBottomNav.bottomGap +
+              12;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final unreadCount = context.watch<UnreadBadgeNotifier>().count;
 
@@ -146,7 +146,7 @@ class _MainTabScreenState extends State<MainTabScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          _buildTabs(disableAnimations),
+          _buildTabs(disableAnimations, bottomClearance),
           if (!keyboardOpen)
             Positioned(
               left: 0,
@@ -165,30 +165,53 @@ class _MainTabScreenState extends State<MainTabScreen>
   }
 
   // Keep the stack mounted while replaying the entrance on tab changes.
-  Widget _buildTabs(bool disableAnimations) => AnimatedBuilder(
-    animation: _tabEntrance,
-    builder: (context, child) {
-      final progress = disableAnimations
-          ? 1.0
-          : Curves.easeOutCubic.transform(_tabEntrance.value);
-      return Opacity(
-        opacity: progress,
-        child: Transform.translate(
-          offset: Offset(0, 6 * (1 - progress)),
-          child: child,
+  Widget _buildTabs(bool disableAnimations, double bottomClearance) =>
+      AnimatedBuilder(
+        animation: _tabEntrance,
+        builder: (context, child) {
+          final progress = disableAnimations
+              ? 1.0
+              : Curves.easeOutCubic.transform(_tabEntrance.value);
+          return Opacity(
+            opacity: progress,
+            child: Transform.translate(
+              offset: Offset(0, 6 * (1 - progress)),
+              child: child,
+            ),
+          );
+        },
+        child: IndexedStack(
+          index: _currentIndex,
+          children: [
+            HeroMode(
+              enabled: _currentIndex == 0,
+              child: HomeScreen(
+                onOpenSearch: () => _selectTab(_searchTabIndex),
+                bottomNavigationClearance: bottomClearance,
+              ),
+            ),
+            HeroMode(
+              enabled: _currentIndex == _searchTabIndex,
+              child: SearchScreen(
+                key: _searchKey,
+                bottomNavigationClearance: bottomClearance,
+              ),
+            ),
+            HeroMode(
+              enabled: _currentIndex == _chatTabIndex,
+              child: ConversationListScreen(
+                key: _chatKey,
+                bottomNavigationClearance: bottomClearance,
+              ),
+            ),
+            HeroMode(
+              enabled: _currentIndex == _profileTabIndex,
+              child: ProfilScreen(
+                isActive: _currentIndex == _profileTabIndex,
+                bottomNavigationClearance: bottomClearance,
+              ),
+            ),
+          ],
         ),
       );
-    },
-    child: IndexedStack(
-      index: _currentIndex,
-      children: [
-        for (final (index, screen) in _screens.indexed)
-          HeroMode(enabled: index == _currentIndex, child: screen),
-        HeroMode(
-          enabled: _currentIndex == _profileTabIndex,
-          child: ProfilScreen(isActive: _currentIndex == _profileTabIndex),
-        ),
-      ],
-    ),
-  );
 }

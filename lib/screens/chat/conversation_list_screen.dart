@@ -20,8 +20,13 @@ class ConversationListScreen extends StatefulWidget {
   /// Dipanggil dengan total pesan belum dibaca setiap kali daftar dimuat,
   /// supaya badge ikon Chat di bottom nav tetap sinkron (Design.md §5.6).
   final ValueChanged<int>? onUnreadChanged;
+  final double bottomNavigationClearance;
 
-  const ConversationListScreen({super.key, this.onUnreadChanged});
+  const ConversationListScreen({
+    super.key,
+    this.onUnreadChanged,
+    this.bottomNavigationClearance = 0,
+  });
 
   @override
   State<ConversationListScreen> createState() => ConversationListScreenState();
@@ -342,32 +347,41 @@ class ConversationListScreenState extends State<ConversationListScreen>
 
     if (section.error != null) {
       if (isNetworkError(section.error!)) {
-        return NetworkErrorState(onRetry: _loadAll);
+        return _scrollableState(NetworkErrorState(onRetry: _loadAll));
       }
-      return EmptyState(
-        icon: Icons.error_outline,
-        title: 'Server bermasalah',
-        message: apiErrorMessage(section.error!),
-        action: ElevatedButton(
-          onPressed: _loadAll,
-          child: const Text('Coba Lagi'),
+      return _scrollableState(
+        EmptyState(
+          icon: Icons.error_outline,
+          title: 'Server bermasalah',
+          message: apiErrorMessage(section.error!),
+          action: ElevatedButton(
+            onPressed: _loadAll,
+            child: const Text('Coba Lagi'),
+          ),
         ),
       );
     }
 
     if (section.items.isEmpty) {
-      return EmptyState(
-        icon: archived ? Icons.archive_outlined : Icons.chat_bubble_outline,
-        title: archived ? 'Belum ada chat diarsipkan' : 'Belum ada percakapan',
-        message: archived
-            ? 'Chat yang kamu arsipkan atau tidak aktif 14 hari muncul di sini'
-            : 'Chat akan muncul saat kamu ajukan claim\natau chat dengan pelapor',
+      return _scrollableState(
+        EmptyState(
+          icon: archived ? Icons.archive_outlined : Icons.chat_bubble_outline,
+          title: archived
+              ? 'Belum ada chat diarsipkan'
+              : 'Belum ada percakapan',
+          message: archived
+              ? 'Chat yang kamu arsipkan atau tidak aktif 14 hari muncul di sini'
+              : 'Chat akan muncul saat kamu ajukan claim\natau chat dengan pelapor',
+        ),
       );
     }
 
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView.separated(
+        padding: widget.bottomNavigationClearance == 0
+            ? null
+            : EdgeInsets.only(bottom: widget.bottomNavigationClearance),
         itemCount: section.items.length,
         separatorBuilder: (context, index) => const Divider(height: 1),
         itemBuilder: (context, index) {
@@ -390,6 +404,11 @@ class ConversationListScreenState extends State<ConversationListScreen>
       ),
     );
   }
+
+  Widget _scrollableState(Widget child) => ScrollableTabState(
+    bottomClearance: widget.bottomNavigationClearance,
+    child: child,
+  );
 
   TextStyle _previewStyle(Conversation conversation) => TextStyle(
     color: AppColors.of(context).textSecondary,
