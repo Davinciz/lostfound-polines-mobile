@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_screen.dart';
@@ -32,7 +33,10 @@ class ProfilScreen extends StatelessWidget {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.of(context).danger,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             child: const Text('Keluar'),
           ),
         ],
@@ -70,7 +74,7 @@ class ProfilScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: AppColors.of(context).bg,
       body: Consumer<AuthProvider>(
         builder: (context, authProvider, _) {
           final user = authProvider.user;
@@ -87,12 +91,12 @@ class ProfilScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     'Profil',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.text,
+                      color: AppColors.of(context).text,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -104,11 +108,11 @@ class ProfilScreen extends StatelessWidget {
                         Center(
                           child: CircleAvatar(
                             radius: 42,
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: AppColors.of(context).primary,
                             child: Text(
                               initials,
-                              style: const TextStyle(
-                                color: AppColors.accentYellow,
+                              style: TextStyle(
+                                color: AppColors.of(context).onPrimary,
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -119,10 +123,10 @@ class ProfilScreen extends StatelessWidget {
                         Text(
                           (user.name ?? 'Pengguna').trim(),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.text,
+                            color: AppColors.of(context).text,
                           ),
                         ),
                         if ((user.email ?? '').isNotEmpty) ...[
@@ -130,9 +134,9 @@ class ProfilScreen extends StatelessWidget {
                           Text(
                             user.email!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: AppColors.textSecondary,
+                              color: AppColors.of(context).textSecondary,
                             ),
                           ),
                         ],
@@ -141,9 +145,9 @@ class ProfilScreen extends StatelessWidget {
                           Text(
                             'NIM: ${user.nim}',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: AppColors.of(context).textSecondary,
                             ),
                           ),
                         ],
@@ -157,23 +161,22 @@ class ProfilScreen extends StatelessWidget {
                                   builder: (_) => const EditProfileScreen(),
                                 ),
                               ),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.tune_rounded,
                                 size: 16,
-                                color: AppColors.text,
+                                color: AppColors.of(context).text,
                               ),
-                              label: const Text(
+                              label: Text(
                                 'Edit Profil',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.text,
+                                  color: AppColors.of(context).text,
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
-                                shape: const StadiumBorder(),
-                                side: const BorderSide(
-                                  color: AppColors.text,
+                                side: BorderSide(
+                                  color: AppColors.of(context).text,
                                   width: 1.1,
                                 ),
                                 padding: const EdgeInsets.symmetric(
@@ -192,9 +195,9 @@ class ProfilScreen extends StatelessWidget {
                     delay: const Duration(milliseconds: 60),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: AppColors.of(context).surface,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: AppColors.of(context).border),
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(20),
@@ -211,11 +214,11 @@ class ProfilScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const Divider(
+                            Divider(
                               height: 1,
                               indent: 64,
                               endIndent: 16,
-                              color: AppColors.border,
+                              color: AppColors.of(context).border,
                             ),
                             _MenuTile(
                               icon: Icons.verified_user_outlined,
@@ -227,11 +230,11 @@ class ProfilScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const Divider(
+                            Divider(
                               height: 1,
                               indent: 64,
                               endIndent: 16,
-                              color: AppColors.border,
+                              color: AppColors.of(context).border,
                             ),
                             _MenuTile(
                               icon: Icons.settings_outlined,
@@ -243,11 +246,11 @@ class ProfilScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const Divider(
+                            Divider(
                               height: 1,
                               indent: 64,
                               endIndent: 16,
-                              color: AppColors.border,
+                              color: AppColors.of(context).border,
                             ),
                             _MenuTile(
                               icon: Icons.help_outline_rounded,
@@ -259,11 +262,11 @@ class ProfilScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const Divider(
+                            Divider(
                               height: 1,
                               indent: 64,
                               endIndent: 16,
-                              color: AppColors.border,
+                              color: AppColors.of(context).border,
                             ),
                             _MenuTile(
                               icon: Icons.info_outline_rounded,
@@ -290,8 +293,10 @@ class ProfilScreen extends StatelessWidget {
                         Center(
                           child: InkWell(
                             onTap: () => _logout(context, authProvider),
-                            borderRadius: BorderRadius.circular(8),
-                            child: const Padding(
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.buttonRadius,
+                            ),
+                            child: Padding(
                               padding: EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 4,
@@ -301,14 +306,14 @@ class ProfilScreen extends StatelessWidget {
                                 children: [
                                   Icon(
                                     Icons.logout_rounded,
-                                    color: AppColors.danger,
+                                    color: AppColors.of(context).danger,
                                     size: 18,
                                   ),
                                   SizedBox(width: 6),
                                   Text(
                                     'Keluar',
                                     style: TextStyle(
-                                      color: AppColors.danger,
+                                      color: AppColors.of(context).danger,
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -319,12 +324,12 @@ class ProfilScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'Polines Lost & Found v1.0.0\nUPT Komputer & Kemahasiswaan Politeknik Negeri Semarang',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 10,
-                            color: AppColors.textSecondary,
+                            color: AppColors.of(context).textSecondary,
                             height: 1.3,
                           ),
                         ),
@@ -388,25 +393,29 @@ class _MenuTileState extends State<_MenuTile> {
           leading: Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(
-              color: AppColors.bg,
+            decoration: BoxDecoration(
+              color: AppColors.of(context).bg,
               shape: BoxShape.circle,
             ),
-            child: Icon(widget.icon, size: 18, color: AppColors.text),
+            child: Icon(
+              widget.icon,
+              size: 18,
+              color: AppColors.of(context).text,
+            ),
           ),
           title: Text(
             widget.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: AppColors.text,
+              color: AppColors.of(context).text,
             ),
           ),
           subtitle: Text(
             widget.subtitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: AppColors.textSecondary,
+              color: AppColors.of(context).textSecondary,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -415,9 +424,9 @@ class _MenuTileState extends State<_MenuTile> {
             offset: Offset(pressed ? 0.15 : 0, 0),
             duration: duration,
             curve: Curves.easeOutCubic,
-            child: const Icon(
+            child: Icon(
               Icons.chevron_right_rounded,
-              color: AppColors.textSecondary,
+              color: AppColors.of(context).textSecondary,
               size: 18,
             ),
           ),

@@ -79,10 +79,10 @@ class ReportKindBadge extends StatelessWidget {
     ),
     child: Text(
       isLost ? 'Hilang' : 'Ditemukan',
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: AppColors.primary,
+        color: AppColors.onAccent,
       ),
     ),
   );
@@ -139,10 +139,13 @@ class _FeedReportCardState extends State<FeedReportCard> {
         : Hero(tag: tag, child: photo);
   }
 
-  Widget _placeholder() => const ColoredBox(
-    color: AppColors.photoPlaceholder,
+  Widget _placeholder() => ColoredBox(
+    color: AppColors.of(context).photoPlaceholder,
     child: Center(
-      child: Icon(Icons.image_outlined, color: AppColors.textSecondary),
+      child: Icon(
+        Icons.image_outlined,
+        color: AppColors.of(context).textSecondary,
+      ),
     ),
   );
 
@@ -154,7 +157,9 @@ class _FeedReportCardState extends State<FeedReportCard> {
         : const Duration(milliseconds: 120),
     curve: Curves.easeOutCubic,
     child: Material(
-      color: widget.featured ? AppColors.primary : AppColors.surface,
+      color: widget.featured
+          ? AppColors.of(context).primary
+          : AppColors.of(context).surface,
       borderRadius: BorderRadius.circular(widget.featured ? 28 : 24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -186,8 +191,8 @@ class _FeedReportCardState extends State<FeedReportCard> {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: widget.isLost
-                        ? AppColors.labelLost
-                        : AppColors.primary,
+                        ? AppColors.of(context).labelLost
+                        : AppColors.of(context).primary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -206,8 +211,8 @@ class _FeedReportCardState extends State<FeedReportCard> {
                             height: 1.28,
                             fontWeight: FontWeight.bold,
                             color: widget.featured
-                                ? AppColors.onPrimary
-                                : AppColors.text,
+                                ? AppColors.of(context).onPrimary
+                                : AppColors.of(context).text,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -216,8 +221,8 @@ class _FeedReportCardState extends State<FeedReportCard> {
                           style: TextStyle(
                             fontSize: widget.featured ? 13 : 12,
                             color: widget.featured
-                                ? AppColors.textOnInk
-                                : AppColors.textSecondary,
+                                ? AppColors.of(context).onPrimary
+                                : AppColors.of(context).textSecondary,
                           ),
                         ),
                       ],
@@ -225,12 +230,12 @@ class _FeedReportCardState extends State<FeedReportCard> {
                   ),
                   if (widget.featured) ...[
                     const SizedBox(width: 12),
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 22,
                       backgroundColor: AppColors.accentYellow,
                       child: Icon(
                         Icons.arrow_outward,
-                        color: AppColors.primary,
+                        color: AppColors.onAccent,
                       ),
                     ),
                   ],
@@ -311,7 +316,7 @@ class _FeedSkeletonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: AppColors.surface,
+      color: AppColors.of(context).surface,
       borderRadius: BorderRadius.circular(24),
     ),
     child: Padding(
@@ -322,17 +327,18 @@ class _FeedSkeletonCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 6,
           children: [
-            _block(width: double.infinity, height: 84, radius: 16),
-            _block(width: 56, height: 12),
-            _block(width: double.infinity, height: 16),
-            _block(width: 110, height: 12),
+            _block(context, width: double.infinity, height: 84, radius: 16),
+            _block(context, width: 56, height: 12),
+            _block(context, width: double.infinity, height: 16),
+            _block(context, width: 110, height: 12),
           ],
         ),
       ),
     ),
   );
 
-  Widget _block({
+  Widget _block(
+    BuildContext context, {
     required double width,
     required double height,
     double radius = 6,
@@ -341,7 +347,7 @@ class _FeedSkeletonCard extends StatelessWidget {
     height: height,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.photoPlaceholder,
+        color: AppColors.of(context).photoPlaceholder,
         borderRadius: BorderRadius.circular(radius),
       ),
     ),
@@ -367,7 +373,7 @@ class AppBottomNav extends StatelessWidget {
     top: false,
     minimum: const EdgeInsets.fromLTRB(20, 10, 20, 20),
     child: Material(
-      color: AppColors.surface,
+      color: AppColors.of(context).surface,
       borderRadius: BorderRadius.circular(999),
       child: SizedBox(
         height: 68,
@@ -382,7 +388,7 @@ class AppBottomNav extends StatelessWidget {
                   onPressed: onReport,
                   style: IconButton.styleFrom(
                     backgroundColor: AppColors.accentYellow,
-                    foregroundColor: AppColors.primary,
+                    foregroundColor: AppColors.onAccent,
                     fixedSize: const Size(56, 56),
                   ),
                   icon: const Icon(Icons.add, size: 28),
@@ -408,11 +414,11 @@ class AppBottomNav extends StatelessWidget {
               style: IconButton.styleFrom(
                 fixedSize: const Size(44, 44),
                 backgroundColor: selectedIndex == index
-                    ? AppColors.primary
-                    : AppColors.surface,
+                    ? AppColors.of(context).primary
+                    : AppColors.of(context).surface,
                 foregroundColor: selectedIndex == index
-                    ? AppColors.onPrimary
-                    : AppColors.navInactive,
+                    ? AppColors.of(context).onPrimary
+                    : AppColors.of(context).navInactive,
               ),
               icon: Badge(
                 isLabelVisible:
@@ -422,7 +428,7 @@ class AppBottomNav extends StatelessWidget {
                   style: const TextStyle(fontSize: 12),
                 ),
                 backgroundColor: AppColors.accentYellow,
-                textColor: AppColors.primary,
+                textColor: AppColors.onAccent,
                 child: AnimatedScale(
                   scale:
                       selectedIndex == index &&

@@ -184,10 +184,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 12),
                 _ReadOnlyField(label: 'Email', value: user.email),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Email terikat akun Google SSO dan tidak dapat diubah.',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.of(context).textSecondary,
                     fontSize: 12,
                   ),
                 ),
@@ -218,9 +218,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Nama, NIM, dan foto profil belum dapat diubah dari aplikasi.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            style: TextStyle(
+              color: AppColors.of(context).textSecondary,
+              fontSize: 12,
+            ),
           ),
         ],
       ),

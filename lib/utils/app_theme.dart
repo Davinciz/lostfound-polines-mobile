@@ -26,7 +26,7 @@ class AppTheme {
       primaryContainer: colors.primarySoft,
       onPrimaryContainer: colors.primary,
       secondary: colors.accentYellow,
-      onSecondary: AppColors.text,
+      onSecondary: AppColors.onAccent,
       secondaryContainer: colors.primarySoft,
       onSecondaryContainer: colors.text,
       tertiary: colors.success,
@@ -84,7 +84,7 @@ class AppTheme {
           backgroundColor: colors.primary,
           foregroundColor: colors.onPrimary,
           disabledBackgroundColor: colors.disabled,
-          disabledForegroundColor: colors.textSecondary,
+          disabledForegroundColor: colors.neutral,
           minimumSize: const Size(48, 56),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: buttonShape,
@@ -96,19 +96,28 @@ class AppTheme {
           backgroundColor: colors.primary,
           foregroundColor: colors.onPrimary,
           disabledBackgroundColor: colors.disabled,
-          disabledForegroundColor: colors.textSecondary,
+          disabledForegroundColor: colors.neutral,
           shape: buttonShape,
           textStyle: textTheme.labelLarge,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colors.primary,
-          side: BorderSide(color: colors.primary, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          shape: buttonShape,
-          textStyle: textTheme.labelLarge,
-        ),
+        style:
+            OutlinedButton.styleFrom(
+              foregroundColor: colors.primary,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              shape: buttonShape,
+              textStyle: textTheme.labelLarge,
+            ).copyWith(
+              side: WidgetStateProperty.resolveWith(
+                (states) => BorderSide(
+                  color: states.contains(WidgetState.disabled)
+                      ? colors.disabled
+                      : colors.primary,
+                  width: 1.5,
+                ),
+              ),
+            ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
@@ -140,8 +149,9 @@ class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled))
+          if (states.contains(WidgetState.disabled)) {
             return colors.textSecondary;
+          }
           return states.contains(WidgetState.selected)
               ? colors.onPrimary
               : colors.surface;
@@ -164,11 +174,7 @@ class AppTheme {
         backgroundColor: colors.primary,
         foregroundColor: colors.onPrimary,
       ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: colors.surface,
-        titleTextStyle: textTheme.titleLarge,
-        contentTextStyle: textTheme.bodyMedium,
-      ),
+      dialogTheme: DialogThemeData(backgroundColor: colors.surface),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surface,
         shape: const RoundedRectangleBorder(

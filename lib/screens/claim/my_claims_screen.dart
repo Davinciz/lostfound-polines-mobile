@@ -62,8 +62,8 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return Center(
+        child: CircularProgressIndicator(color: AppColors.of(context).primary),
       );
     }
 
@@ -172,9 +172,9 @@ class _ClaimCardState extends State<_ClaimCard> {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.of(context).surface,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.of(context).border),
           ),
           child: Row(
             children: [
@@ -225,12 +225,12 @@ class _PhotoFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.neutralSoft,
-      child: const Center(
+      color: AppColors.of(context).neutralSoft,
+      child: Center(
         child: Icon(
           Icons.image_not_supported_outlined,
           size: 20,
-          color: AppColors.textSecondary,
+          color: AppColors.of(context).textSecondary,
         ),
       ),
     );

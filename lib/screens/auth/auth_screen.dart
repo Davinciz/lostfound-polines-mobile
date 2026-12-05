@@ -13,6 +13,7 @@ class AuthScreen extends StatelessWidget {
     body: LayoutBuilder(
       builder: (context, constraints) {
         final topInset = MediaQuery.paddingOf(context).top;
+        final dark = Theme.of(context).brightness == Brightness.dark;
         return SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -20,9 +21,11 @@ class AuthScreen extends StatelessWidget {
               Container(
                 constraints: BoxConstraints(minHeight: 440 + topInset),
                 padding: EdgeInsets.fromLTRB(32, 227 + topInset, 32, 48),
-                decoration: const BoxDecoration(
-                  color: AppColors.accentYellow,
-                  borderRadius: BorderRadius.vertical(
+                decoration: BoxDecoration(
+                  color: dark
+                      ? AppColors.of(context).bg
+                      : AppColors.accentYellow,
+                  borderRadius: const BorderRadius.vertical(
                     bottom: Radius.circular(44),
                   ),
                 ),
@@ -32,9 +35,15 @@ class AuthScreen extends StatelessWidget {
                     children: [
                       const AppLogo(width: 326),
                       const SizedBox(height: 15),
-                      const Text(
+                      Text(
                         'Barang hilang di kampus, kembali ke pemiliknya.',
-                        style: TextStyle(fontSize: 14, height: 1.6),
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.6,
+                          color: dark
+                              ? AppColors.of(context).text
+                              : AppColors.onAccent,
+                        ),
                       ),
                     ],
                   ),
@@ -61,12 +70,12 @@ class AuthScreen extends StatelessWidget {
                                   ),
                             ),
                             const SizedBox(height: 12),
-                            const Text(
+                            Text(
                               'Gunakan akun Google Polines (mhs, dsn, atau polines.ac.id).',
                               style: TextStyle(
                                 fontSize: 14,
                                 height: 1.6,
-                                color: AppColors.textSecondary,
+                                color: AppColors.of(context).textSecondary,
                               ),
                             ),
                           ],

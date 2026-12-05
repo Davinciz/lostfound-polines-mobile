@@ -10,12 +10,13 @@ class AppSnackBar {
     required BuildContext context,
     required String message,
     Color? backgroundColor,
+    Color? foregroundColor,
     Duration duration = const Duration(seconds: 3),
   }) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: backgroundColor ?? AppColors.text,
+        content: Text(message, style: TextStyle(color: foregroundColor)),
+        backgroundColor: backgroundColor,
         duration: duration,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -27,19 +28,26 @@ class AppSnackBar {
     show(
       context: context,
       message: message,
-      backgroundColor: AppColors.success,
+      backgroundColor: AppColors.of(context).success,
+      foregroundColor: Theme.of(context).colorScheme.onTertiary,
     );
   }
 
   static void error(BuildContext context, String message) {
-    show(context: context, message: message, backgroundColor: AppColors.danger);
+    show(
+      context: context,
+      message: message,
+      backgroundColor: AppColors.of(context).danger,
+      foregroundColor: Theme.of(context).colorScheme.onError,
+    );
   }
 
   static void info(BuildContext context, String message) {
     show(
       context: context,
       message: message,
-      backgroundColor: AppColors.primary,
+      backgroundColor: AppColors.of(context).primary,
+      foregroundColor: AppColors.of(context).onPrimary,
     );
   }
 }
@@ -117,8 +125,8 @@ class _LoadingButtonState extends State<LoadingButton> {
                     child: CircularProgressIndicator(
                       value: disableAnimations ? 0.75 : null,
                       strokeWidth: 2,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        AppColors.onPrimary,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppColors.of(context).neutral,
                       ),
                     ),
                   )
@@ -152,17 +160,23 @@ class CategoryChip extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : AppColors.surface,
+          color: selected
+              ? AppColors.of(context).primary
+              : AppColors.of(context).surface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? AppColors.primary : AppColors.border,
+            color: selected
+                ? AppColors.of(context).primary
+                : AppColors.of(context).border,
             width: 1,
           ),
         ),
         child: Text(
           AppColors.categoryLabels[category] ?? category,
           style: TextStyle(
-            color: selected ? AppColors.onPrimary : AppColors.text,
+            color: selected
+                ? AppColors.of(context).onPrimary
+                : AppColors.of(context).text,
             fontWeight: FontWeight.w600,
             fontSize: 13,
           ),
@@ -196,17 +210,23 @@ class FilterChipPill extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : AppColors.surface,
+          color: selected
+              ? AppColors.of(context).primary
+              : AppColors.of(context).surface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? AppColors.primary : AppColors.border,
+            color: selected
+                ? AppColors.of(context).primary
+                : AppColors.of(context).border,
             width: 1,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? AppColors.onPrimary : AppColors.text,
+            color: selected
+                ? AppColors.of(context).onPrimary
+                : AppColors.of(context).text,
             fontWeight: FontWeight.w600,
             fontSize: 13,
           ),
@@ -235,7 +255,7 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final key = status.toString().split('.').last.toLowerCase();
-    final style = _resolve(key);
+    final style = _resolve(key, AppColors.of(context));
     final labels = kind == StatusKind.claim
         ? AppColors.claimStatusLabels
         : AppColors.reportStatusLabels;
@@ -268,32 +288,32 @@ class StatusBadge extends StatelessWidget {
     );
   }
 
-  _BadgeStyle _resolve(String key) {
+  _BadgeStyle _resolve(String key, AppPalette colors) {
     if (kind == StatusKind.claim) {
       switch (key) {
         case 'pending':
-          return const _BadgeStyle(AppColors.warning, AppColors.warningSoft);
+          return _BadgeStyle(colors.warning, colors.warningSoft);
         case 'accepted':
         case 'returned':
-          return const _BadgeStyle(AppColors.success, AppColors.successSoft);
+          return _BadgeStyle(colors.success, colors.successSoft);
         case 'rejected':
-          return const _BadgeStyle(AppColors.danger, AppColors.dangerSoft);
+          return _BadgeStyle(colors.danger, colors.dangerSoft);
         case 'withdrawn':
         default:
-          return const _BadgeStyle(AppColors.neutral, AppColors.neutralSoft);
+          return _BadgeStyle(colors.neutral, colors.neutralSoft);
       }
     }
 
     switch (key) {
       case 'pending':
-        return const _BadgeStyle(AppColors.warning, AppColors.warningSoft);
+        return _BadgeStyle(colors.warning, colors.warningSoft);
       case 'claimed':
-        return const _BadgeStyle(AppColors.primary, AppColors.primarySoft);
+        return _BadgeStyle(colors.primary, colors.primarySoft);
       case 'returned':
-        return const _BadgeStyle(AppColors.success, AppColors.successSoft);
+        return _BadgeStyle(colors.success, colors.successSoft);
       case 'closed':
       default:
-        return const _BadgeStyle(AppColors.neutral, AppColors.neutralSoft);
+        return _BadgeStyle(colors.neutral, colors.neutralSoft);
     }
   }
 
@@ -317,7 +337,9 @@ class ReportTypeLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isLost ? AppColors.warning : AppColors.success;
+    final color = isLost
+        ? AppColors.of(context).warning
+        : AppColors.of(context).success;
     return Text(
       isLost ? 'KEHILANGAN' : 'MENEMUKAN',
       style: TextStyle(
@@ -354,18 +376,14 @@ class InitialsAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.primary, AppColors.accentYellow],
-        ),
+        color: AppColors.of(context).primary,
       ),
       child: Text(
         _initials,
         style: TextStyle(
-          color: AppColors.onPrimary,
+          color: AppColors.of(context).onPrimary,
           fontWeight: FontWeight.w600,
           fontSize: (size * 0.38).clamp(12, 40).toDouble(),
         ),
@@ -433,7 +451,11 @@ class EmptyState extends StatelessWidget {
                   offset: Offset(0, 8 * (1 - pop)),
                   child: Transform.scale(
                     scale: 0.75 + 0.25 * pop,
-                    child: Icon(icon, size: 64, color: AppColors.textSecondary),
+                    child: Icon(
+                      icon,
+                      size: 64,
+                      color: AppColors.of(context).textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -459,7 +481,7 @@ class EmptyState extends StatelessWidget {
                   message!,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: AppColors.textSecondary),
+                      ?.copyWith(color: AppColors.of(context).textSecondary),
                 ),
               ],
             ],
@@ -566,10 +588,10 @@ class _ReportCardState extends State<ReportCard> {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.location_on_outlined,
                             size: 14,
-                            color: AppColors.textSecondary,
+                            color: AppColors.of(context).textSecondary,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
@@ -618,10 +640,10 @@ class _ReportCardState extends State<ReportCard> {
     return Container(
       width: 72,
       height: 72,
-      color: AppColors.bg,
-      child: const Icon(
+      color: AppColors.of(context).bg,
+      child: Icon(
         Icons.image_not_supported_outlined,
-        color: AppColors.textSecondary,
+        color: AppColors.of(context).textSecondary,
       ),
     );
   }

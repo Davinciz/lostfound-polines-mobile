@@ -32,7 +32,7 @@ class NotificationScreen extends StatelessWidget {
             'Pemberitahuan tentang claim, chat, dan update laporan akan tampil '
             'di sini.',
       ),
-      backgroundColor: AppColors.bg,
+      backgroundColor: AppColors.of(context).bg,
     );
   }
 }

@@ -227,7 +227,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         IconButton.filledTonal(
                           tooltip: 'Notifikasi',
                           style: IconButton.styleFrom(
-                            backgroundColor: AppColors.surface,
+                            backgroundColor: AppColors.of(context).surface,
                           ),
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -274,7 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
           : const Duration(milliseconds: 120),
       curve: Curves.easeOutCubic,
       child: Material(
-        color: AppColors.surface,
+        color: AppColors.of(context).surface,
         borderRadius: BorderRadius.circular(999),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
@@ -282,18 +282,22 @@ class _HomeScreenState extends State<HomeScreen> {
           onHighlightChanged: (value) => setState(() {
             _searchPressed = value;
           }),
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Row(
               children: [
-                Icon(Icons.search, size: 20, color: AppColors.textSecondary),
+                Icon(
+                  Icons.search,
+                  size: 20,
+                  color: AppColors.of(context).textSecondary,
+                ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Cari barang...',
                     style: TextStyle(
                       fontSize: 14,
-                      color: AppColors.textSecondary,
+                      color: AppColors.of(context).textSecondary,
                     ),
                   ),
                 ),
@@ -317,12 +321,20 @@ class _HomeScreenState extends State<HomeScreen> {
       'found' => Alignment.centerRight,
       _ => Alignment.centerLeft,
     };
+    final colors = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Material(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(999),
+        color: dark ? colors.surface : colors.primary,
+        borderRadius: dark ? null : BorderRadius.circular(999),
+        shape: dark
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+                side: BorderSide(color: colors.border),
+              )
+            : null,
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: LayoutBuilder(
@@ -394,16 +406,16 @@ class _HomeScreenState extends State<HomeScreen> {
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.warningSoft,
+        color: AppColors.of(context).warningSoft,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.warning),
+        border: Border.all(color: AppColors.of(context).warning),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.warning_amber_rounded,
             size: 18,
-            color: AppColors.warning,
+            color: AppColors.of(context).warning,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -499,7 +511,11 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline, size: 64, color: AppColors.danger),
+            Icon(
+              Icons.error_outline,
+              size: 64,
+              color: AppColors.of(context).danger,
+            ),
             const SizedBox(height: 16),
             Text(
               'Gagal memuat laporan',
@@ -510,7 +526,7 @@ class _HomeScreenState extends State<HomeScreen> {
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.textSecondary),
+                  ?.copyWith(color: AppColors.of(context).textSecondary),
             ),
             const SizedBox(height: 16),
             ElevatedButton(onPressed: _refresh, child: const Text('Coba Lagi')),
@@ -550,7 +566,11 @@ class _FeedTab extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                color: selected ? AppColors.primary : AppColors.onPrimary,
+                color: selected
+                    ? AppColors.onAccent
+                    : Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFFD4D4D4)
+                    : AppColors.onPrimary,
               ),
             ),
           ),

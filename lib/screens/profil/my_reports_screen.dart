@@ -177,10 +177,10 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Laporan Saya'),
-          bottom: const TabBar(
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textSecondary,
-            indicatorColor: AppColors.primary,
+          bottom: TabBar(
+            labelColor: AppColors.of(context).primary,
+            unselectedLabelColor: AppColors.of(context).textSecondary,
+            indicatorColor: AppColors.of(context).primary,
             tabs: [
               Tab(text: 'Semua'),
               Tab(text: 'Aktif'),
@@ -195,8 +195,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return Center(
+        child: CircularProgressIndicator(color: AppColors.of(context).primary),
       );
     }
 
@@ -210,10 +210,10 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
+              Icon(
                 Icons.error_outline,
                 size: 64,
-                color: AppColors.danger,
+                color: AppColors.of(context).danger,
               ),
               const SizedBox(height: 16),
               Text(
@@ -273,10 +273,12 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           itemCount: items.length + (_isLoadingMore ? 1 : 0),
           itemBuilder: (context, index) {
             if (index == items.length) {
-              return const Padding(
+              return Padding(
                 padding: EdgeInsets.all(16),
                 child: Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
+                  child: CircularProgressIndicator(
+                    color: AppColors.of(context).primary,
+                  ),
                 ),
               );
             }

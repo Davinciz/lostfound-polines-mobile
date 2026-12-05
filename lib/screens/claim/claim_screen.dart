@@ -269,7 +269,10 @@ class _ClaimScreenState extends State<ClaimScreen> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
-                Text(_error!, style: const TextStyle(color: AppColors.danger)),
+                Text(
+                  _error!,
+                  style: TextStyle(color: AppColors.of(context).danger),
+                ),
               ],
             ],
           ),
@@ -278,9 +281,11 @@ class _ClaimScreenState extends State<ClaimScreen> {
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(top: BorderSide(color: AppColors.border)),
+          decoration: BoxDecoration(
+            color: AppColors.of(context).surface,
+            border: Border(
+              top: BorderSide(color: AppColors.of(context).border),
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -317,7 +322,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.neutralSoft,
+        color: AppColors.of(context).neutralSoft,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -358,7 +363,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
                   Text(
                     code,
                     style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AppColors.textSecondary),
+                        ?.copyWith(color: AppColors.of(context).textSecondary),
                   ),
                 ],
               ],
@@ -371,10 +376,12 @@ class _ClaimScreenState extends State<ClaimScreen> {
 
   Widget _buildOwnReportSelector(BuildContext context) {
     if (_isLoadingOwn) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
         child: Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+          child: CircularProgressIndicator(
+            color: AppColors.of(context).primary,
+          ),
         ),
       );
     }
@@ -383,7 +390,10 @@ class _ClaimScreenState extends State<ClaimScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_loadError!, style: const TextStyle(color: AppColors.danger)),
+          Text(
+            _loadError!,
+            style: TextStyle(color: AppColors.of(context).danger),
+          ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _loadMyReports,
@@ -461,7 +471,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.check_circle, color: AppColors.success),
+      leading: Icon(Icons.check_circle, color: AppColors.of(context).success),
       title: Text(title),
       subtitle: Text(
         DateFormat('dd MMM yyyy').format(date),
@@ -477,11 +487,11 @@ class _PhotoFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.surface,
-      child: const Center(
+      color: AppColors.of(context).surface,
+      child: Center(
         child: Icon(
           Icons.image_not_supported_outlined,
-          color: AppColors.textSecondary,
+          color: AppColors.of(context).textSecondary,
         ),
       ),
     );

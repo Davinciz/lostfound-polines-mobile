@@ -57,7 +57,7 @@ class QuickReplyChips extends StatelessWidget {
           children: [
             for (var i = 0; i < templates.length; i++) ...[
               if (i > 0) const SizedBox(width: 8),
-              _buildChip(i, disableAnimations),
+              _buildChip(context, i, disableAnimations),
             ],
           ],
         ),
@@ -65,7 +65,7 @@ class QuickReplyChips extends StatelessWidget {
     );
   }
 
-  Widget _buildChip(int index, bool disableAnimations) {
+  Widget _buildChip(BuildContext context, int index, bool disableAnimations) {
     final template = templates[index];
     final delay = Duration(milliseconds: index * 35);
     final duration = delay + const Duration(milliseconds: 220);
@@ -91,17 +91,17 @@ class QuickReplyChips extends StatelessWidget {
       },
       child: ActionChip(
         label: Text(template),
-        labelStyle: const TextStyle(
-          color: AppColors.text,
+        labelStyle: TextStyle(
+          color: AppColors.of(context).text,
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),
         color: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.pressed)
-              ? AppColors.primarySoft
-              : AppColors.surface,
+              ? AppColors.of(context).primarySoft
+              : AppColors.of(context).surface,
         ),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.of(context).border),
         shape: const StadiumBorder(),
         elevation: 0,
         pressElevation: 0,

@@ -202,7 +202,7 @@ class _ClaimActionsState extends State<ClaimActions> {
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.neutralSoft,
+              color: AppColors.of(context).neutralSoft,
               borderRadius: BorderRadius.circular(12),
             ),
             child: AnimatedSwitcher(
@@ -215,12 +215,17 @@ class _ClaimActionsState extends State<ClaimActions> {
         if (pending && receiver) ...[
           const SizedBox(height: 8),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.success),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.of(context).success,
+              foregroundColor: Theme.of(context).colorScheme.onTertiary,
+            ),
             onPressed: _busy ? null : () => _confirm('accept'),
             child: Text(claim.targetsFound ? 'Cocok' : 'Ya, ini barang saya'),
           ),
           OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.of(context).danger,
+            ),
             onPressed: _busy ? null : () => _confirm('reject'),
             child: Text(
               claim.targetsFound ? 'Tidak cocok' : 'Bukan barang saya',
@@ -236,7 +241,9 @@ class _ClaimActionsState extends State<ClaimActions> {
         ],
         if (claimant && (pending || accepted))
           OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.of(context).danger,
+            ),
             onPressed: _busy ? null : () => _confirm('withdraw'),
             child: const Text('Batalkan Claim'),
           ),

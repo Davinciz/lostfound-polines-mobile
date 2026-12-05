@@ -21,10 +21,13 @@ class ChatReportReferenceCard extends StatefulWidget {
 class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
   bool _pressed = false;
 
-  Widget _placeholder() => const ColoredBox(
-    color: AppColors.photoPlaceholder,
+  Widget _placeholder() => ColoredBox(
+    color: AppColors.of(context).photoPlaceholder,
     child: Center(
-      child: Icon(Icons.image_outlined, color: AppColors.textSecondary),
+      child: Icon(
+        Icons.image_outlined,
+        color: AppColors.of(context).textSecondary,
+      ),
     ),
   );
 
@@ -45,7 +48,7 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
           duration: duration,
           curve: Curves.easeOutCubic,
           child: Material(
-            color: AppColors.surface,
+            color: AppColors.of(context).surface,
             borderRadius: BorderRadius.circular(32),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -94,18 +97,18 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
                                 ),
                                 child: Text(
                                   reference.isLost ? 'Hilang' : 'Ditemukan',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.primary,
+                                    color: AppColors.onAccent,
                                   ),
                                 ),
                               ),
                               if (reference.code?.isNotEmpty == true)
                                 Text(
                                   reference.code!,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.textSecondary,
+                                    color: AppColors.of(context).textSecondary,
                                   ),
                                 ),
                             ],
@@ -122,9 +125,9 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
                             reference.location?.trim().isNotEmpty == true
                                 ? reference.location!
                                 : 'Lokasi tidak diketahui',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: AppColors.of(context).textSecondary,
                             ),
                           ),
                         ],
@@ -137,10 +140,10 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
                           offset: Offset(pressed ? 0.15 : 0, 0),
                           duration: duration,
                           curve: Curves.easeOutCubic,
-                          child: const Icon(
+                          child: Icon(
                             Icons.chevron_right,
                             size: 18,
-                            color: AppColors.primary,
+                            color: AppColors.of(context).primary,
                           ),
                         ),
                       ),

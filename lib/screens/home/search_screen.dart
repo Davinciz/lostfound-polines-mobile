@@ -334,8 +334,8 @@ class SearchScreenState extends State<SearchScreen> {
                     icon: Icon(
                       Icons.tune,
                       color: _filter.isEmpty
-                          ? AppColors.text
-                          : AppColors.primary,
+                          ? AppColors.of(context).text
+                          : AppColors.of(context).primary,
                     ),
                   ),
                 ],
@@ -385,8 +385,8 @@ class SearchScreenState extends State<SearchScreen> {
     }
 
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return Center(
+        child: CircularProgressIndicator(color: AppColors.of(context).primary),
       );
     }
 
@@ -517,16 +517,20 @@ class _SheetCategoryChip extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primarySoft : AppColors.surface,
+          color: selected
+              ? AppColors.of(context).primarySoft
+              : AppColors.of(context).surface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? AppColors.accentYellow : AppColors.border,
+            color: selected
+                ? AppColors.accentYellow
+                : AppColors.of(context).border,
           ),
         ),
         child: Text(
           label,
-          style: const TextStyle(
-            color: AppColors.text,
+          style: TextStyle(
+            color: AppColors.of(context).text,
             fontWeight: FontWeight.w600,
             fontSize: 13,
           ),

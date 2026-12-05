@@ -104,19 +104,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final themeController = context.watch<ThemeController>();
     final hasWhatsApp = (user?.whatsapp ?? '').trim().isNotEmpty;
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: AppColors.of(context).bg,
       appBar: AppBar(
-        backgroundColor: AppColors.bg,
+        backgroundColor: AppColors.of(context).bg,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.text),
+          icon: Icon(Icons.arrow_back, color: AppColors.of(context).text),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text(
+        title: Text(
           'Pengaturan',
           style: TextStyle(
-            color: AppColors.text,
+            color: AppColors.of(context).text,
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
@@ -140,21 +140,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _SettingsTile(
                           icon: Icons.palette_outlined,
                           title: 'Tema Aplikasi',
-                          subtitle: 'Menyesuaikan tampilan sistem HP',
+                          subtitle: 'Pilih tampilan aplikasi',
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 _themeLabels[themeController.mode]!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.of(context).textSecondary,
                                 ),
                               ),
                               const SizedBox(width: 4),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
-                                color: AppColors.textSecondary,
+                                color: AppColors.of(context).textSecondary,
                                 size: 20,
                               ),
                             ],
@@ -184,10 +184,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             scale: 0.85,
                             child: Switch(
                               value: _locationPermission,
-                              activeThumbColor: AppColors.surface,
-                              activeTrackColor: AppColors.primary,
-                              inactiveThumbColor: AppColors.surface,
-                              inactiveTrackColor: AppColors.disabled,
                               onChanged: (val) {
                                 setState(() {
                                   _locationPermission = val;
@@ -200,11 +196,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                         ),
-                        const Divider(
+                        Divider(
                           height: 1,
                           indent: 64,
                           endIndent: 16,
-                          color: AppColors.border,
+                          color: AppColors.of(context).border,
                         ),
                         _SettingsTile(
                           icon: Icons.chat_bubble_outline_rounded,
@@ -214,10 +210,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             scale: 0.85,
                             child: Switch(
                               value: _waVisible,
-                              activeThumbColor: AppColors.surface,
-                              activeTrackColor: AppColors.primary,
-                              inactiveThumbColor: AppColors.surface,
-                              inactiveTrackColor: AppColors.disabled,
                               onChanged: _isSavingWa || !hasWhatsApp
                                   ? null
                                   : _setWaVisible,
@@ -242,9 +234,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _SettingsTile(
                           icon: Icons.article_outlined,
                           title: 'Kebijakan Privasi',
-                          trailing: const Icon(
+                          trailing: Icon(
                             Icons.chevron_right_rounded,
-                            color: AppColors.textSecondary,
+                            color: AppColors.of(context).textSecondary,
                             size: 20,
                           ),
                           onTap: () => Navigator.of(context).push(
@@ -256,18 +248,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                         ),
-                        const Divider(
+                        Divider(
                           height: 1,
                           indent: 64,
                           endIndent: 16,
-                          color: AppColors.border,
+                          color: AppColors.of(context).border,
                         ),
                         _SettingsTile(
                           icon: Icons.description_outlined,
                           title: 'Syarat & Ketentuan',
-                          trailing: const Icon(
+                          trailing: Icon(
                             Icons.chevron_right_rounded,
-                            color: AppColors.textSecondary,
+                            color: AppColors.of(context).textSecondary,
                             size: 20,
                           ),
                           onTap: () => Navigator.of(context).push(
@@ -279,13 +271,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                         ),
-                        const Divider(
+                        Divider(
                           height: 1,
                           indent: 64,
                           endIndent: 16,
-                          color: AppColors.border,
+                          color: AppColors.of(context).border,
                         ),
-                        const _SettingsTile(
+                        _SettingsTile(
                           icon: Icons.info_outline_rounded,
                           title: 'Versi Aplikasi',
                           trailing: Text(
@@ -293,7 +285,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary,
+                              color: AppColors.of(context).textSecondary,
                             ),
                           ),
                         ),
@@ -320,10 +312,10 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.only(left: 4),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: AppColors.textSecondary,
+          color: AppColors.of(context).textSecondary,
           letterSpacing: 0.5,
         ),
       ),
@@ -339,9 +331,9 @@ class _CardContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.of(context).surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.of(context).border),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
@@ -391,18 +383,18 @@ class _SettingsTileState extends State<_SettingsTile> {
       leading: Container(
         width: 38,
         height: 38,
-        decoration: const BoxDecoration(
-          color: AppColors.bg,
+        decoration: BoxDecoration(
+          color: AppColors.of(context).bg,
           shape: BoxShape.circle,
         ),
-        child: Icon(widget.icon, size: 19, color: AppColors.text),
+        child: Icon(widget.icon, size: 19, color: AppColors.of(context).text),
       ),
       title: Text(
         widget.title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.bold,
-          color: AppColors.text,
+          color: AppColors.of(context).text,
         ),
       ),
       subtitle: widget.subtitle != null
@@ -410,9 +402,9 @@ class _SettingsTileState extends State<_SettingsTile> {
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 widget.subtitle!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: AppColors.textSecondary,
+                  color: AppColors.of(context).textSecondary,
                   height: 1.3,
                 ),
               ),

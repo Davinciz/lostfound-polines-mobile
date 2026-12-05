@@ -8,7 +8,9 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SvgPicture.asset(
-    'assets/images/logo/lostfound-wordmark.svg',
+    Theme.of(context).brightness == Brightness.dark
+        ? 'assets/images/logo/lostfound-wordmark-dark.svg'
+        : 'assets/images/logo/lostfound-wordmark.svg',
     width: width,
     height: width * 65.5 / 326,
     fit: BoxFit.contain,

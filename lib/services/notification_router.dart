@@ -176,7 +176,7 @@ class NotificationRouter {
         right: 12,
         child: SafeArea(
           child: Material(
-            color: AppColors.surface,
+            color: AppColors.of(context).surface,
             shadowColor: AppColors.scrim,
             elevation: 8,
             borderRadius: BorderRadius.circular(12),
@@ -190,9 +190,9 @@ class NotificationRouter {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.notifications_outlined,
-                      color: AppColors.primary,
+                      color: AppColors.of(context).primary,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -204,8 +204,8 @@ class NotificationRouter {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.text,
+                            style: TextStyle(
+                              color: AppColors.of(context).text,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -213,8 +213,8 @@ class NotificationRouter {
                             body,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            style: TextStyle(
+                              color: AppColors.of(context).textSecondary,
                             ),
                           ),
                         ],

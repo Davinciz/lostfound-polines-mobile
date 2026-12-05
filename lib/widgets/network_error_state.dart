@@ -16,19 +16,21 @@ class NetworkErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = Text(
       'Tidak ada koneksi internet',
-      style: Theme.of(context).textTheme.titleMedium
-          ?.copyWith(color: AppColors.text, fontWeight: FontWeight.w600),
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        color: AppColors.of(context).text,
+        fontWeight: FontWeight.w600,
+      ),
     );
     final message = Text(
       'Periksa jaringanmu lalu coba lagi.',
       style: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(color: AppColors.textSecondary),
+          ?.copyWith(color: AppColors.of(context).textSecondary),
     );
     final retryButton = FilledButton(
       onPressed: onRetry,
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.accentYellow,
-        foregroundColor: AppColors.primary,
+        foregroundColor: AppColors.onAccent,
       ),
       child: const Text('Coba Lagi'),
     );
@@ -37,13 +39,13 @@ class NetworkErrorState extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.primarySoft,
+          color: AppColors.of(context).primarySoft,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.accentYellow),
         ),
         child: Row(
           children: [
-            const Icon(Icons.wifi_off, color: AppColors.primary),
+            Icon(Icons.wifi_off, color: AppColors.of(context).primary),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -66,13 +68,13 @@ class NetworkErrorState extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: AppColors.primarySoft,
+              decoration: BoxDecoration(
+                color: AppColors.of(context).primarySoft,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.wifi_off,
-                color: AppColors.primary,
+                color: AppColors.of(context).primary,
                 size: 36,
               ),
             ),

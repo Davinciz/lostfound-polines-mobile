@@ -172,7 +172,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.neutralSoft,
+                color: AppColors.of(context).neutralSoft,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -208,7 +208,9 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                           Text(
                             code,
                             style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppColors.textSecondary),
+                                ?.copyWith(
+                                  color: AppColors.of(context).textSecondary,
+                                ),
                           ),
                         ],
                       ],
@@ -240,7 +242,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                   Text(
                     claim.reason,
                     style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: AppColors.textSecondary),
+                        ?.copyWith(color: AppColors.of(context).textSecondary),
                   ),
                 ],
               ],
@@ -251,7 +253,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.dangerSoft,
+                color: AppColors.of(context).dangerSoft,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
@@ -260,7 +262,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                   Text(
                     'Catatan admin',
                     style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(color: AppColors.danger),
+                        ?.copyWith(color: AppColors.of(context).danger),
                   ),
                   const SizedBox(height: 4),
                   Text(claim.adminNote!),
@@ -329,11 +331,12 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                               errorBuilder: (context, error, stackTrace) =>
                                   Container(
                                     height: 200,
-                                    color: AppColors.neutralSoft,
-                                    child: const Center(
+                                    color: AppColors.of(context).neutralSoft,
+                                    child: Center(
                                       child: Icon(
                                         Icons.image_not_supported_outlined,
-                                        color: AppColors.textSecondary,
+                                        color: AppColors.of(context)
+                                            .textSecondary,
                                       ),
                                     ),
                                   ),
@@ -345,7 +348,9 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                           '${DateFormat('dd MMM yyyy, HH:mm').format(claim.transferredAt!)}'
                           '${claim.transferredBy?.name != null ? ' · Oleh: ${claim.transferredBy!.name}' : ''}',
                           style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textSecondary),
+                              ?.copyWith(
+                                color: AppColors.of(context).textSecondary,
+                              ),
                         ),
                       ],
                     ),
@@ -384,11 +389,11 @@ class _PhotoFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.surface,
-      child: const Center(
+      color: AppColors.of(context).surface,
+      child: Center(
         child: Icon(
           Icons.image_not_supported_outlined,
-          color: AppColors.textSecondary,
+          color: AppColors.of(context).textSecondary,
         ),
       ),
     );

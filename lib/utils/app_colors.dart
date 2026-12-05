@@ -6,14 +6,20 @@ import 'package:flutter/material.dart';
 /// baru supaya tidak ada pemakaian yang putus; pemakaian baru sebaiknya memakai
 /// nama token di bawah.
 class AppColors {
-  static AppPalette of(BuildContext context) =>
-      Theme.of(context).extension<AppPalette>() ?? AppPalette.light;
+  static AppPalette of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<AppPalette>() ??
+        (theme.brightness == Brightness.dark
+            ? AppPalette.dark
+            : AppPalette.light);
+  }
 
   // Brand / aksi utama
   static const Color primary = Color(0xFF111111); // hitam
   static const Color primaryDark = Color(0xFF000000);
   static const Color primarySoft = Color(0xFFFFF3B0);
   static const Color accentYellow = Color(0xFFF5C400);
+  static const Color onAccent = primary;
 
   static const Color navInactive = Color(0xFF64748B);
   static const Color photoPlaceholder = Color(0xFFE8ECF1);

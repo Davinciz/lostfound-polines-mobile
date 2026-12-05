@@ -182,14 +182,14 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
               ? 'Di mana barang ini hilang?'
               : 'Di mana barang ini ditemukan?',
           style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: AppColors.textSecondary),
+              ?.copyWith(color: AppColors.of(context).textSecondary),
         ),
         const SizedBox(height: 16),
         Container(
           height: 300,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.of(context).border),
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -216,9 +216,9 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                           height: 40,
                           child: GestureDetector(
                             onTap: () => _onBuildingMarkerTap(building),
-                            child: const Icon(
+                            child: Icon(
                               Icons.apartment,
-                              color: AppColors.primary,
+                              color: AppColors.of(context).primary,
                               size: 32,
                             ),
                           ),
@@ -246,9 +246,9 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                                 child: child,
                               ),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.location_on,
-                              color: AppColors.danger,
+                              color: AppColors.of(context).danger,
                               size: 40,
                             ),
                           ),
@@ -270,10 +270,10 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                 right: 8,
                 child: FloatingActionButton.small(
                   onPressed: _moveToCurrentLocation,
-                  backgroundColor: AppColors.surface,
-                  child: const Icon(
+                  backgroundColor: AppColors.of(context).surface,
+                  child: Icon(
                     Icons.my_location,
-                    color: AppColors.primary,
+                    color: AppColors.of(context).primary,
                   ),
                 ),
               ),
@@ -293,15 +293,17 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.neutralSoft,
+                          color: AppColors.of(context).neutralSoft,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(
+                            color: AppColors.of(context).border,
+                          ),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Tidak ada gedung dalam 75 m',
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppColors.of(context).textSecondary,
                           ),
                         ),
                       )
@@ -312,7 +314,9 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                           Text(
                             'Gedung terdekat:',
                             style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppColors.textSecondary),
+                                ?.copyWith(
+                                  color: AppColors.of(context).textSecondary,
+                                ),
                           ),
                           const SizedBox(height: 8),
                           ..._suggestions.asMap().entries.map((entry) {
@@ -334,13 +338,13 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       color: isSelected
-                                          ? AppColors.primarySoft
-                                          : AppColors.surface,
+                                          ? AppColors.of(context).primarySoft
+                                          : AppColors.of(context).surface,
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: isSelected
-                                            ? AppColors.primary
-                                            : AppColors.border,
+                                            ? AppColors.of(context).primary
+                                            : AppColors.of(context).border,
                                       ),
                                     ),
                                     child: Row(
@@ -350,8 +354,9 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                                               ? Icons.check_circle
                                               : Icons.location_on_outlined,
                                           color: isSelected
-                                              ? AppColors.primary
-                                              : AppColors.textSecondary,
+                                              ? AppColors.of(context).primary
+                                              : AppColors.of(context)
+                                                    .textSecondary,
                                           size: 20,
                                         ),
                                         const SizedBox(width: 8),
@@ -412,24 +417,26 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.dangerSoft,
+                          color: AppColors.of(context).dangerSoft,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.danger),
+                          border: Border.all(
+                            color: AppColors.of(context).danger,
+                          ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.error_outline,
-                              color: AppColors.danger,
+                              color: AppColors.of(context).danger,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 validationError,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.danger,
+                                  color: AppColors.of(context).danger,
                                 ),
                               ),
                             ),
@@ -454,15 +461,17 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.warningSoft,
+                          color: AppColors.of(context).warningSoft,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.warning),
+                          border: Border.all(
+                            color: AppColors.of(context).warning,
+                          ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.warning,
-                              color: AppColors.warning,
+                              color: AppColors.of(context).warning,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
