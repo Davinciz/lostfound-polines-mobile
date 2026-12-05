@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/main.dart';
@@ -34,6 +35,34 @@ void _expectTextContrast(Color foreground, Color background, String pair) {
   );
 }
 
+Future<void> _expectDarkWordmarkTransparency(ui.Picture picture) async {
+  const width = 2150;
+  const height = 432;
+  final palette = AppTheme.darkTheme.extension<AppPalette>()!;
+  for (final (background, expected) in [
+    (palette.bg, 0x0A0A0AFF),
+    (palette.surface, 0x141414FF),
+  ]) {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawColor(background, BlendMode.src)
+      ..drawPicture(picture);
+    final composite = recorder.endRecording();
+    addTearDown(composite.dispose);
+    final image = await composite.toImage(width, height);
+    addTearDown(image.dispose);
+    final pixels = (await image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    ))!;
+    int rgbaAt(int x, int y) => pixels.getUint32(4 * (y * width + x));
+
+    // Raster coordinates use the viewBox origin (0, 68) as their top left.
+    expect(rgbaAt(4, 4), expected, reason: 'background shows through the logo');
+    expect(rgbaAt(145, 120), 0xFFFFFFFF, reason: 'white L stem');
+    expect(rgbaAt(94, 382), 0xF5C400FF, reason: 'yellow ornament endpoint');
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -59,8 +88,23 @@ void main() {
             'assets/images/logo/$assetName',
           ),
         );
-        final picture = await vg.loadPicture(loader, tester.element(svg));
-        picture.picture.dispose();
+        final context = tester.element(svg);
+        final picture = await vg.loadPicture(loader, context);
+        addTearDown(picture.picture.dispose);
+        if (theme.brightness == Brightness.dark) {
+          await _expectDarkWordmarkTransparency(picture.picture);
+          final asset = loader as SvgAssetLoader;
+          final bundle = asset.assetBundle ?? DefaultAssetBundle.of(context);
+          final source = await bundle.loadString(asset.assetName);
+          expect(
+            source,
+            isNot(
+              contains(
+                '<rect x="0" y="68" width="2150" height="432" fill="#111111"/>',
+              ),
+            ),
+          );
+        }
       });
       await tester.pumpAndSettle();
 
