@@ -100,6 +100,33 @@ void main() {
     }
   });
 
+  testWidgets('photo carousel updates the active page indicator', (
+    tester,
+  ) async {
+    await _pumpDetail(
+      tester,
+      brightness: Brightness.light,
+      photoUrls: const [
+        'https://example.test/first.jpg',
+        'https://example.test/second.jpg',
+      ],
+    );
+
+    final indicators = find.descendant(
+      of: find.byType(Stack).first,
+      matching: find.byType(AnimatedContainer),
+    );
+    List<double> widths() => tester
+        .widgetList<AnimatedContainer>(indicators)
+        .map((indicator) => indicator.constraints!.maxWidth)
+        .toList();
+
+    expect(widths(), [18, 6]);
+    await tester.drag(find.byType(PageView), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(widths(), [6, 18]);
+  });
+
   testWidgets('owner and non-pending report keep their expected actions', (
     tester,
   ) async {
@@ -134,6 +161,7 @@ Future<void> _pumpDetail(
   String status = 'pending',
   double latitude = 0,
   double longitude = 0,
+  List<String> photoUrls = const ['https://example.test/item.jpg'],
 }) async {
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1;
@@ -176,7 +204,7 @@ Future<void> _pumpDetail(
             description: report.description,
             category: report.category,
             eventDate: report.foundDate,
-            photoUrls: const ['https://example.test/item.jpg'],
+            photoUrls: photoUrls,
             status: status,
             reporterId: reporterId,
             latitude: latitude,
