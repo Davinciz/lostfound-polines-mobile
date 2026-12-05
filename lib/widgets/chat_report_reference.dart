@@ -92,14 +92,18 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.accentYellow,
+                                  color: AppColors.of(
+                                    context,
+                                  ).reportKindBackground(reference.isLost),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
                                   reference.isLost ? 'Hilang' : 'Ditemukan',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.onAccent,
+                                    color: AppColors.of(
+                                      context,
+                                    ).reportKind(reference.isLost),
                                   ),
                                 ),
                               ),

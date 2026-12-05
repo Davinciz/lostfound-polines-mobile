@@ -148,6 +148,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   Color get labelLost => warning;
 
+  Color reportKind(bool isLost) => isLost ? labelLost : success;
+
+  Color reportKindBackground(bool isLost) => isLost ? warningSoft : successSoft;
+
   static const light = AppPalette(
     bg: AppColors.bg,
     surface: AppColors.surface,

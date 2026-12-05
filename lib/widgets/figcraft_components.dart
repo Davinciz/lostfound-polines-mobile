@@ -74,7 +74,7 @@ class ReportKindBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
     decoration: BoxDecoration(
-      color: AppColors.accentYellow,
+      color: AppColors.of(context).reportKindBackground(isLost),
       borderRadius: BorderRadius.circular(999),
     ),
     child: Text(
@@ -82,7 +82,7 @@ class ReportKindBadge extends StatelessWidget {
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: AppColors.onAccent,
+        color: AppColors.of(context).reportKind(isLost),
       ),
     ),
   );
@@ -190,9 +190,7 @@ class _FeedReportCardState extends State<FeedReportCard> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: widget.isLost
-                        ? AppColors.of(context).labelLost
-                        : AppColors.of(context).primary,
+                    color: AppColors.of(context).reportKind(widget.isLost),
                   ),
                 ),
                 const SizedBox(height: 6),

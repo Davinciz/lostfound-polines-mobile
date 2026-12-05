@@ -337,9 +337,7 @@ class ReportTypeLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isLost
-        ? AppColors.of(context).warning
-        : AppColors.of(context).success;
+    final color = AppColors.of(context).reportKind(isLost);
     return Text(
       isLost ? 'KEHILANGAN' : 'MENEMUKAN',
       style: TextStyle(

@@ -322,7 +322,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.of(context).neutralSoft,
+        color: AppColors.of(context).surface,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -349,7 +349,9 @@ class _ClaimScreenState extends State<ClaimScreen> {
               children: [
                 Text(
                   isFound ? 'Barang ditemukan' : 'Barang hilang',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.of(context).reportKind(!isFound),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
