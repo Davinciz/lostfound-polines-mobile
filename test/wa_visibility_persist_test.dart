@@ -13,6 +13,7 @@ import 'package:campus_lostfound_mobile/models/user.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/profil/edit_profile_screen.dart';
 import 'package:campus_lostfound_mobile/screens/profil/settings_screen.dart';
+import 'package:campus_lostfound_mobile/services/theme_controller.dart';
 
 const _storageChannel = MethodChannel(
   'plugins.it_nomads.com/flutter_secure_storage',
@@ -211,6 +212,7 @@ Future<void> _seedUser(User user) async {
 Widget _host(Widget screen, ApiClient apiClient, AuthProvider auth) {
   return MultiProvider(
     providers: [
+      ChangeNotifierProvider(create: (_) => ThemeController()),
       Provider<ApiClient>.value(value: apiClient),
       ChangeNotifierProvider<AuthProvider>.value(value: auth),
     ],

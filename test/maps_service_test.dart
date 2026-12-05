@@ -4,6 +4,7 @@ import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_detail_screen.dart';
 import 'package:campus_lostfound_mobile/services/maps_service.dart';
 import 'package:campus_lostfound_mobile/utils/app_colors.dart';
+import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -63,11 +64,28 @@ void main() {
         lessThan(tester.getTopLeft(buttonLabel).dy),
       );
 
-      final button = tester.widget<ElevatedButton>(
-        find.ancestor(of: buttonLabel, matching: find.byType(ElevatedButton)),
+      final button = find.ancestor(
+        of: buttonLabel,
+        matching: find.byType(ElevatedButton),
       );
-      expect(button.style?.backgroundColor?.resolve({}), AppColors.primary);
-      expect(button.style?.minimumSize?.resolve({})?.height, 40);
+      final material = tester.widget<Material>(
+        find.descendant(of: button, matching: find.byType(Material)),
+      );
+      expect(material.color, AppColors.primary);
+      expect(material.textStyle?.color, AppColors.onPrimary);
+      expect(
+        (material.shape! as RoundedRectangleBorder).borderRadius,
+        BorderRadius.circular(12),
+      );
+      expect(
+        tester
+            .widget<ElevatedButton>(button)
+            .style
+            ?.minimumSize
+            ?.resolve({})
+            ?.height,
+        40,
+      );
     });
 
     testWidgets('hides the button when coordinates are unavailable', (
@@ -99,6 +117,7 @@ Future<void> _pumpReportDetail(
         ChangeNotifierProvider<AuthProvider>.value(value: auth),
       ],
       child: MaterialApp(
+        theme: AppTheme.lightTheme,
         home: ReportDetailView(
           data: ReportDetailData(
             isLost: true,

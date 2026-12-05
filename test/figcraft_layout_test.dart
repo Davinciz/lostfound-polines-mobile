@@ -27,6 +27,7 @@ import 'package:campus_lostfound_mobile/screens/profil/edit_profile_screen.dart'
 import 'package:campus_lostfound_mobile/screens/profil/info_screens.dart';
 import 'package:campus_lostfound_mobile/screens/profil/profil_screen.dart';
 import 'package:campus_lostfound_mobile/screens/profil/settings_screen.dart';
+import 'package:campus_lostfound_mobile/services/theme_controller.dart';
 import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/utils/widgets.dart';
@@ -65,6 +66,7 @@ void main() {
     User? user,
     bool disableAnimations = false,
     bool settle = true,
+    ThemeMode themeMode = ThemeMode.light,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -73,6 +75,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider(create: (_) => ThemeController()),
           Provider<ApiClient>(create: (_) => apiClient ?? ApiClient()),
           ChangeNotifierProvider(
             create: (_) {
@@ -84,6 +87,8 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme.copyWith(platform: platform),
+          darkTheme: AppTheme.darkTheme.copyWith(platform: platform),
+          themeMode: themeMode,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(scale),
@@ -862,12 +867,13 @@ void main() {
     }
   }
 
-  for (final (size, scale) in [
-    (const Size(390, 844), 1.0),
-    (const Size(390, 844), 1.6),
-    (const Size(320, 640), 1.6),
+  for (final (size, scale, themeMode) in [
+    (const Size(390, 844), 1.0, ThemeMode.light),
+    (const Size(390, 844), 1.6, ThemeMode.light),
+    (const Size(320, 640), 1.6, ThemeMode.light),
+    (const Size(390, 844), 1.0, ThemeMode.dark),
   ]) {
-    testWidgets('Home filter and standard card grid at $size / $scale', (
+    testWidgets('Home filter and card grid $size / $scale / $themeMode', (
       tester,
     ) async {
       Map<String, dynamic> report(
@@ -914,12 +920,18 @@ void main() {
         size,
         scale: scale,
         apiClient: api,
+        themeMode: themeMode,
       );
 
+      final dark = themeMode == ThemeMode.dark;
+      final surfaceColor = dark ? const Color(0xFF141414) : AppColors.surface;
       final capsule = find.ancestor(
         of: find.widgetWithText(InkWell, 'Terbaru'),
         matching: find.byWidgetPredicate(
-          (widget) => widget is Material && widget.color == AppColors.primary,
+          (widget) =>
+              widget is Material &&
+              widget.color == (dark ? surfaceColor : AppColors.primary) &&
+              (widget.borderRadius != null || widget.shape != null),
         ),
       );
       Finder tabFor(String label) => find.descendant(
@@ -927,16 +939,20 @@ void main() {
         matching: find.widgetWithText(InkWell, label),
       );
       expect(capsule, findsOneWidget);
-      expect(
-        tester.widget<Material>(capsule).borderRadius,
-        BorderRadius.circular(999),
-      );
+      final capsuleMaterial = tester.widget<Material>(capsule);
+      if (dark) {
+        final shape = capsuleMaterial.shape! as RoundedRectangleBorder;
+        expect(shape.borderRadius, BorderRadius.circular(999));
+        expect(shape.side.color, const Color(0xFF262626));
+      } else {
+        expect(capsuleMaterial.borderRadius, BorderRadius.circular(999));
+      }
 
       final tabsRect = tester.getRect(capsule);
       final searchBar = find.ancestor(
         of: find.text('Cari barang...'),
         matching: find.byWidgetPredicate(
-          (widget) => widget is Material && widget.color == AppColors.surface,
+          (widget) => widget is Material && widget.color == surfaceColor,
         ),
       );
       final searchRect = tester.getRect(searchBar);
@@ -983,7 +999,8 @@ void main() {
         final tab = tabFor(label);
         final text = find.descendant(of: tab, matching: find.text(label));
         final style = tester.widget<Text>(text).style!;
-        expect(style.color, selected ? AppColors.primary : AppColors.onPrimary);
+        final inactiveColor = dark ? const Color(0xFFD4D4D4) : AppColors.onPrimary;
+        expect(style.color, selected ? const Color(0xFF111111) : inactiveColor);
         expect(style.fontWeight, selected ? FontWeight.bold : FontWeight.w500);
         final target = tester.getRect(tab);
         expect(
@@ -1019,7 +1036,8 @@ void main() {
       expectTab('Ditemukan', selected: false);
       expect(tester.takeException(), isNull);
 
-      if ((size.width == 320 || scale == 1) &&
+      if (!dark &&
+          (size.width == 320 || scale == 1) &&
           const bool.fromEnvironment('UI_SCREENSHOTS')) {
         await expectLater(
           find.byKey(const ValueKey('capture')),
@@ -1062,7 +1080,7 @@ void main() {
           of: cards.at(index),
           matching: find.byType(Material),
         );
-        expect(tester.widget<Material>(surface).color, AppColors.surface);
+        expect(tester.widget<Material>(surface).color, surfaceColor);
       }
       final secondRow = tester.widget<Reveal>(
         find.byKey(const ValueKey('feed-all-1')),
