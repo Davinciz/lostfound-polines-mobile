@@ -64,6 +64,42 @@ void main() {
     expect(find.byType(ClaimScreen), findsOneWidget);
   });
 
+  testWidgets('Maps, chat and claim actions use 12 dp corners', (tester) async {
+    await _pumpDetail(
+      tester,
+      brightness: Brightness.light,
+      latitude: -6.9,
+      longitude: 110.4,
+    );
+
+    final mapsLabel = find.text('Buka di Google Maps');
+    await tester.ensureVisible(mapsLabel);
+    final mapsButton = tester.widget<ElevatedButton>(
+      find.ancestor(of: mapsLabel, matching: find.byType(ElevatedButton)),
+    );
+    final chatButton = tester.widget<OutlinedButton>(
+      find.ancestor(
+        of: find.byTooltip('Chat'),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    final claimButton = tester.widget<ElevatedButton>(
+      find.ancestor(
+        of: find.text('Ajukan Claim'),
+        matching: find.byType(ElevatedButton),
+      ),
+    );
+
+    for (final style in [
+      mapsButton.style,
+      chatButton.style,
+      claimButton.style,
+    ]) {
+      final shape = style!.shape!.resolve({}) as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(AppTheme.buttonRadius));
+    }
+  });
+
   testWidgets('owner and non-pending report keep their expected actions', (
     tester,
   ) async {
@@ -96,6 +132,8 @@ Future<void> _pumpDetail(
   required Brightness brightness,
   String reporterId = 'reporter',
   String status = 'pending',
+  double latitude = 0,
+  double longitude = 0,
 }) async {
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1;
@@ -114,8 +152,8 @@ Future<void> _pumpDetail(
     description: 'Deskripsi laporan',
     category: 'lainnya',
     foundDate: DateTime(2026, 12, 3),
-    latitude: 0,
-    longitude: 0,
+    latitude: latitude,
+    longitude: longitude,
     photoUrls: const [],
     status: FoundStatus.fromJson(status),
     createdAt: DateTime(2026, 12, 3),
@@ -141,8 +179,8 @@ Future<void> _pumpDetail(
             photoUrls: const ['https://example.test/item.jpg'],
             status: status,
             reporterId: reporterId,
-            latitude: 0,
-            longitude: 0,
+            latitude: latitude,
+            longitude: longitude,
           ),
           foundReport: report,
         ),
