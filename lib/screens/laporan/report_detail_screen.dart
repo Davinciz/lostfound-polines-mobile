@@ -194,28 +194,39 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     final canClaimFound = !data.isLost && !_isOwner && data.status == 'pending';
     final canClaimLost = data.isLost && !_isOwner && data.status == 'pending';
 
+    final colors = AppColors.of(context);
+
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Detail Laporan'),
+        leading: IconButton(
+          tooltip: 'Kembali',
+          onPressed: () => Navigator.of(context).pop(),
+          style: IconButton.styleFrom(
+            foregroundColor: colors.text,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+            ),
+          ),
+          icon: const Icon(Icons.arrow_back),
+        ),
+        flexibleSpace: DecoratedBox(
+          key: const ValueKey('report-detail-header-surface'),
+          decoration:
+              AppTheme.surfaceDecoration(
+                context,
+                borderRadius: BorderRadius.zero,
+              ).copyWith(
+                border: Border(bottom: BorderSide(color: colors.border)),
+              ),
+        ),
+      ),
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 306,
-            backgroundColor: AppColors.of(context).bg,
-            leadingWidth: 80,
-            leading: Padding(
-              padding: const EdgeInsets.only(left: 24, top: 6, bottom: 6),
-              child: IconButton.filled(
-                tooltip: 'Kembali',
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.of(context).surface,
-                  foregroundColor: AppColors.of(context).primary,
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.arrow_back),
-              ),
-            ),
-            flexibleSpace: FlexibleSpaceBar(
-              background: ClipRRect(
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 306,
+              child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(
                   bottom: Radius.circular(36),
                 ),
