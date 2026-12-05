@@ -463,7 +463,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           itemBuilder: (context, i) {
             final photo = Image.network(
               photos[i],
-              fit: BoxFit.cover,
+              fit: BoxFit.contain,
               frameBuilder: fadeInReportPhoto,
               errorBuilder: (_, _, _) => _galleryPlaceholder(),
             );
@@ -568,46 +568,73 @@ class _ReportDetailViewState extends State<ReportDetailView> {
 
   Widget _buildBottomBar(bool canClaimFound, bool canClaimLost) {
     final canClaim = data.isLost ? canClaimLost : canClaimFound;
+    final colors = AppColors.of(context);
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: OutlinedButton(
-                    onPressed: _openChat,
-                    style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-                    child: const Tooltip(
-                      message: 'Chat',
-                      child: Icon(Icons.chat_bubble_outline, size: 22),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: canClaim
-                        ? (data.isLost ? _openClaimForLost : _openClaimForFound)
-                        : null,
-                    child: Text(
-                      canClaim
-                          ? (data.isLost
-                                ? 'Aku Menemukan Barang Ini'
-                                : 'Ajukan Claim')
-                          : 'Status: ${AppColors.reportStatusLabels[data.status] ?? data.status}',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+      child: DecoratedBox(
+        key: const ValueKey('report-detail-bottom-bar-surface'),
+        decoration:
+            AppTheme.surfaceDecoration(
+              context,
+              borderRadius: BorderRadius.zero,
+            ).copyWith(
+              border: Border(top: BorderSide(color: colors.border)),
+              boxShadow: [
+                BoxShadow(
+                  color: colors.text.withValues(alpha: 0.12),
+                  offset: const Offset(0, -4),
+                  blurRadius: 12,
                 ),
               ],
             ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: 56,
+                    height: 56,
+                    child: OutlinedButton(
+                      onPressed: _openChat,
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.buttonRadius,
+                          ),
+                        ),
+                      ),
+                      child: const Tooltip(
+                        message: 'Chat',
+                        child: Icon(Icons.chat_bubble_outline, size: 22),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: canClaim
+                          ? (data.isLost
+                                ? _openClaimForLost
+                                : _openClaimForFound)
+                          : null,
+                      child: Text(
+                        canClaim
+                            ? (data.isLost
+                                  ? 'Aku Menemukan Barang Ini'
+                                  : 'Ajukan Claim')
+                            : 'Status: ${AppColors.reportStatusLabels[data.status] ?? data.status}',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
