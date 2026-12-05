@@ -391,6 +391,9 @@ class _ReportDetailViewState extends State<ReportDetailView> {
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(0, 40),
               padding: const EdgeInsets.symmetric(vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+              ),
             ),
           ),
         ),
@@ -621,6 +624,13 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                                 ? _openClaimForLost
                                 : _openClaimForFound)
                           : null,
+                      style: ElevatedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.buttonRadius,
+                          ),
+                        ),
+                      ),
                       child: Text(
                         canClaim
                             ? (data.isLost
