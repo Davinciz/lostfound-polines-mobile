@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../services/theme_controller.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
@@ -21,6 +22,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _waVisible;
   bool _locationPermission = true;
   bool _isSavingWa = false;
+
+  static const _themeLabels = {
+    ThemeMode.system: 'Sistem',
+    ThemeMode.light: 'Terang',
+    ThemeMode.dark: 'Gelap',
+  };
+
+  Future<void> _chooseTheme(ThemeController controller) async {
+    final selected = await showDialog<ThemeMode>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Tema Aplikasi'),
+        children: [
+          RadioGroup<ThemeMode>(
+            groupValue: controller.mode,
+            onChanged: (mode) => Navigator.of(dialogContext).pop(mode),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final entry in _themeLabels.entries)
+                  RadioListTile<ThemeMode>(
+                    value: entry.key,
+                    title: Text(entry.value),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (mounted && selected != null) await controller.setMode(selected);
+  }
 
   @override
   void initState() {
@@ -68,6 +101,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
+    final themeController = context.watch<ThemeController>();
     final hasWhatsApp = (user?.whatsapp ?? '').trim().isNotEmpty;
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -109,26 +143,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           subtitle: 'Menyesuaikan tampilan sistem HP',
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
-                            children: const [
+                            children: [
                               Text(
-                                'Sistem',
-                                style: TextStyle(
+                                _themeLabels[themeController.mode]!,
+                                style: const TextStyle(
                                   fontSize: 14,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
-                              SizedBox(width: 4),
-                              Icon(
+                              const SizedBox(width: 4),
+                              const Icon(
                                 Icons.chevron_right_rounded,
                                 color: AppColors.textSecondary,
                                 size: 20,
                               ),
                             ],
                           ),
-                          onTap: () => AppSnackBar.info(
-                            context,
-                            'Aplikasi saat ini menggunakan tema Light Mode.',
-                          ),
+                          onTap: () => _chooseTheme(themeController),
                         ),
                       ],
                     ),

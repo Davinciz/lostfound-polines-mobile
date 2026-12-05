@@ -12,6 +12,7 @@ import 'screens/auth/auth_screen.dart';
 import 'services/chat_service.dart';
 import 'services/fcm_service.dart';
 import 'services/notification_router.dart';
+import 'services/theme_controller.dart';
 import 'services/unread_badge_notifier.dart';
 import 'utils/app_theme.dart';
 import 'screens/auth/intro_screen.dart';
@@ -23,12 +24,11 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 UnreadBadgeNotifier createUnreadBadgeNotifier(
   ApiClient apiClient,
   AuthProvider authProvider,
-) =>
-    UnreadBadgeNotifier(
-      loadConversations: () => apiClient.getConversations(archived: false),
-      isSessionActive: () =>
-          authProvider.isAuthenticated && !authProvider.isLoggingOut,
-    );
+) => UnreadBadgeNotifier(
+  loadConversations: () => apiClient.getConversations(archived: false),
+  isSessionActive: () =>
+      authProvider.isAuthenticated && !authProvider.isLoggingOut,
+);
 
 // Top-level function untuk background FCM handler
 @pragma('vm:entry-point')
@@ -76,18 +76,27 @@ void main() async {
   }
 
   final apiClient = ApiClient(onSessionExpired: _handleSessionExpired);
-  runApp(CampusLostFoundApp(apiClient: apiClient));
+  final themeMode = await ThemeController.loadMode();
+  runApp(CampusLostFoundApp(apiClient: apiClient, initialThemeMode: themeMode));
 }
 
 class CampusLostFoundApp extends StatelessWidget {
   final ApiClient apiClient;
+  final ThemeMode initialThemeMode;
 
-  const CampusLostFoundApp({super.key, required this.apiClient});
+  const CampusLostFoundApp({
+    super.key,
+    required this.apiClient,
+    this.initialThemeMode = ThemeMode.system,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(
+          create: (_) => ThemeController(initialThemeMode),
+        ),
         Provider<ApiClient>.value(value: apiClient),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(apiClient),
@@ -123,13 +132,18 @@ class CampusLostFoundApp extends StatelessWidget {
           dispose: (_, service) => service.dispose(),
         ),
       ],
-      child: MaterialApp(
-        title: 'Campus Lost & Found',
-        debugShowCheckedModeBanner: false,
-        navigatorKey: navigatorKey,
-        navigatorObservers: [notificationRouteObserver, mainTabRouteObserver],
-        theme: AppTheme.lightTheme,
-        home: const IntroScreen(),
+      child: Consumer<ThemeController>(
+        builder: (context, theme, child) => MaterialApp(
+          title: 'Campus Lost & Found',
+          debugShowCheckedModeBanner: false,
+          navigatorKey: navigatorKey,
+          navigatorObservers: [notificationRouteObserver, mainTabRouteObserver],
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: theme.mode,
+          home: child,
+        ),
+        child: const IntroScreen(),
       ),
     );
   }
