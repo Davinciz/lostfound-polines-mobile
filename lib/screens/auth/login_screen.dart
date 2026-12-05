@@ -115,12 +115,12 @@ class _LoginScreenState extends State<LoginScreen> {
               icon: AnimatedSwitcher(
                 duration: switchDuration,
                 child: _isLoading
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.onPrimary,
+                          color: AppColors.of(context).neutral,
                         ),
                       )
                     : SvgPicture.asset(
@@ -138,12 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.onPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
               ),
             ),
           ),

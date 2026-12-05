@@ -12,6 +12,7 @@ import '../../models/user.dart';
 import '../../services/maps_service.dart';
 import '../../services/unread_badge_notifier.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/time_ago.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
@@ -78,26 +79,26 @@ class ReportDetailView extends StatefulWidget {
 }
 
 class _ReportDetailViewState extends State<ReportDetailView> {
-  static const _metadataStyle = TextStyle(
+  TextStyle get _metadataStyle => TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w500,
-    color: AppColors.textSecondary,
+    color: AppColors.of(context).textSecondary,
   );
-  static const _sectionLabelStyle = TextStyle(
+  TextStyle get _sectionLabelStyle => TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w600,
-    color: AppColors.textSecondary,
+    color: AppColors.of(context).textSecondary,
   );
-  static const _sectionValueStyle = TextStyle(
+  TextStyle get _sectionValueStyle => TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w600,
-    color: AppColors.text,
+    color: AppColors.of(context).text,
   );
-  static const _descriptionStyle = TextStyle(
+  TextStyle get _descriptionStyle => TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.w400,
     height: 1.6,
-    color: AppColors.text,
+    color: AppColors.of(context).text,
   );
 
   final ApiClient _apiClient = ApiClient();
@@ -199,15 +200,15 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           SliverAppBar(
             pinned: true,
             expandedHeight: 306,
-            backgroundColor: AppColors.bg,
+            backgroundColor: AppColors.of(context).bg,
             leadingWidth: 80,
             leading: Padding(
               padding: const EdgeInsets.only(left: 24, top: 6, bottom: 6),
               child: IconButton.filled(
                 tooltip: 'Kembali',
                 style: IconButton.styleFrom(
-                  backgroundColor: AppColors.surface,
-                  foregroundColor: AppColors.primary,
+                  backgroundColor: AppColors.of(context).surface,
+                  foregroundColor: AppColors.of(context).primary,
                 ),
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.arrow_back),
@@ -272,7 +273,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Deskripsi', style: _sectionLabelStyle),
+                            Text('Deskripsi', style: _sectionLabelStyle),
                             const SizedBox(height: 8),
                             Text(data.description, style: _descriptionStyle),
                           ],
@@ -303,10 +304,9 @@ class _ReportDetailViewState extends State<ReportDetailView> {
   Widget _buildSectionCard(Widget child, {required Duration delay}) => Reveal(
     delay: delay,
     child: DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.all(Radius.circular(20)),
-        border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+      decoration: AppTheme.surfaceDecoration(
+        context,
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
       ),
       child: Padding(padding: const EdgeInsets.all(16), child: child),
     ),
@@ -319,7 +319,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           'Kategori',
           AppColors.categoryLabels[data.category] ?? data.category,
         ),
-        const Divider(height: 20, color: AppColors.border),
+        Divider(height: 20, color: AppColors.of(context).border),
       ],
       _buildSummaryRow(
         data.isLost ? 'Waktu Kehilangan' : 'Waktu Ditemukan',
@@ -350,10 +350,12 @@ class _ReportDetailViewState extends State<ReportDetailView> {
       if (_hasLocation) ...[
         _buildMiniMap(),
         DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
+          decoration: BoxDecoration(
+            color: AppColors.of(context).surface,
             borderRadius: BorderRadius.all(Radius.circular(18)),
-            border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+            border: Border.fromBorderSide(
+              BorderSide(color: AppColors.of(context).border),
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -376,9 +378,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
             icon: const Icon(Icons.map_outlined),
             label: const Text('Buka di Google Maps'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
-              shape: const StadiumBorder(),
               minimumSize: const Size(0, 40),
               padding: const EdgeInsets.symmetric(vertical: 8),
             ),
@@ -388,10 +387,10 @@ class _ReportDetailViewState extends State<ReportDetailView> {
         Row(
           spacing: 8,
           children: [
-            const Icon(
+            Icon(
               Icons.location_on_outlined,
               size: 20,
-              color: AppColors.textSecondary,
+              color: AppColors.of(context).textSecondary,
             ),
             Expanded(
               child: Text(
@@ -412,7 +411,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Dilaporkan oleh', style: _sectionLabelStyle),
+            Text('Dilaporkan oleh', style: _sectionLabelStyle),
             Text(
               data.reporter?.name ?? 'Nama tidak tersedia',
               style: _sectionValueStyle,
@@ -478,9 +477,11 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999),
+                    // A light dot with a dark edge stays visible on the photo.
                     color: i == _page
-                        ? AppColors.surface
-                        : AppColors.surface.withValues(alpha: 0.5),
+                        ? AppColors.onPrimary
+                        : AppColors.onPrimary.withValues(alpha: 0.5),
+                    border: Border.all(color: AppColors.primary),
                   ),
                 ),
             ],
@@ -490,13 +491,13 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     );
   }
 
-  Widget _galleryPlaceholder() => const ColoredBox(
-    color: AppColors.photoPlaceholder,
+  Widget _galleryPlaceholder() => ColoredBox(
+    color: AppColors.of(context).photoPlaceholder,
     child: Center(
       child: Icon(
         Icons.image_not_supported_outlined,
         size: 64,
-        color: AppColors.textSecondary,
+        color: AppColors.of(context).textSecondary,
       ),
     ),
   );
@@ -532,7 +533,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
                       backgroundColor: AppColors.accentYellow,
                       child: Icon(
                         Icons.location_on_outlined,
-                        color: AppColors.primary,
+                        color: AppColors.onAccent,
                         size: 24,
                       ),
                     ),
@@ -543,10 +544,13 @@ class _ReportDetailViewState extends State<ReportDetailView> {
           ),
         ),
       ),
-      const Text(
+      Text(
         '© OpenStreetMap contributors',
         textAlign: TextAlign.end,
-        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        style: TextStyle(
+          fontSize: 12,
+          color: AppColors.of(context).textSecondary,
+        ),
       ),
     ],
   );
@@ -607,13 +611,13 @@ class _OwnerTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.primarySoft,
+        color: AppColors.of(context).primarySoft,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: const Text(
+      child: Text(
         'Laporan Anda',
         style: TextStyle(
-          color: AppColors.primary,
+          color: AppColors.of(context).primary,
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),

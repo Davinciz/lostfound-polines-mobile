@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -109,10 +110,12 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
         builder: (context) {
           final active = context.select<AuthProvider, bool>(isActive);
           return Scaffold(
+            // Keep a dark surround for photos in either theme.
             backgroundColor: AppColors.primary,
             appBar: AppBar(
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.onPrimary,
+              systemOverlayStyle: SystemUiOverlayStyle.light,
               leading: IconButton(
                 tooltip: 'Tutup foto',
                 icon: const Icon(Icons.close),
@@ -180,13 +183,13 @@ class _PhotoPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     if (loading) {
       return Shimmer.fromColors(
-        baseColor: AppColors.neutralSoft,
-        highlightColor: AppColors.surface,
-        child: const ColoredBox(color: AppColors.neutralSoft),
+        baseColor: AppColors.of(context).neutralSoft,
+        highlightColor: AppColors.of(context).surface,
+        child: ColoredBox(color: AppColors.of(context).neutralSoft),
       );
     }
-    return const ColoredBox(
-      color: AppColors.neutralSoft,
+    return ColoredBox(
+      color: AppColors.of(context).neutralSoft,
       child: Center(
         child: Icon(
           Icons.broken_image_outlined,

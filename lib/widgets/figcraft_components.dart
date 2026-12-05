@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/unread_badge_notifier.dart';
 import '../utils/app_colors.dart';
 import '../utils/time_ago.dart';
+import 'app_surface.dart';
 
 /// A short entrance that also respects the system's reduced-motion setting.
 class Reveal extends StatelessWidget {
@@ -74,15 +75,15 @@ class ReportKindBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
     decoration: BoxDecoration(
-      color: AppColors.accentYellow,
+      color: AppColors.of(context).reportKindBackground(isLost),
       borderRadius: BorderRadius.circular(999),
     ),
     child: Text(
       isLost ? 'Hilang' : 'Ditemukan',
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: AppColors.primary,
+        color: AppColors.of(context).reportKind(isLost),
       ),
     ),
   );
@@ -139,10 +140,13 @@ class _FeedReportCardState extends State<FeedReportCard> {
         : Hero(tag: tag, child: photo);
   }
 
-  Widget _placeholder() => const ColoredBox(
-    color: AppColors.photoPlaceholder,
+  Widget _placeholder() => ColoredBox(
+    color: AppColors.of(context).photoPlaceholder,
     child: Center(
-      child: Icon(Icons.image_outlined, color: AppColors.textSecondary),
+      child: Icon(
+        Icons.image_outlined,
+        color: AppColors.of(context).textSecondary,
+      ),
     ),
   );
 
@@ -153,8 +157,7 @@ class _FeedReportCardState extends State<FeedReportCard> {
         ? Duration.zero
         : const Duration(milliseconds: 120),
     curve: Curves.easeOutCubic,
-    child: Material(
-      color: widget.featured ? AppColors.primary : AppColors.surface,
+    child: AppSurface(
       borderRadius: BorderRadius.circular(widget.featured ? 28 : 24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -185,9 +188,7 @@ class _FeedReportCardState extends State<FeedReportCard> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: widget.isLost
-                        ? AppColors.labelLost
-                        : AppColors.primary,
+                    color: AppColors.of(context).reportKind(widget.isLost),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -205,9 +206,7 @@ class _FeedReportCardState extends State<FeedReportCard> {
                             fontSize: widget.featured ? 22 : 16,
                             height: 1.28,
                             fontWeight: FontWeight.bold,
-                            color: widget.featured
-                                ? AppColors.onPrimary
-                                : AppColors.text,
+                            color: AppColors.of(context).text,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -215,9 +214,7 @@ class _FeedReportCardState extends State<FeedReportCard> {
                           '${widget.location?.trim().isNotEmpty == true ? widget.location : 'Lokasi tidak diketahui'} · ${timeAgo(widget.createdAt)}',
                           style: TextStyle(
                             fontSize: widget.featured ? 13 : 12,
-                            color: widget.featured
-                                ? AppColors.textOnInk
-                                : AppColors.textSecondary,
+                            color: AppColors.of(context).textSecondary,
                           ),
                         ),
                       ],
@@ -225,12 +222,12 @@ class _FeedReportCardState extends State<FeedReportCard> {
                   ),
                   if (widget.featured) ...[
                     const SizedBox(width: 12),
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 22,
                       backgroundColor: AppColors.accentYellow,
                       child: Icon(
                         Icons.arrow_outward,
-                        color: AppColors.primary,
+                        color: AppColors.onAccent,
                       ),
                     ),
                   ],
@@ -311,7 +308,7 @@ class _FeedSkeletonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: AppColors.surface,
+      color: AppColors.of(context).surface,
       borderRadius: BorderRadius.circular(24),
     ),
     child: Padding(
@@ -322,17 +319,18 @@ class _FeedSkeletonCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 6,
           children: [
-            _block(width: double.infinity, height: 84, radius: 16),
-            _block(width: 56, height: 12),
-            _block(width: double.infinity, height: 16),
-            _block(width: 110, height: 12),
+            _block(context, width: double.infinity, height: 84, radius: 16),
+            _block(context, width: 56, height: 12),
+            _block(context, width: double.infinity, height: 16),
+            _block(context, width: 110, height: 12),
           ],
         ),
       ),
     ),
   );
 
-  Widget _block({
+  Widget _block(
+    BuildContext context, {
     required double width,
     required double height,
     double radius = 6,
@@ -341,15 +339,43 @@ class _FeedSkeletonCard extends StatelessWidget {
     height: height,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.photoPlaceholder,
+        color: AppColors.of(context).photoPlaceholder,
         borderRadius: BorderRadius.circular(radius),
       ),
     ),
   );
 }
 
-/// Five equally sized hit targets; reporting stays an action, not a route.
+/// Centers tab feedback and keeps its actions reachable on short viewports.
+class ScrollableTabState extends StatelessWidget {
+  const ScrollableTabState({
+    super.key,
+    required this.bottomClearance,
+    required this.child,
+  });
+
+  final double bottomClearance;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    slivers: [
+      SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottomClearance),
+          child: child,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Four tab destinations and a central report action.
 class AppBottomNav extends StatelessWidget {
+  static const height = 68.0;
+  static const bottomGap = 10.0;
+
   final int selectedIndex;
   final int? unreadCount;
   final ValueChanged<int> onSelect;
@@ -363,39 +389,79 @@ class AppBottomNav extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    minimum: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-    child: Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(999),
-      child: SizedBox(
-        height: 68,
-        child: Row(
-          children: [
-            _slot(context, 0, Icons.home_outlined, 'Beranda'),
-            _slot(context, 1, Icons.search, 'Cari'),
-            Expanded(
-              child: Center(
-                child: IconButton.filled(
-                  tooltip: 'Buat laporan',
-                  onPressed: onReport,
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.accentYellow,
-                    foregroundColor: AppColors.primary,
-                    fixedSize: const Size(56, 56),
-                  ),
-                  icon: const Icon(Icons.add, size: 28),
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final shape = StadiumBorder(
+      side: BorderSide(
+        color: isDark ? const Color(0xFF2E2E2E) : const Color(0xFFE2E8F0),
+      ),
+    );
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, bottomGap),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: shape,
+            color: isDark ? const Color(0xFF18181B) : Colors.white,
+            shadows: isDark
+                ? const [
+                    BoxShadow(
+                      color: Color.from(alpha: 0.55, red: 0, green: 0, blue: 0),
+                      blurRadius: 22,
+                      offset: Offset(0, 8),
+                    ),
+                  ]
+                : const [
+                    BoxShadow(
+                      color: Color.from(alpha: 0.12, red: 0, green: 0, blue: 0),
+                      blurRadius: 20,
+                      offset: Offset(0, 8),
+                    ),
+                    BoxShadow(
+                      color: Color.from(alpha: 0.06, red: 0, green: 0, blue: 0),
+                      blurRadius: 4,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+          ),
+          // The decoration only hits within the stadium. Clip the button
+          // hit regions and ink to that same path, leaving the shadow outside.
+          child: ClipPath.shape(
+            shape: shape,
+            child: Material(
+              type: MaterialType.transparency,
+              child: SizedBox(
+                height: height,
+                child: Row(
+                  children: [
+                    _slot(context, 0, Icons.home_outlined, 'Beranda'),
+                    _slot(context, 1, Icons.search, 'Cari'),
+                    Expanded(
+                      child: Center(
+                        child: IconButton.filled(
+                          tooltip: 'Buat laporan',
+                          onPressed: onReport,
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.accentYellow,
+                            foregroundColor: AppColors.onAccent,
+                            fixedSize: const Size(56, 56),
+                          ),
+                          icon: const Icon(Icons.add, size: 28),
+                        ),
+                      ),
+                    ),
+                    _slot(context, 2, Icons.chat_bubble_outline, 'Chat'),
+                    _slot(context, 3, Icons.person_outline, 'Profil'),
+                  ],
                 ),
               ),
             ),
-            _slot(context, 2, Icons.chat_bubble_outline, 'Chat'),
-            _slot(context, 3, Icons.person_outline, 'Profil'),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _slot(BuildContext context, int index, IconData icon, String label) =>
       Expanded(
@@ -408,11 +474,11 @@ class AppBottomNav extends StatelessWidget {
               style: IconButton.styleFrom(
                 fixedSize: const Size(44, 44),
                 backgroundColor: selectedIndex == index
-                    ? AppColors.primary
-                    : AppColors.surface,
+                    ? AppColors.of(context).primary
+                    : Colors.transparent,
                 foregroundColor: selectedIndex == index
-                    ? AppColors.onPrimary
-                    : AppColors.navInactive,
+                    ? AppColors.of(context).onPrimary
+                    : AppColors.of(context).navInactive,
               ),
               icon: Badge(
                 isLabelVisible:
@@ -422,7 +488,7 @@ class AppBottomNav extends StatelessWidget {
                   style: const TextStyle(fontSize: 12),
                 ),
                 backgroundColor: AppColors.accentYellow,
-                textColor: AppColors.primary,
+                textColor: AppColors.onAccent,
                 child: AnimatedScale(
                   scale:
                       selectedIndex == index &&

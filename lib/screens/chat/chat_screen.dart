@@ -181,14 +181,17 @@ class _ChatScreenState extends State<ChatScreen>
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.neutralSoft,
-        border: Border(top: BorderSide(color: AppColors.border)),
+        color: AppColors.of(context).neutralSoft,
+        border: Border(top: BorderSide(color: AppColors.of(context).border)),
       ),
       child: SafeArea(
         top: false,
         child: Row(
           children: [
-            const Icon(Icons.lock_outline, color: AppColors.textSecondary),
+            Icon(
+              Icons.lock_outline,
+              color: AppColors.of(context).textSecondary,
+            ),
             const SizedBox(width: 10),
             Expanded(child: Text(_readOnlyMessage(reason))),
           ],
@@ -879,8 +882,12 @@ class _ChatScreenState extends State<ChatScreen>
               (message.hasImage ? 0.65 : 0.7),
         ),
         decoration: BoxDecoration(
-          color: isMine ? AppColors.primary : AppColors.surface,
-          border: isMine ? null : Border.all(color: AppColors.border),
+          color: isMine
+              ? AppColors.of(context).primary
+              : AppColors.of(context).surface,
+          border: isMine
+              ? null
+              : Border.all(color: AppColors.of(context).border),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -895,8 +902,12 @@ class _ChatScreenState extends State<ChatScreen>
                     File(path),
                     fit: BoxFit.cover,
                     semanticLabel: 'Foto pesan',
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.broken_image_outlined),
+                    errorBuilder: (_, _, _) => Icon(
+                      Icons.broken_image_outlined,
+                      color: isMine
+                          ? AppColors.of(context).onPrimary
+                          : AppColors.of(context).text,
+                    ),
                   ),
                 ),
               )
@@ -913,7 +924,9 @@ class _ChatScreenState extends State<ChatScreen>
               Text(
                 message.message,
                 style: TextStyle(
-                  color: isMine ? AppColors.onPrimary : AppColors.text,
+                  color: isMine
+                      ? AppColors.of(context).onPrimary
+                      : AppColors.of(context).text,
                   fontSize: 14,
                 ),
               ),
@@ -927,8 +940,8 @@ class _ChatScreenState extends State<ChatScreen>
                   style: TextStyle(
                     fontSize: 12,
                     color: isMine
-                        ? AppColors.onPrimary.withValues(alpha: 0.7)
-                        : AppColors.textSecondary,
+                        ? AppColors.of(context).onPrimary.withValues(alpha: 0.7)
+                        : AppColors.of(context).textSecondary,
                   ),
                 ),
                 if (isMine && message.readAt != null) ...[
@@ -937,7 +950,8 @@ class _ChatScreenState extends State<ChatScreen>
                     '· terbaca',
                     style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.onPrimary.withValues(alpha: 0.7),
+                      color: AppColors.of(context).onPrimary
+                          .withValues(alpha: 0.7),
                     ),
                   ),
                 ],
@@ -963,15 +977,13 @@ class _ChatScreenState extends State<ChatScreen>
         Icon(
           isSending ? Icons.schedule : Icons.error_outline,
           size: 14,
-          color: isSending ? AppColors.onPrimary : AppColors.danger,
+          color: AppColors.of(context).onPrimary,
         ),
         Text(
           isSending ? 'Mengirim' : 'Gagal mengirim',
           style: TextStyle(
             fontSize: 12,
-            color: isSending
-                ? AppColors.onPrimary.withValues(alpha: 0.7)
-                : AppColors.danger,
+            color: AppColors.of(context).onPrimary,
           ),
         ),
         if (_canSendMessages &&
@@ -979,7 +991,7 @@ class _ChatScreenState extends State<ChatScreen>
           TextButton(
             onPressed: () => _retryMessage(message),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.onPrimary,
+              foregroundColor: AppColors.of(context).onPrimary,
               minimumSize: Size.zero,
               padding: const EdgeInsets.symmetric(horizontal: 4),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -991,7 +1003,7 @@ class _ChatScreenState extends State<ChatScreen>
           TextButton(
             onPressed: () => _deleteFailedMessage(message),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.onPrimary,
+              foregroundColor: AppColors.of(context).onPrimary,
               minimumSize: Size.zero,
               padding: const EdgeInsets.symmetric(horizontal: 4),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1039,13 +1051,13 @@ class _ChatScreenState extends State<ChatScreen>
           children: [
             CircleAvatar(
               radius: 18,
-              backgroundColor: AppColors.primary,
+              backgroundColor: AppColors.of(context).primary,
               child: Text(
                 ((widget.otherUser.name ?? '').isNotEmpty)
                     ? (widget.otherUser.name ?? '')[0].toUpperCase()
                     : '?',
-                style: const TextStyle(
-                  color: AppColors.onPrimary,
+                style: TextStyle(
+                  color: AppColors.of(context).onPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1124,10 +1136,10 @@ class _ChatScreenState extends State<ChatScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline,
                           size: 64,
-                          color: AppColors.textSecondary,
+                          color: AppColors.of(context).textSecondary,
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -1146,8 +1158,9 @@ class _ChatScreenState extends State<ChatScreen>
                 ? Center(
                     child: Text(
                       'Belum ada pesan\nKirim pesan pertamamu!',
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: AppColors.textSecondary),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.of(context).textSecondary,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   )
@@ -1195,8 +1208,10 @@ class _ChatScreenState extends State<ChatScreen>
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
+                color: AppColors.of(context).surface,
+                border: Border(
+                  top: BorderSide(color: AppColors.of(context).border),
+                ),
               ),
               child: SafeArea(
                 top: false,
@@ -1231,7 +1246,9 @@ class _ChatScreenState extends State<ChatScreen>
                                   : 'Tulis caption (opsional)',
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide(color: AppColors.border),
+                                borderSide: BorderSide(
+                                  color: AppColors.of(context).border,
+                                ),
                               ),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -1259,13 +1276,15 @@ class _ChatScreenState extends State<ChatScreen>
                               shape: BoxShape.circle,
                               color: canSend
                                   ? AppColors.accentYellow
-                                  : AppColors.textSecondary,
+                                  : AppColors.of(context).disabled,
                             ),
                             child: IconButton(
                               tooltip: 'Kirim pesan',
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.send,
-                                color: AppColors.primary,
+                                color: canSend
+                                    ? AppColors.onAccent
+                                    : AppColors.of(context).textSecondary,
                                 size: 20,
                               ),
                               onPressed: canSend ? _sendMessage : null,

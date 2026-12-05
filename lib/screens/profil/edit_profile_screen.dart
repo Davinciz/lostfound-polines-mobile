@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
+import '../../widgets/app_surface.dart';
 import '../../utils/api_error.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
@@ -184,10 +185,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 12),
                 _ReadOnlyField(label: 'Email', value: user.email),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Email terikat akun Google SSO dan tidak dapat diubah.',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.of(context).textSecondary,
                     fontSize: 12,
                   ),
                 ),
@@ -197,7 +198,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           const SizedBox(height: 16),
           Reveal(
             delay: const Duration(milliseconds: 120),
-            child: Card(
+            child: AppSurfaceCard(
               child: SwitchListTile(
                 value: _waVisible,
                 onChanged: _isSavingWa || !hasSavedWhatsApp || !hasDraftWhatsApp
@@ -218,9 +219,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Nama, NIM, dan foto profil belum dapat diubah dari aplikasi.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            style: TextStyle(
+              color: AppColors.of(context).textSecondary,
+              fontSize: 12,
+            ),
           ),
         ],
       ),

@@ -7,6 +7,7 @@ import '../../models/lost_report.dart';
 import '../../utils/api_error.dart';
 import '../../services/building_service.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
@@ -15,7 +16,9 @@ import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  final double bottomNavigationClearance;
+
+  const SearchScreen({super.key, this.bottomNavigationClearance = 0});
 
   @override
   State<SearchScreen> createState() => SearchScreenState();
@@ -303,6 +306,7 @@ class SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
+        bottom: widget.bottomNavigationClearance == 0,
         child: Column(
           children: [
             Padding(
@@ -310,22 +314,32 @@ class SearchScreenState extends State<SearchScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      focusNode: _focusNode,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        hintText: 'Cari berdasarkan judul...',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: _clear,
-                              )
-                            : null,
+                    child: DecoratedBox(
+                      decoration: AppTheme.surfaceDecoration(
+                        context,
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.inputRadius,
+                        ),
+                        paintBorder: false,
                       ),
-                      onSubmitted: (_) => _search(),
-                      onChanged: (_) => setState(() {}),
+                      child: TextField(
+                        controller: _searchController,
+                        focusNode: _focusNode,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          filled: false,
+                          hintText: 'Cari berdasarkan judul...',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: _clear,
+                                )
+                              : null,
+                        ),
+                        onSubmitted: (_) => _search(),
+                        onChanged: (_) => setState(() {}),
+                      ),
                     ),
                   ),
                   IconButton(
@@ -334,8 +348,8 @@ class SearchScreenState extends State<SearchScreen> {
                     icon: Icon(
                       Icons.tune,
                       color: _filter.isEmpty
-                          ? AppColors.text
-                          : AppColors.primary,
+                          ? AppColors.of(context).text
+                          : AppColors.of(context).primary,
                     ),
                   ),
                 ],
@@ -349,17 +363,27 @@ class SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildResults() {
+    final padding = EdgeInsets.fromLTRB(
+      16,
+      16,
+      16,
+      widget.bottomNavigationClearance == 0
+          ? 16
+          : widget.bottomNavigationClearance,
+    );
     if (!_hasSearched) {
       if (_recent.isEmpty) {
-        return const EmptyState(
-          icon: Icons.search,
-          title: 'Cari barang hilang atau ditemukan',
-          message: 'Masukkan kata kunci seperti judul barang',
+        return _scrollableState(
+          const EmptyState(
+            icon: Icons.search,
+            title: 'Cari barang hilang atau ditemukan',
+            message: 'Masukkan kata kunci seperti judul barang',
+          ),
         );
       }
 
       return ListView(
-        padding: const EdgeInsets.all(16),
+        padding: padding,
         children: [
           Text(
             'Pencarian Terakhir',
@@ -385,22 +409,24 @@ class SearchScreenState extends State<SearchScreen> {
     }
 
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return Center(
+        child: CircularProgressIndicator(color: AppColors.of(context).primary),
       );
     }
 
     if (_error != null) {
       if (isNetworkError(_error!)) {
-        return NetworkErrorState(onRetry: _search);
+        return _scrollableState(NetworkErrorState(onRetry: _search));
       }
-      return EmptyState(
-        icon: Icons.error_outline,
-        title: 'Server bermasalah',
-        message: apiErrorMessage(_error!),
-        action: ElevatedButton(
-          onPressed: _search,
-          child: const Text('Coba Lagi'),
+      return _scrollableState(
+        EmptyState(
+          icon: Icons.error_outline,
+          title: 'Server bermasalah',
+          message: apiErrorMessage(_error!),
+          action: ElevatedButton(
+            onPressed: _search,
+            child: const Text('Coba Lagi'),
+          ),
         ),
       );
     }
@@ -409,15 +435,17 @@ class SearchScreenState extends State<SearchScreen> {
     final found = _filteredFound;
 
     if (lost.isEmpty && found.isEmpty) {
-      return const EmptyState(
-        icon: Icons.search_off,
-        title: 'Tidak ditemukan hasil untuk pencarian ini',
-        message: 'Coba kata kunci atau filter lain',
+      return _scrollableState(
+        const EmptyState(
+          icon: Icons.search_off,
+          title: 'Tidak ditemukan hasil untuk pencarian ini',
+          message: 'Coba kata kunci atau filter lain',
+        ),
       );
     }
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: padding,
       children: [
         if (lost.isNotEmpty) ...[
           SectionHeader(title: 'Barang Hilang (${lost.length})'),
@@ -455,6 +483,11 @@ class SearchScreenState extends State<SearchScreen> {
       ],
     );
   }
+
+  Widget _scrollableState(Widget child) => ScrollableTabState(
+    bottomClearance: widget.bottomNavigationClearance,
+    child: child,
+  );
 
   Widget _resultCard({
     required int index,
@@ -517,16 +550,20 @@ class _SheetCategoryChip extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primarySoft : AppColors.surface,
+          color: selected
+              ? AppColors.of(context).primarySoft
+              : AppColors.of(context).surface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? AppColors.accentYellow : AppColors.border,
+            color: selected
+                ? AppColors.accentYellow
+                : AppColors.of(context).border,
           ),
         ),
         child: Text(
           label,
-          style: const TextStyle(
-            color: AppColors.text,
+          style: TextStyle(
+            color: AppColors.of(context).text,
             fontWeight: FontWeight.w600,
             fontSize: 13,
           ),

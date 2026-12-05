@@ -273,8 +273,10 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            border: const Border(top: BorderSide(color: AppColors.border)),
+            color: AppColors.of(context).surface,
+            border: Border(
+              top: BorderSide(color: AppColors.of(context).border),
+            ),
           ),
           child: LoadingButton(
             text: 'Kirim Laporan',
@@ -290,7 +292,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.neutralSoft,
+        color: AppColors.of(context).neutralSoft,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Stack(
@@ -307,7 +309,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                 heightFactor: 1,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
+                    color: AppColors.of(context).primary,
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -346,7 +348,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: selected ? AppColors.onPrimary : AppColors.textSecondary,
+                color: selected
+                    ? AppColors.of(context).onPrimary
+                    : AppColors.of(context).textSecondary,
               ),
             ),
           ),
@@ -455,8 +459,8 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(24, 24),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.onPrimary,
+                        backgroundColor: AppColors.of(context).primary,
+                        foregroundColor: AppColors.of(context).onPrimary,
                       ),
                     ),
                   ),
@@ -495,16 +499,16 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
         ),
       ),
       child: CustomPaint(
-        painter: _DashedBorderPainter(color: AppColors.border),
+        painter: _DashedBorderPainter(color: AppColors.of(context).border),
         child: Container(
           width: 72,
           height: 72,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: AppColors.primarySoft,
+            color: AppColors.of(context).primarySoft,
             borderRadius: BorderRadius.circular(8),
           ),
-          child: const Icon(Icons.add, color: AppColors.primary),
+          child: Icon(Icons.add, color: AppColors.of(context).primary),
         ),
       ),
     );

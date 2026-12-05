@@ -27,11 +27,13 @@ import 'package:campus_lostfound_mobile/screens/profil/edit_profile_screen.dart'
 import 'package:campus_lostfound_mobile/screens/profil/info_screens.dart';
 import 'package:campus_lostfound_mobile/screens/profil/profil_screen.dart';
 import 'package:campus_lostfound_mobile/screens/profil/settings_screen.dart';
+import 'package:campus_lostfound_mobile/services/theme_controller.dart';
 import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/utils/widgets.dart';
 import 'package:campus_lostfound_mobile/widgets/figcraft_components.dart';
 import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
+import 'package:campus_lostfound_mobile/widgets/app_surface.dart';
 import 'package:campus_lostfound_mobile/widgets/chat_report_reference.dart';
 import 'package:campus_lostfound_mobile/widgets/quick_reply_chips.dart';
 
@@ -65,6 +67,7 @@ void main() {
     User? user,
     bool disableAnimations = false,
     bool settle = true,
+    ThemeMode themeMode = ThemeMode.light,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -73,6 +76,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider(create: (_) => ThemeController()),
           Provider<ApiClient>(create: (_) => apiClient ?? ApiClient()),
           ChangeNotifierProvider(
             create: (_) {
@@ -84,6 +88,8 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme.copyWith(platform: platform),
+          darkTheme: AppTheme.darkTheme.copyWith(platform: platform),
+          themeMode: themeMode,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(scale),
@@ -862,12 +868,13 @@ void main() {
     }
   }
 
-  for (final (size, scale) in [
-    (const Size(390, 844), 1.0),
-    (const Size(390, 844), 1.6),
-    (const Size(320, 640), 1.6),
+  for (final (size, scale, themeMode) in [
+    (const Size(390, 844), 1.0, ThemeMode.light),
+    (const Size(390, 844), 1.6, ThemeMode.light),
+    (const Size(320, 640), 1.6, ThemeMode.light),
+    (const Size(390, 844), 1.0, ThemeMode.dark),
   ]) {
-    testWidgets('Home filter and standard card grid at $size / $scale', (
+    testWidgets('Home filter and card grid $size / $scale / $themeMode', (
       tester,
     ) async {
       Map<String, dynamic> report(
@@ -914,30 +921,39 @@ void main() {
         size,
         scale: scale,
         apiClient: api,
+        themeMode: themeMode,
       );
 
+      final dark = themeMode == ThemeMode.dark;
       final capsule = find.ancestor(
         of: find.widgetWithText(InkWell, 'Terbaru'),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Material && widget.color == AppColors.primary,
-        ),
+        matching: find.byType(AppSurface),
       );
       Finder tabFor(String label) => find.descendant(
         of: capsule,
         matching: find.widgetWithText(InkWell, label),
       );
       expect(capsule, findsOneWidget);
+      final capsuleMaterial = tester.widget<Material>(
+        find.descendant(
+          of: capsule,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Material && widget.shape is RoundedRectangleBorder,
+          ),
+        ),
+      );
+      final shape = capsuleMaterial.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(999));
       expect(
-        tester.widget<Material>(capsule).borderRadius,
-        BorderRadius.circular(999),
+        shape.side.color,
+        dark ? const Color(0xFF262626) : AppColors.border,
       );
 
       final tabsRect = tester.getRect(capsule);
       final searchBar = find.ancestor(
         of: find.text('Cari barang...'),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Material && widget.color == AppColors.surface,
-        ),
+        matching: find.byType(AppSurface),
       );
       final searchRect = tester.getRect(searchBar);
       expect(tabsRect.width, closeTo(size.width - 48, 0.01));
@@ -983,7 +999,8 @@ void main() {
         final tab = tabFor(label);
         final text = find.descendant(of: tab, matching: find.text(label));
         final style = tester.widget<Text>(text).style!;
-        expect(style.color, selected ? AppColors.primary : AppColors.onPrimary);
+        final inactiveColor = dark ? const Color(0xFFD4D4D4) : AppColors.text;
+        expect(style.color, selected ? const Color(0xFF111111) : inactiveColor);
         expect(style.fontWeight, selected ? FontWeight.bold : FontWeight.w500);
         final target = tester.getRect(tab);
         expect(
@@ -1019,7 +1036,8 @@ void main() {
       expectTab('Ditemukan', selected: false);
       expect(tester.takeException(), isNull);
 
-      if ((size.width == 320 || scale == 1) &&
+      if (!dark &&
+          (size.width == 320 || scale == 1) &&
           const bool.fromEnvironment('UI_SCREENSHOTS')) {
         await expectLater(
           find.byKey(const ValueKey('capture')),
@@ -1060,9 +1078,19 @@ void main() {
         expect(allCards.elementAt(index).featured, isFalse);
         final surface = find.descendant(
           of: cards.at(index),
-          matching: find.byType(Material),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration as BoxDecoration).boxShadow != null,
+          ),
         );
-        expect(tester.widget<Material>(surface).color, AppColors.surface);
+        final decoration =
+            tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
+        expect(
+          decoration.color,
+          dark ? const Color(0xFF141414) : AppColors.surface,
+        );
       }
       final secondRow = tester.widget<Reveal>(
         find.byKey(const ValueKey('feed-all-1')),

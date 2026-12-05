@@ -10,6 +10,7 @@ import '../../services/unread_badge_notifier.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/app_surface.dart';
 import '../../utils/api_error.dart';
 import '../../widgets/claim_actions.dart';
 import '../../widgets/figcraft_components.dart';
@@ -169,54 +170,55 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Reveal(
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.neutralSoft,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: 64,
-                      height: 64,
-                      child: photo != null
-                          ? Image.network(
-                              photo,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const _PhotoFallback(),
-                            )
-                          : const _PhotoFallback(),
+            child: AppSurface(
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 64,
+                        height: 64,
+                        child: photo != null
+                            ? Image.network(
+                                photo,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const _PhotoFallback(),
+                              )
+                            : const _PhotoFallback(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        if (code != null && code.isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            code,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppColors.textSecondary),
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall,
                           ),
+                          if (code != null && code.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              code,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: AppColors.of(context).textSecondary,
+                                  ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  StatusBadge(status: claim.status, kind: StatusKind.claim),
-                ],
+                    const SizedBox(width: 8),
+                    StatusBadge(status: claim.status, kind: StatusKind.claim),
+                  ],
+                ),
               ),
             ),
           ),
@@ -240,7 +242,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                   Text(
                     claim.reason,
                     style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: AppColors.textSecondary),
+                        ?.copyWith(color: AppColors.of(context).textSecondary),
                   ),
                 ],
               ],
@@ -251,7 +253,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.dangerSoft,
+                color: AppColors.of(context).dangerSoft,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
@@ -260,7 +262,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                   Text(
                     'Catatan admin',
                     style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(color: AppColors.danger),
+                        ?.copyWith(color: AppColors.of(context).danger),
                   ),
                   const SizedBox(height: 4),
                   Text(claim.adminNote!),
@@ -329,11 +331,12 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                               errorBuilder: (context, error, stackTrace) =>
                                   Container(
                                     height: 200,
-                                    color: AppColors.neutralSoft,
-                                    child: const Center(
+                                    color: AppColors.of(context).neutralSoft,
+                                    child: Center(
                                       child: Icon(
                                         Icons.image_not_supported_outlined,
-                                        color: AppColors.textSecondary,
+                                        color: AppColors.of(context)
+                                            .textSecondary,
                                       ),
                                     ),
                                   ),
@@ -345,7 +348,9 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                           '${DateFormat('dd MMM yyyy, HH:mm').format(claim.transferredAt!)}'
                           '${claim.transferredBy?.name != null ? ' · Oleh: ${claim.transferredBy!.name}' : ''}',
                           style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textSecondary),
+                              ?.copyWith(
+                                color: AppColors.of(context).textSecondary,
+                              ),
                         ),
                       ],
                     ),
@@ -384,11 +389,11 @@ class _PhotoFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.surface,
-      child: const Center(
+      color: AppColors.of(context).surface,
+      child: Center(
         child: Icon(
           Icons.image_not_supported_outlined,
-          color: AppColors.textSecondary,
+          color: AppColors.of(context).textSecondary,
         ),
       ),
     );

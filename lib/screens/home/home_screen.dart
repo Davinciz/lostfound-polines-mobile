@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +9,7 @@ import '../../models/lost_report.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/network_error_state.dart';
@@ -79,7 +82,13 @@ class HomeScreen extends StatefulWidget {
   /// Dipanggil saat search bar beranda ditap → pindah ke tab Cari.
   final VoidCallback? onOpenSearch;
 
-  const HomeScreen({super.key, this.onOpenSearch});
+  final double bottomNavigationClearance;
+
+  const HomeScreen({
+    super.key,
+    this.onOpenSearch,
+    this.bottomNavigationClearance = 0,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -227,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         IconButton.filledTonal(
                           tooltip: 'Notifikasi',
                           style: IconButton.styleFrom(
-                            backgroundColor: AppColors.surface,
+                            backgroundColor: AppColors.of(context).surface,
                           ),
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -273,8 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ? Duration.zero
           : const Duration(milliseconds: 120),
       curve: Curves.easeOutCubic,
-      child: Material(
-        color: AppColors.surface,
+      child: AppSurface(
         borderRadius: BorderRadius.circular(999),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
@@ -282,18 +290,22 @@ class _HomeScreenState extends State<HomeScreen> {
           onHighlightChanged: (value) => setState(() {
             _searchPressed = value;
           }),
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Row(
               children: [
-                Icon(Icons.search, size: 20, color: AppColors.textSecondary),
+                Icon(
+                  Icons.search,
+                  size: 20,
+                  color: AppColors.of(context).textSecondary,
+                ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Cari barang...',
                     style: TextStyle(
                       fontSize: 14,
-                      color: AppColors.textSecondary,
+                      color: AppColors.of(context).textSecondary,
                     ),
                   ),
                 ),
@@ -317,11 +329,9 @@ class _HomeScreenState extends State<HomeScreen> {
       'found' => Alignment.centerRight,
       _ => Alignment.centerLeft,
     };
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Material(
-        color: AppColors.primary,
+      child: AppSurface(
         borderRadius: BorderRadius.circular(999),
         child: Padding(
           padding: const EdgeInsets.all(4),
@@ -394,16 +404,16 @@ class _HomeScreenState extends State<HomeScreen> {
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.warningSoft,
+        color: AppColors.of(context).warningSoft,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.warning),
+        border: Border.all(color: AppColors.of(context).warning),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.warning_amber_rounded,
             size: 18,
-            color: AppColors.warning,
+            color: AppColors.of(context).warning,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -422,7 +432,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final items = _items;
     if (items.isEmpty) {
       if (_isAnyLoading) {
-        return const SliverToBoxAdapter(child: FeedSkeletonGrid());
+        return SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: widget.bottomNavigationClearance),
+            child: const FeedSkeletonGrid(),
+          ),
+        );
       }
       final Widget state;
       if (_lostError != null && _foundError != null) {
@@ -438,7 +453,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       }
-      return SliverFillRemaining(hasScrollBody: false, child: state);
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: widget.bottomNavigationClearance),
+          child: state,
+        ),
+      );
     }
     Widget card(_HomeItem item) => FeedReportCard(
       key: ValueKey((item.isLost, item.id)),
@@ -451,12 +472,17 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: () => _openDetail(context, item),
     );
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        22,
+        24,
+        math.max(38, widget.bottomNavigationClearance),
+      ),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, row) {
           final index = row * 2;
           final gridRow = Padding(
-            padding: const EdgeInsets.only(bottom: 14),
+            padding: EdgeInsets.only(bottom: index + 2 < items.length ? 14 : 0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -499,7 +525,11 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline, size: 64, color: AppColors.danger),
+            Icon(
+              Icons.error_outline,
+              size: 64,
+              color: AppColors.of(context).danger,
+            ),
             const SizedBox(height: 16),
             Text(
               'Gagal memuat laporan',
@@ -510,7 +540,7 @@ class _HomeScreenState extends State<HomeScreen> {
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.textSecondary),
+                  ?.copyWith(color: AppColors.of(context).textSecondary),
             ),
             const SizedBox(height: 16),
             ElevatedButton(onPressed: _refresh, child: const Text('Coba Lagi')),
@@ -550,7 +580,11 @@ class _FeedTab extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                color: selected ? AppColors.primary : AppColors.onPrimary,
+                color: selected
+                    ? AppColors.onAccent
+                    : Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFFD4D4D4)
+                    : AppColors.of(context).text,
               ),
             ),
           ),
