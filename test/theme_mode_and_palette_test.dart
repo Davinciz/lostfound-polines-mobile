@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/main.dart';
@@ -19,8 +20,61 @@ class _PendingAuthApi extends ApiClient {
   Future<bool> isAuthenticated() => _authentication.future;
 }
 
+void _expectTextContrast(Color foreground, Color background, String pair) {
+  final foregroundLuminance = foreground.computeLuminance();
+  final backgroundLuminance = background.computeLuminance();
+  final lighter = math.max(foregroundLuminance, backgroundLuminance);
+  final darker = math.min(foregroundLuminance, backgroundLuminance);
+  expect(
+    (lighter + 0.05) / (darker + 0.05),
+    greaterThanOrEqualTo(4.5),
+    reason: pair,
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Light theme exposes the updated contrast colors', () {
+    final palette = AppTheme.lightTheme.extension<AppPalette>()!;
+    expect(palette.textSecondary, const Color(0xFF526071));
+    expect(palette.navInactive, palette.textSecondary);
+    expect(palette.warning, const Color(0xFFA84106));
+    expect(palette.labelLost, palette.warning);
+    expect(palette.danger, const Color(0xFFB91C1C));
+    expect(AppColors.textLight, palette.textSecondary);
+    expect(AppColors.navInactive, palette.navInactive);
+    expect(AppColors.labelLost, palette.labelLost);
+    expect(AppColors.pending, palette.warning);
+    expect(AppColors.rejected, palette.danger);
+    _expectTextContrast(palette.navInactive, palette.surface, 'nav on surface');
+    _expectTextContrast(palette.navInactive, palette.bg, 'nav on canvas');
+  });
+
+  for (final (name, theme) in [
+    ('Light', AppTheme.lightTheme),
+    ('Dark', AppTheme.darkTheme),
+  ]) {
+    test('$name theme text and status pairs meet the WCAG AA threshold', () {
+      final palette = theme.extension<AppPalette>()!;
+      final pairs = [
+        ('text on canvas', palette.text, palette.bg),
+        ('text on surface', palette.text, palette.surface),
+        ('secondary text on canvas', palette.textSecondary, palette.bg),
+        ('secondary text on surface', palette.textSecondary, palette.surface),
+        ('onPrimary on primary', palette.onPrimary, palette.primary),
+        ('success on successSoft', palette.success, palette.successSoft),
+        ('warning on warningSoft', palette.warning, palette.warningSoft),
+        ('lost label on warningSoft', palette.labelLost, palette.warningSoft),
+        ('lost label on surface', palette.labelLost, palette.surface),
+        ('danger on dangerSoft', palette.danger, palette.dangerSoft),
+        ('neutral on neutralSoft', palette.neutral, palette.neutralSoft),
+      ];
+      for (final (label, foreground, background) in pairs) {
+        _expectTextContrast(foreground, background, label);
+      }
+    });
+  }
 
   testWidgets('Settings changes the app theme and System follows the OS', (
     tester,
