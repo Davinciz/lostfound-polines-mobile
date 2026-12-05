@@ -8,7 +8,9 @@ import 'package:campus_lostfound_mobile/services/theme_controller.dart';
 import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/utils/widgets.dart';
+import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,6 +36,45 @@ void _expectTextContrast(Color foreground, Color background, String pair) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final (name, theme, assetName) in [
+    ('Light', AppTheme.lightTheme, 'lostfound-logo-simple.svg'),
+    ('Dark', AppTheme.darkTheme, 'lostfound-logo-dark-simple.svg'),
+  ]) {
+    testWidgets('$name theme renders the official wordmark', (tester) async {
+      final svg = find.byType(SvgPicture);
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: const Scaffold(body: Center(child: AppLogo())),
+          ),
+        );
+        final loader = tester.widget<SvgPicture>(svg).bytesLoader;
+        expect(
+          loader,
+          isA<SvgAssetLoader>().having(
+            (asset) => asset.assetName,
+            'asset path',
+            'assets/images/logo/$assetName',
+          ),
+        );
+        final picture = await vg.loadPicture(loader, tester.element(svg));
+        picture.picture.dispose();
+      });
+      await tester.pumpAndSettle();
+
+      final renderedLogo = find.descendant(
+        of: svg,
+        matching: find.byType(FittedBox),
+      );
+      expect(renderedLogo, findsOneWidget);
+      final size = tester.getSize(svg);
+      expect(size.width, closeTo(180, 0.1));
+      expect(size.height, closeTo(180 * 65.5 / 326, 0.1));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   test('Light theme exposes the updated contrast colors', () {
     final palette = AppTheme.lightTheme.extension<AppPalette>()!;
