@@ -6,16 +6,18 @@ import 'package:flutter/material.dart';
 /// baru supaya tidak ada pemakaian yang putus; pemakaian baru sebaiknya memakai
 /// nama token di bawah.
 class AppColors {
+  static AppPalette of(BuildContext context) =>
+      Theme.of(context).extension<AppPalette>() ?? AppPalette.light;
+
   // Brand / aksi utama
   static const Color primary = Color(0xFF111111); // hitam
   static const Color primaryDark = Color(0xFF000000);
   static const Color primarySoft = Color(0xFFFFF3B0);
   static const Color accentYellow = Color(0xFFF5C400);
 
-  static const Color navInactive = Color(0xFF4A443A);
-  static const Color photoPlaceholder = Color(0xFFE9E1D0);
-  static const Color labelLost = Color(0xFFB4472F);
-  // Present in FigCraft; final approval of this token is pending.
+  static const Color navInactive = Color(0xFF64748B);
+  static const Color photoPlaceholder = Color(0xFFE8ECF1);
+  static const Color labelLost = Color(0xFFC2560A);
   static const Color textOnInk = Color(0xFFCFCABF);
 
   // Status semantik
@@ -29,11 +31,11 @@ class AppColors {
   static const Color neutralSoft = Color(0xFFEEF0F3);
 
   // Dasar
-  static const Color bg = Color(0xFFF6F1E7);
+  static const Color bg = Color(0xFFF4F5F7);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color text = Color(0xFF111111);
-  static const Color textSecondary = Color(0xFF5A5347);
-  static const Color border = Color(0xFFE5E5E5);
+  static const Color textSecondary = Color(0xFF64748B);
+  static const Color border = Color(0xFFE2E8F0);
   static const Color disabled = Color(0xFFD9D9D9);
   static const Color onPrimary = Color(0xFFFFFFFF);
   static const Color scrim = Color(0x73000000);
@@ -88,4 +90,182 @@ class AppColors {
     'rejected': 'Ditolak',
     'withdrawn': 'Dibatalkan',
   };
+}
+
+@immutable
+class AppPalette extends ThemeExtension<AppPalette> {
+  final Color bg;
+  final Color surface;
+  final Color primary;
+  final Color primaryDark;
+  final Color onPrimary;
+  final Color accentYellow;
+  final Color primarySoft;
+  final Color text;
+  final Color textSecondary;
+  final Color navInactive;
+  final Color border;
+  final Color photoPlaceholder;
+  final Color success;
+  final Color successSoft;
+  final Color warning;
+  final Color warningSoft;
+  final Color danger;
+  final Color dangerSoft;
+  final Color neutral;
+  final Color neutralSoft;
+  final Color disabled;
+
+  const AppPalette({
+    required this.bg,
+    required this.surface,
+    required this.primary,
+    required this.primaryDark,
+    required this.onPrimary,
+    required this.accentYellow,
+    required this.primarySoft,
+    required this.text,
+    required this.textSecondary,
+    required this.navInactive,
+    required this.border,
+    required this.photoPlaceholder,
+    required this.success,
+    required this.successSoft,
+    required this.warning,
+    required this.warningSoft,
+    required this.danger,
+    required this.dangerSoft,
+    required this.neutral,
+    required this.neutralSoft,
+    required this.disabled,
+  });
+
+  Color get labelLost => warning;
+
+  static const light = AppPalette(
+    bg: AppColors.bg,
+    surface: AppColors.surface,
+    primary: AppColors.primary,
+    primaryDark: AppColors.primaryDark,
+    onPrimary: AppColors.onPrimary,
+    accentYellow: AppColors.accentYellow,
+    primarySoft: AppColors.primarySoft,
+    text: AppColors.text,
+    textSecondary: AppColors.textSecondary,
+    navInactive: AppColors.navInactive,
+    border: AppColors.border,
+    photoPlaceholder: AppColors.photoPlaceholder,
+    success: AppColors.success,
+    successSoft: AppColors.successSoft,
+    warning: AppColors.warning,
+    warningSoft: AppColors.warningSoft,
+    danger: AppColors.danger,
+    dangerSoft: AppColors.dangerSoft,
+    neutral: AppColors.neutral,
+    neutralSoft: AppColors.neutralSoft,
+    disabled: AppColors.disabled,
+  );
+
+  static const dark = AppPalette(
+    bg: Color(0xFF0A0A0A),
+    surface: Color(0xFF141414),
+    primary: Color(0xFFF5C400),
+    primaryDark: Color(0xFFD9A600),
+    onPrimary: Color(0xFF111111),
+    accentYellow: Color(0xFFF5C400),
+    primarySoft: Color(0xFF3A2C05),
+    text: Color(0xFFF5F5F5),
+    textSecondary: Color(0xFFA3A3A3),
+    navInactive: Color(0xFF737373),
+    border: Color(0xFF262626),
+    photoPlaceholder: Color(0xFF1F1F1F),
+    success: Color(0xFF4ADE80),
+    successSoft: Color(0xFF12271C),
+    warning: Color(0xFFFB923C),
+    warningSoft: Color(0xFF2A1E11),
+    danger: Color(0xFFF87171),
+    dangerSoft: Color(0xFF2A161A),
+    neutral: Color(0xFF9AA3B8),
+    neutralSoft: Color(0xFF232838),
+    disabled: Color(0xFF383838),
+  );
+
+  @override
+  AppPalette copyWith({
+    Color? bg,
+    Color? surface,
+    Color? primary,
+    Color? primaryDark,
+    Color? onPrimary,
+    Color? accentYellow,
+    Color? primarySoft,
+    Color? text,
+    Color? textSecondary,
+    Color? navInactive,
+    Color? border,
+    Color? photoPlaceholder,
+    Color? success,
+    Color? successSoft,
+    Color? warning,
+    Color? warningSoft,
+    Color? danger,
+    Color? dangerSoft,
+    Color? neutral,
+    Color? neutralSoft,
+    Color? disabled,
+  }) => AppPalette(
+    bg: bg ?? this.bg,
+    surface: surface ?? this.surface,
+    primary: primary ?? this.primary,
+    primaryDark: primaryDark ?? this.primaryDark,
+    onPrimary: onPrimary ?? this.onPrimary,
+    accentYellow: accentYellow ?? this.accentYellow,
+    primarySoft: primarySoft ?? this.primarySoft,
+    text: text ?? this.text,
+    textSecondary: textSecondary ?? this.textSecondary,
+    navInactive: navInactive ?? this.navInactive,
+    border: border ?? this.border,
+    photoPlaceholder: photoPlaceholder ?? this.photoPlaceholder,
+    success: success ?? this.success,
+    successSoft: successSoft ?? this.successSoft,
+    warning: warning ?? this.warning,
+    warningSoft: warningSoft ?? this.warningSoft,
+    danger: danger ?? this.danger,
+    dangerSoft: dangerSoft ?? this.dangerSoft,
+    neutral: neutral ?? this.neutral,
+    neutralSoft: neutralSoft ?? this.neutralSoft,
+    disabled: disabled ?? this.disabled,
+  );
+
+  @override
+  AppPalette lerp(ThemeExtension<AppPalette>? other, double t) {
+    if (other is! AppPalette) return this;
+    return AppPalette(
+      bg: Color.lerp(bg, other.bg, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      primary: Color.lerp(primary, other.primary, t)!,
+      primaryDark: Color.lerp(primaryDark, other.primaryDark, t)!,
+      onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
+      accentYellow: Color.lerp(accentYellow, other.accentYellow, t)!,
+      primarySoft: Color.lerp(primarySoft, other.primarySoft, t)!,
+      text: Color.lerp(text, other.text, t)!,
+      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      navInactive: Color.lerp(navInactive, other.navInactive, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      photoPlaceholder: Color.lerp(
+        photoPlaceholder,
+        other.photoPlaceholder,
+        t,
+      )!,
+      success: Color.lerp(success, other.success, t)!,
+      successSoft: Color.lerp(successSoft, other.successSoft, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      warningSoft: Color.lerp(warningSoft, other.warningSoft, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      dangerSoft: Color.lerp(dangerSoft, other.dangerSoft, t)!,
+      neutral: Color.lerp(neutral, other.neutral, t)!,
+      neutralSoft: Color.lerp(neutralSoft, other.neutralSoft, t)!,
+      disabled: Color.lerp(disabled, other.disabled, t)!,
+    );
+  }
 }
