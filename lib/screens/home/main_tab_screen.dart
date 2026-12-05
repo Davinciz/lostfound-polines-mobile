@@ -137,47 +137,58 @@ class _MainTabScreenState extends State<MainTabScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Keyboard terbuka → sembunyikan FAB agar tidak menutupi konten/input.
+    // Sembunyikan navigasi saat keyboard membuka area input Cari.
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final unreadCount = context.watch<UnreadBadgeNotifier>().count;
 
     return Scaffold(
-      // Keep the stack mounted while replaying the entrance on tab changes.
-      body: AnimatedBuilder(
-        animation: _tabEntrance,
-        builder: (context, child) {
-          final progress = disableAnimations
-              ? 1.0
-              : Curves.easeOutCubic.transform(_tabEntrance.value);
-          return Opacity(
-            opacity: progress,
-            child: Transform.translate(
-              offset: Offset(0, 6 * (1 - progress)),
-              child: child,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          _buildTabs(disableAnimations),
+          if (!keyboardOpen)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: AppBottomNav(
+                selectedIndex: _currentIndex,
+                unreadCount: unreadCount,
+                onSelect: _selectTab,
+                onReport: () => openReportForm(context),
+              ),
             ),
-          );
-        },
-        child: IndexedStack(
-          index: _currentIndex,
-          children: [
-            for (final (index, screen) in _screens.indexed)
-              HeroMode(enabled: index == _currentIndex, child: screen),
-            HeroMode(
-              enabled: _currentIndex == _profileTabIndex,
-              child: ProfilScreen(isActive: _currentIndex == _profileTabIndex),
-            ),
-          ],
-        ),
+        ],
       ),
-      bottomNavigationBar: keyboardOpen
-          ? null
-          : AppBottomNav(
-              selectedIndex: _currentIndex,
-              unreadCount: unreadCount,
-              onSelect: _selectTab,
-              onReport: () => openReportForm(context),
-            ),
     );
   }
+
+  // Keep the stack mounted while replaying the entrance on tab changes.
+  Widget _buildTabs(bool disableAnimations) => AnimatedBuilder(
+    animation: _tabEntrance,
+    builder: (context, child) {
+      final progress = disableAnimations
+          ? 1.0
+          : Curves.easeOutCubic.transform(_tabEntrance.value);
+      return Opacity(
+        opacity: progress,
+        child: Transform.translate(
+          offset: Offset(0, 6 * (1 - progress)),
+          child: child,
+        ),
+      );
+    },
+    child: IndexedStack(
+      index: _currentIndex,
+      children: [
+        for (final (index, screen) in _screens.indexed)
+          HeroMode(enabled: index == _currentIndex, child: screen),
+        HeroMode(
+          enabled: _currentIndex == _profileTabIndex,
+          child: ProfilScreen(isActive: _currentIndex == _profileTabIndex),
+        ),
+      ],
+    ),
+  );
 }

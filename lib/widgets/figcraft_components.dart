@@ -346,8 +346,11 @@ class _FeedSkeletonCard extends StatelessWidget {
   );
 }
 
-/// Five equally sized hit targets; reporting stays an action, not a route.
+/// Four tab destinations and a central report action.
 class AppBottomNav extends StatelessWidget {
+  static const height = 68.0;
+  static const bottomGap = 10.0;
+
   final int selectedIndex;
   final int? unreadCount;
   final ValueChanged<int> onSelect;
@@ -361,39 +364,79 @@ class AppBottomNav extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    minimum: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-    child: Material(
-      color: AppColors.of(context).surface,
-      borderRadius: BorderRadius.circular(999),
-      child: SizedBox(
-        height: 68,
-        child: Row(
-          children: [
-            _slot(context, 0, Icons.home_outlined, 'Beranda'),
-            _slot(context, 1, Icons.search, 'Cari'),
-            Expanded(
-              child: Center(
-                child: IconButton.filled(
-                  tooltip: 'Buat laporan',
-                  onPressed: onReport,
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.accentYellow,
-                    foregroundColor: AppColors.onAccent,
-                    fixedSize: const Size(56, 56),
-                  ),
-                  icon: const Icon(Icons.add, size: 28),
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final shape = StadiumBorder(
+      side: BorderSide(
+        color: isDark ? const Color(0xFF2E2E2E) : const Color(0xFFE2E8F0),
+      ),
+    );
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, bottomGap),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: shape,
+            color: isDark ? const Color(0xFF18181B) : Colors.white,
+            shadows: isDark
+                ? const [
+                    BoxShadow(
+                      color: Color.from(alpha: 0.55, red: 0, green: 0, blue: 0),
+                      blurRadius: 22,
+                      offset: Offset(0, 8),
+                    ),
+                  ]
+                : const [
+                    BoxShadow(
+                      color: Color.from(alpha: 0.12, red: 0, green: 0, blue: 0),
+                      blurRadius: 20,
+                      offset: Offset(0, 8),
+                    ),
+                    BoxShadow(
+                      color: Color.from(alpha: 0.06, red: 0, green: 0, blue: 0),
+                      blurRadius: 4,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+          ),
+          // The decoration only hits within the stadium. Clip the button
+          // hit regions and ink to that same path, leaving the shadow outside.
+          child: ClipPath.shape(
+            shape: shape,
+            child: Material(
+              type: MaterialType.transparency,
+              child: SizedBox(
+                height: height,
+                child: Row(
+                  children: [
+                    _slot(context, 0, Icons.home_outlined, 'Beranda'),
+                    _slot(context, 1, Icons.search, 'Cari'),
+                    Expanded(
+                      child: Center(
+                        child: IconButton.filled(
+                          tooltip: 'Buat laporan',
+                          onPressed: onReport,
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.accentYellow,
+                            foregroundColor: AppColors.onAccent,
+                            fixedSize: const Size(56, 56),
+                          ),
+                          icon: const Icon(Icons.add, size: 28),
+                        ),
+                      ),
+                    ),
+                    _slot(context, 2, Icons.chat_bubble_outline, 'Chat'),
+                    _slot(context, 3, Icons.person_outline, 'Profil'),
+                  ],
                 ),
               ),
             ),
-            _slot(context, 2, Icons.chat_bubble_outline, 'Chat'),
-            _slot(context, 3, Icons.person_outline, 'Profil'),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _slot(BuildContext context, int index, IconData icon, String label) =>
       Expanded(
@@ -407,7 +450,7 @@ class AppBottomNav extends StatelessWidget {
                 fixedSize: const Size(44, 44),
                 backgroundColor: selectedIndex == index
                     ? AppColors.of(context).primary
-                    : AppColors.of(context).surface,
+                    : Colors.transparent,
                 foregroundColor: selectedIndex == index
                     ? AppColors.of(context).onPrimary
                     : AppColors.of(context).navInactive,
