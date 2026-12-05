@@ -12,6 +12,7 @@ import '../../models/user.dart';
 import '../../services/maps_service.dart';
 import '../../services/unread_badge_notifier.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/time_ago.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
@@ -303,12 +304,9 @@ class _ReportDetailViewState extends State<ReportDetailView> {
   Widget _buildSectionCard(Widget child, {required Duration delay}) => Reveal(
     delay: delay,
     child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.of(context).surface,
-        borderRadius: BorderRadius.all(Radius.circular(20)),
-        border: Border.fromBorderSide(
-          BorderSide(color: AppColors.of(context).border),
-        ),
+      decoration: AppTheme.surfaceDecoration(
+        context,
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
       ),
       child: Padding(padding: const EdgeInsets.all(16), child: child),
     ),

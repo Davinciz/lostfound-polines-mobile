@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/unread_badge_notifier.dart';
 import '../utils/app_colors.dart';
 import '../utils/time_ago.dart';
+import 'app_surface.dart';
 
 /// A short entrance that also respects the system's reduced-motion setting.
 class Reveal extends StatelessWidget {
@@ -156,10 +157,7 @@ class _FeedReportCardState extends State<FeedReportCard> {
         ? Duration.zero
         : const Duration(milliseconds: 120),
     curve: Curves.easeOutCubic,
-    child: Material(
-      color: widget.featured
-          ? AppColors.of(context).primary
-          : AppColors.of(context).surface,
+    child: AppSurface(
       borderRadius: BorderRadius.circular(widget.featured ? 28 : 24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -208,9 +206,7 @@ class _FeedReportCardState extends State<FeedReportCard> {
                             fontSize: widget.featured ? 22 : 16,
                             height: 1.28,
                             fontWeight: FontWeight.bold,
-                            color: widget.featured
-                                ? AppColors.of(context).onPrimary
-                                : AppColors.of(context).text,
+                            color: AppColors.of(context).text,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -218,9 +214,7 @@ class _FeedReportCardState extends State<FeedReportCard> {
                           '${widget.location?.trim().isNotEmpty == true ? widget.location : 'Lokasi tidak diketahui'} · ${timeAgo(widget.createdAt)}',
                           style: TextStyle(
                             fontSize: widget.featured ? 13 : 12,
-                            color: widget.featured
-                                ? AppColors.of(context).onPrimary
-                                : AppColors.of(context).textSecondary,
+                            color: AppColors.of(context).textSecondary,
                           ),
                         ),
                       ],

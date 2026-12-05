@@ -7,6 +7,7 @@ import '../../models/lost_report.dart';
 import '../../utils/api_error.dart';
 import '../../services/building_service.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
@@ -310,22 +311,32 @@ class SearchScreenState extends State<SearchScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      focusNode: _focusNode,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        hintText: 'Cari berdasarkan judul...',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: _clear,
-                              )
-                            : null,
+                    child: DecoratedBox(
+                      decoration: AppTheme.surfaceDecoration(
+                        context,
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.inputRadius,
+                        ),
+                        paintBorder: false,
                       ),
-                      onSubmitted: (_) => _search(),
-                      onChanged: (_) => setState(() {}),
+                      child: TextField(
+                        controller: _searchController,
+                        focusNode: _focusNode,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          filled: false,
+                          hintText: 'Cari berdasarkan judul...',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: _clear,
+                                )
+                              : null,
+                        ),
+                        onSubmitted: (_) => _search(),
+                        onChanged: (_) => setState(() {}),
+                      ),
                     ),
                   ),
                   IconButton(

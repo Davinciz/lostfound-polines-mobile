@@ -7,6 +7,7 @@ import '../../models/lost_report.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/network_error_state.dart';
@@ -273,8 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ? Duration.zero
           : const Duration(milliseconds: 120),
       curve: Curves.easeOutCubic,
-      child: Material(
-        color: AppColors.of(context).surface,
+      child: AppSurface(
         borderRadius: BorderRadius.circular(999),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
@@ -321,20 +321,10 @@ class _HomeScreenState extends State<HomeScreen> {
       'found' => Alignment.centerRight,
       _ => Alignment.centerLeft,
     };
-    final colors = AppColors.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Material(
-        color: dark ? colors.surface : colors.primary,
-        borderRadius: dark ? null : BorderRadius.circular(999),
-        shape: dark
-            ? RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(999),
-                side: BorderSide(color: colors.border),
-              )
-            : null,
+      child: AppSurface(
+        borderRadius: BorderRadius.circular(999),
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: LayoutBuilder(
@@ -570,7 +560,7 @@ class _FeedTab extends StatelessWidget {
                     ? AppColors.onAccent
                     : Theme.of(context).brightness == Brightness.dark
                     ? const Color(0xFFD4D4D4)
-                    : AppColors.onPrimary,
+                    : AppColors.of(context).text,
               ),
             ),
           ),

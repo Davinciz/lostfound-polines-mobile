@@ -194,13 +194,14 @@ class ProfilScreen extends StatelessWidget {
                     enabled: isActive,
                     delay: const Duration(milliseconds: 60),
                     child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.of(context).surface,
+                      decoration: AppTheme.surfaceDecoration(
+                        context,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.of(context).border),
                       ),
-                      child: ClipRRect(
+                      child: Material(
+                        type: MaterialType.transparency,
                         borderRadius: BorderRadius.circular(20),
+                        clipBehavior: Clip.antiAlias,
                         child: Column(
                           children: [
                             _MenuTile(

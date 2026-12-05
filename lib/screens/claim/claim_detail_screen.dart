@@ -10,6 +10,7 @@ import '../../services/unread_badge_notifier.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/app_surface.dart';
 import '../../utils/api_error.dart';
 import '../../widgets/claim_actions.dart';
 import '../../widgets/figcraft_components.dart';
@@ -169,56 +170,55 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Reveal(
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.of(context).neutralSoft,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: 64,
-                      height: 64,
-                      child: photo != null
-                          ? Image.network(
-                              photo,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const _PhotoFallback(),
-                            )
-                          : const _PhotoFallback(),
+            child: AppSurface(
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 64,
+                        height: 64,
+                        child: photo != null
+                            ? Image.network(
+                                photo,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const _PhotoFallback(),
+                              )
+                            : const _PhotoFallback(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        if (code != null && code.isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            code,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: AppColors.of(context).textSecondary,
-                                ),
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall,
                           ),
+                          if (code != null && code.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              code,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: AppColors.of(context).textSecondary,
+                                  ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  StatusBadge(status: claim.status, kind: StatusKind.claim),
-                ],
+                    const SizedBox(width: 8),
+                    StatusBadge(status: claim.status, kind: StatusKind.claim),
+                  ],
+                ),
               ),
             ),
           ),

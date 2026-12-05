@@ -7,11 +7,53 @@ import 'app_colors.dart';
 class AppTheme {
   static const double buttonRadius = 12;
   static const double pillRadius = 999;
+  static const double inputRadius = 16;
   static const double radiusMd = 24; // card
   static const double radiusLg = 28; // bottom sheet, modal
 
   static final lightTheme = _build(AppPalette.light, Brightness.light);
   static final darkTheme = _build(AppPalette.dark, Brightness.dark);
+
+  static BoxDecoration surfaceDecoration(
+    BuildContext context, {
+    required BorderRadius borderRadius,
+    bool paintBorder = true,
+  }) {
+    final colors = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return BoxDecoration(
+      color: colors.surface,
+      gradient: dark
+          ? LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [const Color(0xFF191919), colors.surface],
+            )
+          : null,
+      borderRadius: borderRadius,
+      border: paintBorder ? Border.all(color: colors.border) : null,
+      boxShadow: dark
+          ? const [
+              BoxShadow(
+                color: Color(0x52000000),
+                offset: Offset(0, 4),
+                blurRadius: 12,
+              ),
+            ]
+          : const [
+              BoxShadow(
+                color: Color(0x0F000000),
+                offset: Offset(0, 2),
+                blurRadius: 8,
+              ),
+              BoxShadow(
+                color: Color(0x0A000000),
+                offset: Offset(0, 1),
+                blurRadius: 2,
+              ),
+            ],
+    );
+  }
 
   static ThemeData _build(AppPalette colors, Brightness brightness) {
     final dark = brightness == Brightness.dark;
@@ -197,7 +239,7 @@ class AppTheme {
 
   static OutlineInputBorder _inputBorder(Color color, double width) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(inputRadius),
       borderSide: BorderSide(color: color, width: width),
     );
   }

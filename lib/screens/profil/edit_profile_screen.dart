@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
+import '../../widgets/app_surface.dart';
 import '../../utils/api_error.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
@@ -197,7 +198,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           const SizedBox(height: 16),
           Reveal(
             delay: const Duration(milliseconds: 120),
-            child: Card(
+            child: AppSurfaceCard(
               child: SwitchListTile(
                 value: _waVisible,
                 onChanged: _isSavingWa || !hasSavedWhatsApp || !hasDraftWhatsApp

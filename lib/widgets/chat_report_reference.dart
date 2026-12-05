@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/conversation.dart';
 import '../utils/app_colors.dart';
+import 'app_surface.dart';
 import 'figcraft_components.dart';
 
 class ChatReportReferenceCard extends StatefulWidget {
@@ -33,6 +34,7 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final onTap = widget.onTap;
     final reference = widget.reference;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
@@ -47,8 +49,7 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
           scale: pressed ? 0.985 : 1,
           duration: duration,
           curve: Curves.easeOutCubic,
-          child: Material(
-            color: AppColors.of(context).surface,
+          child: AppSurface(
             borderRadius: BorderRadius.circular(32),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -92,18 +93,16 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.of(
-                                    context,
-                                  ).reportKindBackground(reference.isLost),
+                                  color: colors.reportKindBackground(
+                                    reference.isLost,
+                                  ),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
                                   reference.isLost ? 'Hilang' : 'Ditemukan',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.of(
-                                      context,
-                                    ).reportKind(reference.isLost),
+                                    color: colors.reportKind(reference.isLost),
                                   ),
                                 ),
                               ),

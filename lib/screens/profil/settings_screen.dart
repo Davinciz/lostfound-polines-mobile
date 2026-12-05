@@ -5,6 +5,7 @@ import '../../api/api_client.dart';
 import '../../services/theme_controller.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
@@ -330,10 +331,9 @@ class _CardContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.of(context).surface,
+      decoration: AppTheme.surfaceDecoration(
+        context,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.of(context).border),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),

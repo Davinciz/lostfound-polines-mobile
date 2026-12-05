@@ -10,6 +10,7 @@ import '../../models/found_report.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 
 class ClaimScreen extends StatefulWidget {
@@ -319,59 +320,59 @@ class _ClaimScreenState extends State<ClaimScreen> {
         ? report.photoUrls
         : (report as LostReport).photoUrls;
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.of(context).surface,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              width: 64,
-              height: 64,
-              child: photoUrls.isNotEmpty
-                  ? Image.network(
-                      photoUrls.first,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const _PhotoFallback(),
-                    )
-                  : const _PhotoFallback(),
+    return AppSurface(
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: 64,
+                height: 64,
+                child: photoUrls.isNotEmpty
+                    ? Image.network(
+                        photoUrls.first,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const _PhotoFallback(),
+                      )
+                    : const _PhotoFallback(),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isFound ? 'Barang ditemukan' : 'Barang hilang',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.of(context).reportKind(!isFound),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isFound ? 'Barang ditemukan' : 'Barang hilang',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.of(context).reportKind(!isFound),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                if (code != null && code.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
-                    code,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AppColors.of(context).textSecondary),
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
+                  if (code != null && code.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      code,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.of(context).textSecondary,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

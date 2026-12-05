@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/time_ago.dart';
 import '../screens/laporan/report_form_screen.dart';
+import '../widgets/app_surface.dart';
 import '../widgets/figcraft_components.dart';
 
 class AppSnackBar {
@@ -536,7 +537,7 @@ class _ReportCardState extends State<ReportCard> {
           ? Duration.zero
           : const Duration(milliseconds: 120),
       curve: Curves.easeOutCubic,
-      child: Card(
+      child: AppSurfaceCard(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onTap,
