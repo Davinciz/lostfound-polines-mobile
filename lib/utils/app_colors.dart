@@ -21,17 +21,17 @@ class AppColors {
   static const Color accentYellow = Color(0xFFF5C400);
   static const Color onAccent = primary;
 
-  static const Color navInactive = Color(0xFF64748B);
+  static const Color navInactive = textSecondary;
   static const Color photoPlaceholder = Color(0xFFE8ECF1);
-  static const Color labelLost = Color(0xFFC2560A);
+  static const Color labelLost = warning;
   static const Color textOnInk = Color(0xFFCFCABF);
 
   // Status semantik
   static const Color success = Color(0xFF15803D);
   static const Color successSoft = Color(0xFFEAF7EE);
-  static const Color warning = Color(0xFFC2560A);
+  static const Color warning = Color(0xFFA84106);
   static const Color warningSoft = Color(0xFFFFF1E6);
-  static const Color danger = Color(0xFFDC2626);
+  static const Color danger = Color(0xFFB91C1C);
   static const Color dangerSoft = Color(0xFFFDECEC);
   static const Color neutral = Color(0xFF475467);
   static const Color neutralSoft = Color(0xFFEEF0F3);
@@ -40,7 +40,7 @@ class AppColors {
   static const Color bg = Color(0xFFF4F5F7);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color text = Color(0xFF111111);
-  static const Color textSecondary = Color(0xFF64748B);
+  static const Color textSecondary = Color(0xFF526071);
   static const Color border = Color(0xFFE2E8F0);
   static const Color disabled = Color(0xFFD9D9D9);
   static const Color onPrimary = Color(0xFFFFFFFF);
