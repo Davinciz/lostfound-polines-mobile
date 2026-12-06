@@ -339,12 +339,18 @@ class SearchScreenState extends State<SearchScreen> {
 
   Widget _sheetLabel(BuildContext ctx, String text) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
-    child: Text(text, style: Theme.of(ctx).textTheme.titleMedium),
+    child: Text(
+      text,
+      style: Theme.of(ctx).textTheme.titleMedium
+          ?.copyWith(color: AppColors.of(ctx).text),
+    ),
   );
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Scaffold(
+      backgroundColor: colors.bg,
       body: SafeArea(
         bottom: widget.bottomNavigationClearance == 0,
         child: Column(
