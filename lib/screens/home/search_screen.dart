@@ -161,26 +161,43 @@ class SearchScreenState extends State<SearchScreen> {
     }
     if (!mounted) return;
 
+    const sheetRadius = BorderRadius.vertical(
+      top: Radius.circular(AppTheme.radiusLg),
+    );
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(borderRadius: sheetRadius),
+      sheetAnimationStyle: disableAnimations
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 16,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+        builder: (ctx, setSheet) => DecoratedBox(
+          decoration: AppTheme.surfaceDecoration(
+            ctx,
+            borderRadius: sheetRadius,
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              20,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Filter', style: Theme.of(ctx).textTheme.titleLarge),
+                  Text(
+                    'Filter',
+                    style: Theme.of(ctx).textTheme.titleLarge
+                        ?.copyWith(color: AppColors.of(ctx).text),
+                  ),
                 const SizedBox(height: 16),
                 _sheetLabel(ctx, 'Jenis'),
                 Wrap(
