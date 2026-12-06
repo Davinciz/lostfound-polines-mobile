@@ -172,18 +172,18 @@ class ProfilScreen extends StatelessWidget {
                         context,
                         borderRadius: BorderRadius.circular(20),
                       ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(
-                          child: CircleAvatar(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: CircleAvatar(
                               radius: 40,
                               backgroundColor: colors.primary,
-                            child: Text(
-                              initials,
+                              child: Text(
+                                initials,
                                 style: textTheme.headlineSmall?.copyWith(
                                   color: colors.onPrimary,
-                                fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                             ),
@@ -199,9 +199,9 @@ class ProfilScreen extends StatelessWidget {
                           ),
                           if (email.isNotEmpty) ...[
                             const SizedBox(height: 4),
-                          Text(
+                            Text(
                               email,
-                            textAlign: TextAlign.center,
+                              textAlign: TextAlign.center,
                               style: textTheme.bodyMedium?.copyWith(
                                 color: colors.textSecondary,
                               ),
@@ -214,11 +214,11 @@ class ProfilScreen extends StatelessWidget {
                               textAlign: TextAlign.center,
                               style: textTheme.bodySmall?.copyWith(
                                 color: colors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
                           const SizedBox(height: 16),
-                        Center(
+                          Center(
                             child: OutlinedButton.icon(
                               onPressed: () => Navigator.of(context).push(
                                 MaterialPageRoute(
@@ -235,7 +235,7 @@ class ProfilScreen extends StatelessWidget {
                             ),
                           ),
                         ],
-                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -243,66 +243,66 @@ class ProfilScreen extends StatelessWidget {
                     enabled: isActive,
                     delay: const Duration(milliseconds: 60),
                     child: AppSurface(
-                        borderRadius: BorderRadius.circular(20),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          children: [
-                            _MenuTile(
-                              icon: Icons.folder_outlined,
-                              title: 'Laporan Saya',
-                              subtitle:
-                                  'Barang hilang & temuan yang kamu laporkan',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const MyReportsScreen(),
-                                ),
+                      borderRadius: BorderRadius.circular(20),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          _MenuTile(
+                            icon: Icons.folder_outlined,
+                            title: 'Laporan Saya',
+                            subtitle:
+                                'Barang hilang & temuan yang kamu laporkan',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const MyReportsScreen(),
                               ),
                             ),
+                          ),
                           const Divider(height: 1, indent: 72, endIndent: 16),
-                            _MenuTile(
-                              icon: Icons.verified_user_outlined,
-                              title: 'Claim Saya',
-                              subtitle: 'Pantau proses klaim barangmu',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const MyClaimsScreen(),
-                                ),
+                          _MenuTile(
+                            icon: Icons.verified_user_outlined,
+                            title: 'Claim Saya',
+                            subtitle: 'Pantau proses klaim barangmu',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const MyClaimsScreen(),
                               ),
                             ),
+                          ),
                           const Divider(height: 1, indent: 72, endIndent: 16),
-                            _MenuTile(
-                              icon: Icons.settings_outlined,
-                              title: 'Pengaturan',
-                              subtitle: 'Tema, notifikasi, dan preferensi akun',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const SettingsScreen(),
-                                ),
+                          _MenuTile(
+                            icon: Icons.settings_outlined,
+                            title: 'Pengaturan',
+                            subtitle: 'Tema, notifikasi, dan preferensi akun',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const SettingsScreen(),
                               ),
                             ),
+                          ),
                           const Divider(height: 1, indent: 72, endIndent: 16),
-                            _MenuTile(
-                              icon: Icons.help_outline_rounded,
-                              title: 'Bantuan',
-                              subtitle: 'Pusat bantuan & FAQ kampus',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const HelpScreen(),
-                                ),
+                          _MenuTile(
+                            icon: Icons.help_outline_rounded,
+                            title: 'Bantuan',
+                            subtitle: 'Pusat bantuan & FAQ kampus',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const HelpScreen(),
                               ),
                             ),
+                          ),
                           const Divider(height: 1, indent: 72, endIndent: 16),
-                            _MenuTile(
-                              icon: Icons.info_outline_rounded,
-                              title: 'Tentang Aplikasi',
-                              subtitle: 'Versi 1.0.0 · Lost & Found Polines',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const AboutScreen(),
-                                ),
+                          _MenuTile(
+                            icon: Icons.info_outline_rounded,
+                            title: 'Tentang Aplikasi',
+                            subtitle: 'Versi 1.0.0 · Lost & Found Polines',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const AboutScreen(),
                               ),
                             ),
-                          ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -369,6 +369,8 @@ class _MenuTileState extends State<_MenuTile> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final duration = disableAnimations
         ? Duration.zero
@@ -388,36 +390,28 @@ class _MenuTileState extends State<_MenuTile> {
         child: ListTile(
           dense: true,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 0,
+            horizontal: 16,
+            vertical: 4,
           ),
           leading: Container(
-            width: 36,
-            height: 36,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: AppColors.of(context).bg,
+              color: colors.neutralSoft,
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              widget.icon,
-              size: 18,
-              color: AppColors.of(context).text,
-            ),
+            child: Icon(widget.icon, size: 20, color: colors.text),
           ),
           title: Text(
             widget.title,
-            style: TextStyle(
-              fontSize: 14,
+            style: textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppColors.of(context).text,
+              color: colors.text,
             ),
           ),
           subtitle: Text(
             widget.subtitle,
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.of(context).textSecondary,
-            ),
+            style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -427,8 +421,8 @@ class _MenuTileState extends State<_MenuTile> {
             curve: Curves.easeOutCubic,
             child: Icon(
               Icons.chevron_right_rounded,
-              color: AppColors.of(context).textSecondary,
-              size: 18,
+              color: colors.textSecondary,
+              size: 20,
             ),
           ),
         ),
