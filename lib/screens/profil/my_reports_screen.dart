@@ -281,23 +281,29 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   }
 
   Widget _buildTab(ReportsTab tab) {
+    final colors = AppColors.of(context);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final items = _forTab(tab);
 
     if (items.isEmpty) {
       // RefreshIndicator butuh scrollable agar pull-to-refresh tetap aktif
       // di empty state.
       return RefreshIndicator(
+        color: colors.primary,
+        backgroundColor: colors.surface,
         onRefresh: () => _load(showFullSpinner: false),
-        child: ListView(
+        child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const SizedBox(height: 120),
-            EmptyState(
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
               icon: Icons.inbox_outlined,
               title: 'Belum ada laporan',
               message: tab == ReportsTab.semua
                   ? null
                   : 'Belum ada laporan di tab ini.',
+              ),
             ),
           ],
         ),
