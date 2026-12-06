@@ -12,10 +12,11 @@ import '../../utils/widgets.dart';
 import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 import '../../widgets/app_logo.dart';
+import '../../widgets/home_profile_avatar.dart';
 import '../../widgets/network_error_state.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
-import '../profil/notification_screen.dart';
+import '../profil/profil_screen.dart';
 
 /// Item gabungan untuk beranda. Membungkus salah satu dari LostReport / FoundReport.
 class _HomeItem {
@@ -81,12 +82,14 @@ class _HomeItem {
 class HomeScreen extends StatefulWidget {
   /// Dipanggil saat search bar beranda ditap → pindah ke tab Cari.
   final VoidCallback? onOpenSearch;
+  final VoidCallback? onOpenProfile;
 
   final double bottomNavigationClearance;
 
   const HomeScreen({
     super.key,
     this.onOpenSearch,
+    this.onOpenProfile,
     this.bottomNavigationClearance = 0,
   });
 
@@ -233,17 +236,14 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: AppLogo(),
                           ),
                         ),
-                        IconButton.filledTonal(
-                          tooltip: 'Notifikasi',
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.of(context).surface,
-                          ),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const NotificationScreen(),
-                            ),
-                          ),
-                          icon: const Icon(Icons.notifications_outlined),
+                        HomeProfileAvatar(
+                          onTap:
+                              widget.onOpenProfile ??
+                              () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const ProfilScreen(),
+                                ),
+                              ),
                         ),
                       ],
                     ),
