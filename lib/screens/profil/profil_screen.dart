@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_screen.dart';
@@ -26,21 +27,43 @@ class ProfilScreen extends StatelessWidget {
   });
 
   Future<void> _logout(BuildContext context, AuthProvider authProvider) async {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Keluar'),
-        content: const Text('Yakin ingin keluar dari aplikasi?'),
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Keluar',
+          style: textTheme.titleLarge?.copyWith(color: colors.text),
+        ),
+        content: Text(
+          'Yakin ingin keluar dari aplikasi?',
+          style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
+            style: TextButton.styleFrom(
+              foregroundColor: colors.textSecondary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
             child: const Text('Batal'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.of(context).danger,
-              foregroundColor: Theme.of(context).colorScheme.onError,
+              // Kontras aman di dua tema: merah + teks gelap saat Gelap,
+              // merah + teks putih saat Terang.
+              backgroundColor: colors.danger,
+              foregroundColor: dark ? colors.bg : colors.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text('Keluar'),
           ),
