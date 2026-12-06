@@ -91,10 +91,7 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
 
     if (_error != null) {
       if (isNetworkError(_error!)) {
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [NetworkErrorState(onRetry: _load)],
-        );
+        return _scrollableState(NetworkErrorState(onRetry: _load));
       }
       return ListView(
         padding: const EdgeInsets.all(16),
@@ -114,15 +111,12 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
     }
 
     if (_claims.isEmpty) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: const [
-          EmptyState(
+      return _scrollableState(
+        const EmptyState(
             icon: Icons.assignment_outlined,
             title: 'Belum ada claim',
             message: 'Claim yang kamu ajukan atau terima akan tampil di sini.',
           ),
-        ],
       );
     }
 
@@ -150,6 +144,11 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
       },
     );
   }
+
+  Widget _scrollableState(Widget child) => CustomScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
+  );
 }
 
 class _ClaimCard extends StatefulWidget {
