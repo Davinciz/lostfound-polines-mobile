@@ -197,10 +197,13 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
             ),
           ),
           bottom: TabBar(
-            labelColor: AppColors.of(context).primary,
-            unselectedLabelColor: AppColors.of(context).textSecondary,
-            indicatorColor: AppColors.of(context).primary,
-            tabs: [
+            labelColor: colors.primary,
+            unselectedLabelColor: colors.textSecondary,
+            indicatorColor: colors.primary,
+            dividerColor: colors.border,
+            labelStyle: textTheme.labelLarge,
+            unselectedLabelStyle: textTheme.labelMedium,
+            tabs: const [
               Tab(text: 'Semua'),
               Tab(text: 'Aktif'),
               Tab(text: 'Selesai'),
