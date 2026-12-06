@@ -332,7 +332,9 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
             final r = items[index];
             return Reveal(
               key: ValueKey(r.photoHeroTag),
-              delay: Duration(milliseconds: index.clamp(0, 5) * 45),
+              delay: disableAnimations
+                  ? Duration.zero
+                  : Duration(milliseconds: index.clamp(0, 5) * 45),
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: ReportCard(
