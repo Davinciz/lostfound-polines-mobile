@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
-import '../../widgets/app_surface.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/api_error.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 
@@ -121,6 +122,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       });
       AppSnackBar.error(context, apiErrorMessage(e));
     }
+  }
+
+  AppBar _appBar(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return AppBar(
+      backgroundColor: colors.bg,
+      foregroundColor: colors.text,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      title: Text(
+        'Edit Profil',
+        style: textTheme.titleLarge?.copyWith(
+          color: colors.text,
+          fontSize: 22,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
   }
 
   @override
