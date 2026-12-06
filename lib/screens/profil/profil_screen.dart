@@ -116,126 +116,126 @@ class ProfilScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: AppColors.of(context).bg,
+      backgroundColor: colors.bg,
       body: Consumer<AuthProvider>(
         builder: (context, authProvider, _) {
           final user = authProvider.user;
 
           if (user == null) {
-            return const Center(child: Text('Tidak ada data pengguna'));
+            return Center(
+              child: Text(
+                'Tidak ada data pengguna',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            );
           }
 
           final initials = _getInitials(user.name);
+          final email = user.email ?? '';
+          final nim = user.nim ?? '';
 
           return SafeArea(
             bottom: bottomNavigationClearance == 0,
             child: SingleChildScrollView(
+              // Clearance nav + 8 dp supaya tombol "Keluar" dan footer tetap
+              // terlihat penuh di atas Floating Bottom Nav Bar.
               padding: EdgeInsets.fromLTRB(
                 16,
-                12,
                 16,
-                bottomNavigationClearance == 0 ? 12 : bottomNavigationClearance,
+                16,
+                bottomNavigationClearance == 0
+                    ? 16
+                    : bottomNavigationClearance + 8,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     'Profil',
-                    style: TextStyle(
+                    style: textTheme.headlineSmall?.copyWith(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.of(context).text,
+                      color: colors.text,
                     ),
                   ),
                   const SizedBox(height: 12),
                   Reveal(
                     enabled: isActive,
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: AppTheme.surfaceDecoration(
+                        context,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Center(
                           child: CircleAvatar(
-                            radius: 42,
-                            backgroundColor: AppColors.of(context).primary,
+                              radius: 40,
+                              backgroundColor: colors.primary,
                             child: Text(
                               initials,
-                              style: TextStyle(
-                                color: AppColors.of(context).onPrimary,
-                                fontSize: 24,
+                                style: textTheme.headlineSmall?.copyWith(
+                                  color: colors.onPrimary,
                                 fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          (user.name ?? 'Pengguna').trim(),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.of(context).text,
-                          ),
-                        ),
-                        if ((user.email ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 12),
                           Text(
-                            user.email!,
+                            (user.name ?? 'Pengguna').trim(),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.of(context).textSecondary,
+                            style: textTheme.titleLarge?.copyWith(
+                              color: colors.text,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (email.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                          Text(
+                              email,
+                            textAlign: TextAlign.center,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                          if (nim.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'NIM: $nim',
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colors.textSecondary,
                             ),
                           ),
                         ],
-                        if ((user.nim ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'NIM: ${user.nim}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.of(context).textSecondary,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
+                          const SizedBox(height: 16),
                         Center(
-                          child: SizedBox(
-                            height: 36,
                             child: OutlinedButton.icon(
                               onPressed: () => Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => const EditProfileScreen(),
                                 ),
                               ),
-                              icon: Icon(
-                                Icons.tune_rounded,
-                                size: 16,
-                                color: AppColors.of(context).text,
-                              ),
-                              label: Text(
-                                'Edit Profil',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.of(context).text,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                  color: AppColors.of(context).text,
-                                  width: 1.1,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                ),
+                              icon: const Icon(Icons.tune_rounded, size: 16),
+                              label: const Text('Edit Profil'),
+                              style: _actionButtonStyle(
+                                context,
+                                foreground: colors.text,
+                                border: colors.textSecondary,
                               ),
                             ),
                           ),
+                        ],
                         ),
-                      ],
                     ),
                   ),
                   const SizedBox(height: 16),
