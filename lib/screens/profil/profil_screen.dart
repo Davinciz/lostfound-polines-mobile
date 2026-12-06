@@ -99,6 +99,21 @@ class ProfilScreen extends StatelessWidget {
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
+  /// Tombol aksi ber-radius 12 dp dengan kontras teks dari palet aktif.
+  ButtonStyle _actionButtonStyle(
+    BuildContext context, {
+    required Color foreground,
+    required Color border,
+  }) {
+    return OutlinedButton.styleFrom(
+      foregroundColor: foreground,
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      side: BorderSide(color: border, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
