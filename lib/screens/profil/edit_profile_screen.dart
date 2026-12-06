@@ -197,55 +197,55 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 context,
                 borderRadius: BorderRadius.circular(20),
               ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // TODO(ui-gap): ubah foto profil menunggu endpoint update profil.
-                _ReadOnlyField(label: 'Nama Lengkap', value: user.name),
-                if ((user.nim ?? '').isNotEmpty) ...[
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // TODO(ui-gap): ubah foto profil menunggu endpoint update profil.
+                  _ReadOnlyField(label: 'Nama Lengkap', value: user.name),
+                  if ((user.nim ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _ReadOnlyField(label: 'NIM', value: user.nim),
+                  ],
                   const SizedBox(height: 12),
-                  _ReadOnlyField(label: 'NIM', value: user.nim),
-                ],
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _whatsappController,
-                  enabled: !_isSavingWa,
-                  onChanged: (_) {
-                    setState(() {});
-                  },
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'No. WhatsApp',
-                    hintText: 'Contoh: 08xxxxxxxxxx',
+                  TextField(
+                    controller: _whatsappController,
+                    enabled: !_isSavingWa,
+                    onChanged: (_) {
+                      setState(() {});
+                    },
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'No. WhatsApp',
+                      hintText: 'Contoh: 08xxxxxxxxxx',
                       helperText: 'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                FilledButton(
+                  const SizedBox(height: 8),
+                  FilledButton(
                     style: _primaryButtonStyle(context),
-                  onPressed: _isSavingWa ? null : _saveWhatsApp,
-                  child: _isSavingWa
+                    onPressed: _isSavingWa ? null : _saveWhatsApp,
+                    child: _isSavingWa
                         ? SizedBox(
-                          width: 20,
-                          height: 20,
+                            width: 20,
+                            height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               // Kontras di atas background disabled dua tema.
                               color: colors.neutral,
                             ),
-                        )
-                      : const Text('Simpan nomor WhatsApp'),
-                ),
-                const SizedBox(height: 12),
-                _ReadOnlyField(label: 'Email', value: user.email),
-                const SizedBox(height: 8),
-                Text(
-                  'Email terikat akun Google SSO dan tidak dapat diubah.',
+                          )
+                        : const Text('Simpan nomor WhatsApp'),
+                  ),
+                  const SizedBox(height: 12),
+                  _ReadOnlyField(label: 'Email', value: user.email),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Email terikat akun Google SSO dan tidak dapat diubah.',
                     style: textTheme.bodySmall?.copyWith(
                       color: colors.textSecondary,
+                    ),
                   ),
-                ),
-              ],
+                ],
               ),
             ),
           ),
@@ -273,7 +273,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     color: colors.text,
                   ),
                 ),
+                subtitle: Text(
                   'Nomor tampil ke lawan klaim setelah klaim diterima.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
                 secondary: _isSavingWa
                     ? const SizedBox(
@@ -285,13 +289,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             'Nama, NIM, dan foto profil belum dapat diubah dari aplikasi.',
-            style: TextStyle(
-              color: AppColors.of(context).textSecondary,
-              fontSize: 12,
-            ),
+            style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
           ),
         ],
       ),
@@ -299,7 +300,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 }
 
-/// Field hanya-baca dengan gaya input disabled.
+/// Field hanya-baca dengan gaya input terkunci (bisa dibaca, tidak bisa diubah).
 class _ReadOnlyField extends StatelessWidget {
   final String label;
   final String? value;
@@ -308,11 +309,22 @@ class _ReadOnlyField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final labelStyle = textTheme.labelMedium?.copyWith(
+      color: colors.textSecondary,
+    );
     return TextFormField(
       initialValue: (value ?? '').trim().isEmpty ? '-' : value!,
       readOnly: true,
-      enabled: false,
-      decoration: InputDecoration(labelText: label),
+      style: textTheme.bodyMedium?.copyWith(color: colors.text),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: labelStyle,
+        floatingLabelStyle: labelStyle,
+        filled: true,
+        fillColor: colors.neutralSoft,
+      ),
     );
   }
 }
