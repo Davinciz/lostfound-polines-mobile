@@ -202,6 +202,7 @@ class SearchScreenState extends State<SearchScreen> {
                 _sheetLabel(ctx, 'Jenis'),
                 Wrap(
                   spacing: 8,
+                    runSpacing: 8,
                   children: [
                     FilterChipPill(
                       label: 'Semua',
@@ -220,7 +221,7 @@ class SearchScreenState extends State<SearchScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 20),
                 _sheetLabel(ctx, 'Kategori'),
                 Wrap(
                   spacing: 8,
@@ -239,11 +240,13 @@ class SearchScreenState extends State<SearchScreen> {
                   ],
                 ),
                 if (buildings.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                    const SizedBox(height: 20),
                   _sheetLabel(ctx, 'Gedung'),
                   DropdownButtonFormField<String?>(
                     initialValue: draft.buildingId,
-                    decoration: const InputDecoration(hintText: 'Pilih gedung'),
+                      decoration: const InputDecoration(
+                        hintText: 'Pilih gedung',
+                      ),
                     items: [
                       const DropdownMenuItem(
                         value: null,
@@ -258,7 +261,7 @@ class SearchScreenState extends State<SearchScreen> {
                     onChanged: (v) => setSheet(() => draft.buildingId = v),
                   ),
                 ],
-                const SizedBox(height: 8),
+                  const SizedBox(height: 20),
                 _sheetLabel(ctx, 'Rentang Tanggal'),
                 OutlinedButton.icon(
                   onPressed: () async {
