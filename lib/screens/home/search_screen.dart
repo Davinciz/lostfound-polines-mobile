@@ -474,9 +474,7 @@ class SearchScreenState extends State<SearchScreen> {
     }
 
     if (_isLoading) {
-      return Center(
-        child: CircularProgressIndicator(color: AppColors.of(context).primary),
-      );
+      return Center(child: CircularProgressIndicator(color: colors.primary));
     }
 
     if (_error != null) {
@@ -489,6 +487,7 @@ class SearchScreenState extends State<SearchScreen> {
           title: 'Server bermasalah',
           message: apiErrorMessage(_error!),
           action: ElevatedButton(
+            style: _primaryButtonStyle(context),
             onPressed: _search,
             child: const Text('Coba Lagi'),
           ),
@@ -553,6 +552,15 @@ class SearchScreenState extends State<SearchScreen> {
     bottomClearance: widget.bottomNavigationClearance,
     child: child,
   );
+
+  ButtonStyle _primaryButtonStyle(BuildContext context) {
+    final colors = AppColors.of(context);
+    return ElevatedButton.styleFrom(
+      backgroundColor: colors.primary,
+      foregroundColor: colors.onPrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+  }
 
   Widget _resultCard({
     required int index,
