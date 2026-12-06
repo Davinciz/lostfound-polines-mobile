@@ -232,42 +232,42 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
-        child: Padding(
+              child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Container(
-          padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   decoration: AppTheme.surfaceDecoration(
                     context,
                     borderRadius: BorderRadius.circular(20),
                   ),
-          child: Column(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
-            children: [
+                    children: [
                       Icon(Icons.error_outline, size: 56, color: colors.danger),
-              const SizedBox(height: 16),
-              Text(
-                'Server bermasalah',
+                      const SizedBox(height: 16),
+                      Text(
+                        'Server bermasalah',
                         style: textTheme.titleMedium?.copyWith(
                           color: colors.text,
                         ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                apiErrorMessage(_error!),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        apiErrorMessage(_error!),
                         style: textTheme.bodyMedium?.copyWith(
                           color: colors.textSecondary,
                         ),
-                textAlign: TextAlign.center,
-              ),
+                        textAlign: TextAlign.center,
+                      ),
                       const SizedBox(height: 20),
                       ElevatedButton(
                         style: _primaryButtonStyle(context),
                         onPressed: _load,
                         child: const Text('Coba Lagi'),
                       ),
-            ],
-          ),
-        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -298,11 +298,11 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyState(
-              icon: Icons.inbox_outlined,
-              title: 'Belum ada laporan',
-              message: tab == ReportsTab.semua
-                  ? null
-                  : 'Belum ada laporan di tab ini.',
+                icon: Icons.inbox_outlined,
+                title: 'Belum ada laporan',
+                message: tab == ReportsTab.semua
+                    ? null
+                    : 'Belum ada laporan di tab ini.',
               ),
             ),
           ],
@@ -353,6 +353,15 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           },
         ),
       ),
+    );
+  }
+
+  ButtonStyle _primaryButtonStyle(BuildContext context) {
+    final colors = AppColors.of(context);
+    return ElevatedButton.styleFrom(
+      backgroundColor: colors.primary,
+      foregroundColor: colors.onPrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
 
