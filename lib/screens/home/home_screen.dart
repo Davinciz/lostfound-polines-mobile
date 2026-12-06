@@ -16,6 +16,7 @@ import '../../widgets/home_profile_avatar.dart';
 import '../../widgets/network_error_state.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
+import '../auth/auth_provider.dart';
 import '../profil/profil_screen.dart';
 
 /// Item gabungan untuk beranda. Membungkus salah satu dari LostReport / FoundReport.
@@ -214,65 +215,81 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      bottom: false,
-      child: RefreshIndicator(
-        onRefresh: _refresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: AppLogo(),
+  Widget build(BuildContext context) {
+    final name = context.watch<AuthProvider>().user?.name?.trim() ?? '';
+    final firstName = name.isEmpty ? '' : name.split(RegExp(r'\s+')).first;
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: AppLogo(),
+                            ),
                           ),
-                        ),
-                        HomeProfileAvatar(
-                          onTap:
-                              widget.onOpenProfile ??
-                              () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const ProfilScreen(),
+                          HomeProfileAvatar(
+                            onTap:
+                                widget.onOpenProfile ??
+                                () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const ProfilScreen(),
+                                  ),
                                 ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
+                      if (firstName.isNotEmpty)
+                        Text(
+                          'Halo, $firstName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppColors.of(context).textSecondary,
+                                fontWeight: FontWeight.w600,
                               ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    Reveal(
-                      child: Text(
-                        'Kehilangan sesuatu\nhari ini?',
-                        style: Theme.of(context).textTheme.headlineLarge
-                            ?.copyWith(height: 1.25, letterSpacing: -0.5),
+                      Reveal(
+                        child: Text(
+                          'Kehilangan sesuatu\nhari ini?',
+                          style: Theme.of(context).textTheme.headlineLarge
+                              ?.copyWith(height: 1.25, letterSpacing: -0.5),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 22),
-                    _buildSearchBar(context),
-                    const SizedBox(height: 22),
-                  ],
+                      const SizedBox(height: 22),
+                      _buildSearchBar(context),
+                      const SizedBox(height: 22),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            SliverToBoxAdapter(child: _buildFilterTabs()),
-            if (_lostError != null || _foundError != null)
-              SliverToBoxAdapter(
-                child: Reveal(child: _buildErrorBanner(context)),
-              ),
-            _buildBody(),
-          ],
+              SliverToBoxAdapter(child: _buildFilterTabs()),
+              if (_lostError != null || _foundError != null)
+                SliverToBoxAdapter(
+                  child: Reveal(child: _buildErrorBanner(context)),
+                ),
+              _buildBody(),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _buildSearchBar(BuildContext context) {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
