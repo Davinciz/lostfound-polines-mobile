@@ -99,6 +99,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const _topPadding = 24.0;
+  static const _headerGap = 16.0;
+  static const _greetingGap = 8.0;
+  static const _sectionGap = 16.0;
+  static const _gridGap = 16.0;
+
   late final ApiClient _apiClient = context.read<ApiClient>();
 
   /// Nilai tab terpilih: 'all', 'lost', atau 'found'.
@@ -229,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
+                  padding: const EdgeInsets.fromLTRB(24, _topPadding, 24, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -252,8 +258,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 22),
-                      if (firstName.isNotEmpty)
+                      const SizedBox(height: _headerGap),
+                      if (firstName.isNotEmpty) ...[
                         Text(
                           'Halo, $firstName',
                           maxLines: 1,
@@ -264,6 +270,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                         ),
+                        const SizedBox(height: _greetingGap),
+                      ],
                       Reveal(
                         child: Text(
                           'Kehilangan sesuatu\nhari ini?',
@@ -271,9 +279,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               ?.copyWith(height: 1.25, letterSpacing: -0.5),
                         ),
                       ),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: _sectionGap),
                       _buildSearchBar(context),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: _sectionGap),
                     ],
                   ),
                 ),
@@ -491,7 +499,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(
         24,
-        22,
+        _sectionGap,
         24,
         math.max(38, widget.bottomNavigationClearance),
       ),
@@ -499,12 +507,14 @@ class _HomeScreenState extends State<HomeScreen> {
         delegate: SliverChildBuilderDelegate((context, row) {
           final index = row * 2;
           final gridRow = Padding(
-            padding: EdgeInsets.only(bottom: index + 2 < items.length ? 14 : 0),
+            padding: EdgeInsets.only(
+              bottom: index + 2 < items.length ? _gridGap : 0,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: card(items[index])),
-                const SizedBox(width: 14),
+                const SizedBox(width: _gridGap),
                 Expanded(
                   child: index + 1 < items.length
                       ? card(items[index + 1])
