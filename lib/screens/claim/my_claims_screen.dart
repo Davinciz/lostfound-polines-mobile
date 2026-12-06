@@ -74,14 +74,19 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
           ),
         ),
       ),
+      body: RefreshIndicator(
+        color: colors.primary,
+        backgroundColor: colors.surface,
+        onRefresh: _load,
+        child: _buildBody(),
+      ),
     );
   }
 
   Widget _buildBody() {
+    final colors = AppColors.of(context);
     if (_isLoading) {
-      return Center(
-        child: CircularProgressIndicator(color: AppColors.of(context).primary),
-      );
+      return Center(child: CircularProgressIndicator(color: colors.primary));
     }
 
     if (_error != null) {
