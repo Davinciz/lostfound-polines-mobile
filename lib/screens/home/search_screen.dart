@@ -416,6 +416,7 @@ class SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildResults() {
+    final colors = AppColors.of(context);
     final padding = EdgeInsets.fromLTRB(
       16,
       16,
@@ -440,7 +441,8 @@ class SearchScreenState extends State<SearchScreen> {
         children: [
           Text(
             'Pencarian Terakhir',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: colors.text),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -450,6 +452,16 @@ class SearchScreenState extends State<SearchScreen> {
               for (final q in _recent)
                 ActionChip(
                   label: Text(q),
+                  labelStyle: TextStyle(
+                    color: colors.text,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                  backgroundColor: colors.surface,
+                  side: BorderSide(color: colors.border),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                   onPressed: () {
                     _searchController.text = q;
                     _search();
