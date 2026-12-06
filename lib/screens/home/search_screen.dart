@@ -187,110 +187,110 @@ class SearchScreenState extends State<SearchScreen> {
               20,
               16,
               MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
                     'Filter',
                     style: Theme.of(ctx).textTheme.titleLarge
                         ?.copyWith(color: AppColors.of(ctx).text),
                   ),
-                const SizedBox(height: 16),
-                _sheetLabel(ctx, 'Jenis'),
-                Wrap(
-                  spacing: 8,
+                  const SizedBox(height: 16),
+                  _sheetLabel(ctx, 'Jenis'),
+                  Wrap(
+                    spacing: 8,
                     runSpacing: 8,
-                  children: [
-                    FilterChipPill(
-                      label: 'Semua',
-                      selected: draft.jenis == null,
-                      onTap: () => setSheet(() => draft.jenis = null),
-                    ),
-                    FilterChipPill(
-                      label: 'Hilang',
-                      selected: draft.jenis == 'hilang',
-                      onTap: () => setSheet(() => draft.jenis = 'hilang'),
-                    ),
-                    FilterChipPill(
-                      label: 'Ditemukan',
-                      selected: draft.jenis == 'ditemukan',
-                      onTap: () => setSheet(() => draft.jenis = 'ditemukan'),
-                    ),
-                  ],
-                ),
-                  const SizedBox(height: 20),
-                _sheetLabel(ctx, 'Kategori'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final key in AppColors.categoryLabels.keys)
-                      _SheetCategoryChip(
-                        label: AppColors.categoryLabels[key]!,
-                        selected: draft.categories.contains(key),
-                        onTap: () => setSheet(() {
-                          if (!draft.categories.remove(key)) {
-                            draft.categories.add(key);
-                          }
-                        }),
+                    children: [
+                      FilterChipPill(
+                        label: 'Semua',
+                        selected: draft.jenis == null,
+                        onTap: () => setSheet(() => draft.jenis = null),
                       ),
-                  ],
-                ),
-                if (buildings.isNotEmpty) ...[
+                      FilterChipPill(
+                        label: 'Hilang',
+                        selected: draft.jenis == 'hilang',
+                        onTap: () => setSheet(() => draft.jenis = 'hilang'),
+                      ),
+                      FilterChipPill(
+                        label: 'Ditemukan',
+                        selected: draft.jenis == 'ditemukan',
+                        onTap: () => setSheet(() => draft.jenis = 'ditemukan'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  _sheetLabel(ctx, 'Kategori'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final key in AppColors.categoryLabels.keys)
+                        _SheetCategoryChip(
+                          label: AppColors.categoryLabels[key]!,
+                          selected: draft.categories.contains(key),
+                          onTap: () => setSheet(() {
+                            if (!draft.categories.remove(key)) {
+                              draft.categories.add(key);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                  if (buildings.isNotEmpty) ...[
                     const SizedBox(height: 20),
-                  _sheetLabel(ctx, 'Gedung'),
-                  DropdownButtonFormField<String?>(
-                    initialValue: draft.buildingId,
+                    _sheetLabel(ctx, 'Gedung'),
+                    DropdownButtonFormField<String?>(
+                      initialValue: draft.buildingId,
                       decoration: const InputDecoration(
                         hintText: 'Pilih gedung',
                       ),
-                    items: [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('Semua gedung'),
-                      ),
-                      for (final b in buildings)
-                        DropdownMenuItem(
-                          value: b.id as String,
-                          child: Text(b.name as String),
+                      items: [
+                        const DropdownMenuItem(
+                          value: null,
+                          child: Text('Semua gedung'),
                         ),
-                    ],
-                    onChanged: (v) => setSheet(() => draft.buildingId = v),
-                  ),
-                ],
+                        for (final b in buildings)
+                          DropdownMenuItem(
+                            value: b.id as String,
+                            child: Text(b.name as String),
+                          ),
+                      ],
+                      onChanged: (v) => setSheet(() => draft.buildingId = v),
+                    ),
+                  ],
                   const SizedBox(height: 20),
-                _sheetLabel(ctx, 'Rentang Tanggal'),
-                OutlinedButton.icon(
+                  _sheetLabel(ctx, 'Rentang Tanggal'),
+                  OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                  onPressed: () async {
-                    final picked = await showDateRangePicker(
-                      context: ctx,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime.now(),
-                    );
-                    if (picked != null) {
-                      setSheet(() => draft.dateRange = picked);
-                    }
-                  },
-                  icon: const Icon(Icons.date_range_outlined),
-                  label: Text(
-                    draft.dateRange == null
-                        ? 'Pilih rentang'
-                        : '${draft.dateRange!.start.toLocal().toString().substring(0, 10)} – ${draft.dateRange!.end.toLocal().toString().substring(0, 10)}',
+                    onPressed: () async {
+                      final picked = await showDateRangePicker(
+                        context: ctx,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null) {
+                        setSheet(() => draft.dateRange = picked);
+                      }
+                    },
+                    icon: const Icon(Icons.date_range_outlined),
+                    label: Text(
+                      draft.dateRange == null
+                          ? 'Pilih rentang'
+                          : '${draft.dateRange!.start.toLocal().toString().substring(0, 10)} – ${draft.dateRange!.end.toLocal().toString().substring(0, 10)}',
+                    ),
                   ),
-                ),
                   const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.of(ctx).text,
                             side: BorderSide(color: AppColors.of(ctx).border),
@@ -298,19 +298,19 @@ class SearchScreenState extends State<SearchScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                        onPressed: () => setSheet(
-                          () => draft
-                            ..jenis = null
-                            ..categories = {}
-                            ..buildingId = null
-                            ..dateRange = null,
+                          onPressed: () => setSheet(
+                            () => draft
+                              ..jenis = null
+                              ..categories = {}
+                              ..buildingId = null
+                              ..dateRange = null,
+                          ),
+                          child: const Text('Reset'),
                         ),
-                        child: const Text('Reset'),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.of(ctx).primary,
                             foregroundColor: AppColors.of(ctx).onPrimary,
@@ -318,17 +318,17 @@ class SearchScreenState extends State<SearchScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                        onPressed: () {
-                          setState(() => _filter = draft);
-                          Navigator.pop(ctx);
-                          _search();
-                        },
-                        child: const Text('Terapkan Filter'),
+                          onPressed: () {
+                            setState(() => _filter = draft);
+                            Navigator.pop(ctx);
+                            _search();
+                          },
+                          child: const Text('Terapkan Filter'),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -574,9 +574,12 @@ class SearchScreenState extends State<SearchScreen> {
     required String? code,
     required WidgetBuilder detail,
   }) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return Reveal(
       key: ValueKey(tag),
-      delay: Duration(milliseconds: index.clamp(0, 5) * 45),
+      delay: disableAnimations
+          ? Duration.zero
+          : Duration(milliseconds: index.clamp(0, 5) * 45),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: ReportCard(
@@ -614,6 +617,7 @@ class _SheetCategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -621,22 +625,18 @@ class _SheetCategoryChip extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.of(context).primarySoft
-              : AppColors.of(context).surface,
+          color: selected ? colors.primarySoft : colors.surface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected
-                ? AppColors.accentYellow
-                : AppColors.of(context).border,
+            color: selected ? colors.accentYellow : colors.border,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: AppColors.of(context).text,
+            color: colors.text,
             fontWeight: FontWeight.w600,
             fontSize: 13,
           ),
