@@ -39,13 +39,24 @@ Widget _app({
   required ApiClient api,
   required AuthProvider auth,
   VoidCallback? onOpenProfile,
+  Size size = const Size(390, 844),
+  TextScaler textScaler = TextScaler.noScaling,
 }) => MultiProvider(
   providers: [
     Provider<ApiClient>.value(value: api),
     ChangeNotifierProvider<AuthProvider>.value(value: auth),
     Provider<ChatService>(create: (_) => ChatService(api)),
   ],
-  child: MaterialApp(home: HomeScreen(onOpenProfile: onOpenProfile)),
+  child: MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+      child: child!,
+    ),
+    home: SizedBox.fromSize(
+      size: size,
+      child: HomeScreen(onOpenProfile: onOpenProfile),
+    ),
+  ),
 );
 
 void main() {
@@ -125,5 +136,89 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ProfilScreen), findsOneWidget);
+  });
+
+  testWidgets('sapaan memakai nama depan untuk nama biasa dan satu kata', (
+    tester,
+  ) async {
+    final api = _Api();
+    final auth = AuthProvider(api)
+      ..updateUser(User(id: 'me', name: 'Ruji Dix Lontohu'));
+
+    await tester.pumpWidget(_app(api: api, auth: auth));
+    await tester.pump();
+
+    expect(find.text('Halo, Ruji'), findsOneWidget);
+
+    auth.updateUser(User(id: 'me', name: 'Steven'));
+    await tester.pump();
+
+    expect(find.text('Halo, Steven'), findsOneWidget);
+  });
+
+  testWidgets('nama panjang dipotong satu baris dengan ellipsis', (
+    tester,
+  ) async {
+    final api = _Api();
+    final auth = AuthProvider(api)
+      ..updateUser(
+        User(
+          id: 'me',
+          name: 'MahasiswaDenganNamaSangatPanjangSekali Polines Jawa Tengah',
+        ),
+      );
+
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    await tester.pumpWidget(
+      _app(api: api, auth: auth, size: const Size(320, 640)),
+    );
+    await tester.pump();
+
+    final greeting = find.text('Halo, MahasiswaDenganNamaSangatPanjangSekali');
+    expect(greeting, findsOneWidget);
+
+    final text = tester.widget<Text>(greeting);
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+    expect(tester.getRect(greeting).width, lessThanOrEqualTo(272));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('nama kosong tidak menampilkan sapaan atau crash', (
+    tester,
+  ) async {
+    final api = _Api();
+    final auth = AuthProvider(api)..updateUser(User(id: 'me', name: '  '));
+
+    await tester.pumpWidget(_app(api: api, auth: auth));
+    await tester.pump();
+
+    expect(find.textContaining('Halo,'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sapaan tetap aman dengan textScaler 2.0', (tester) async {
+    final api = _Api();
+    final auth = AuthProvider(api)
+      ..updateUser(User(id: 'me', name: 'Anindya Putri Maharani'));
+
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    await tester.pumpWidget(
+      _app(
+        api: api,
+        auth: auth,
+        size: const Size(320, 640),
+        textScaler: const TextScaler.linear(2),
+      ),
+    );
+    await tester.pump();
+
+    final greeting = find.text('Halo, Anindya');
+    expect(greeting, findsOneWidget);
+
+    final text = tester.widget<Text>(greeting);
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+    expect(tester.takeException(), isNull);
   });
 }
