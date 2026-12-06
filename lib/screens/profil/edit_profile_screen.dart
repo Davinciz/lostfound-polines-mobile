@@ -178,16 +178,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit Profil')),
+      backgroundColor: colors.bg,
+      appBar: _appBar(context),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           Reveal(
             child: Center(child: InitialsAvatar(name: user.name, size: 88)),
           ),
           const SizedBox(height: 24),
           Reveal(
-            delay: const Duration(milliseconds: 60),
+            delay: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 60),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: AppTheme.surfaceDecoration(
+                context,
+                borderRadius: BorderRadius.circular(20),
+              ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -208,18 +217,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   decoration: const InputDecoration(
                     labelText: 'No. WhatsApp',
                     hintText: 'Contoh: 08xxxxxxxxxx',
-                    helperText:
-                        'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
+                      helperText: 'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
                   ),
                 ),
                 const SizedBox(height: 8),
                 FilledButton(
+                    style: _primaryButtonStyle(context),
                   onPressed: _isSavingWa ? null : _saveWhatsApp,
                   child: _isSavingWa
-                      ? const SizedBox(
+                        ? SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              // Kontras di atas background disabled dua tema.
+                              color: colors.neutral,
+                            ),
                         )
                       : const Text('Simpan nomor WhatsApp'),
                 ),
