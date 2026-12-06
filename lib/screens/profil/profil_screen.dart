@@ -242,13 +242,7 @@ class ProfilScreen extends StatelessWidget {
                   Reveal(
                     enabled: isActive,
                     delay: const Duration(milliseconds: 60),
-                    child: Container(
-                      decoration: AppTheme.surfaceDecoration(
-                        context,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Material(
-                        type: MaterialType.transparency,
+                    child: AppSurface(
                         borderRadius: BorderRadius.circular(20),
                         clipBehavior: Clip.antiAlias,
                         child: Column(
@@ -264,12 +258,7 @@ class ProfilScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Divider(
-                              height: 1,
-                              indent: 64,
-                              endIndent: 16,
-                              color: AppColors.of(context).border,
-                            ),
+                          const Divider(height: 1, indent: 72, endIndent: 16),
                             _MenuTile(
                               icon: Icons.verified_user_outlined,
                               title: 'Claim Saya',
@@ -280,12 +269,7 @@ class ProfilScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Divider(
-                              height: 1,
-                              indent: 64,
-                              endIndent: 16,
-                              color: AppColors.of(context).border,
-                            ),
+                          const Divider(height: 1, indent: 72, endIndent: 16),
                             _MenuTile(
                               icon: Icons.settings_outlined,
                               title: 'Pengaturan',
@@ -296,12 +280,7 @@ class ProfilScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Divider(
-                              height: 1,
-                              indent: 64,
-                              endIndent: 16,
-                              color: AppColors.of(context).border,
-                            ),
+                          const Divider(height: 1, indent: 72, endIndent: 16),
                             _MenuTile(
                               icon: Icons.help_outline_rounded,
                               title: 'Bantuan',
@@ -312,12 +291,7 @@ class ProfilScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Divider(
-                              height: 1,
-                              indent: 64,
-                              endIndent: 16,
-                              color: AppColors.of(context).border,
-                            ),
+                          const Divider(height: 1, indent: 72, endIndent: 16),
                             _MenuTile(
                               icon: Icons.info_outline_rounded,
                               title: 'Tentang Aplikasi',
@@ -329,7 +303,6 @@ class ProfilScreen extends StatelessWidget {
                               ),
                             ),
                           ],
-                        ),
                       ),
                     ),
                   ),
@@ -341,45 +314,23 @@ class ProfilScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Center(
-                          child: InkWell(
-                            onTap: () => _logout(context, authProvider),
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.buttonRadius,
-                            ),
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 4,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.logout_rounded,
-                                    color: AppColors.of(context).danger,
-                                    size: 18,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Keluar',
-                                    style: TextStyle(
-                                      color: AppColors.of(context).danger,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          child: OutlinedButton.icon(
+                            onPressed: () => _logout(context, authProvider),
+                            icon: const Icon(Icons.logout_rounded, size: 18),
+                            label: const Text('Keluar'),
+                            style: _actionButtonStyle(
+                              context,
+                              foreground: colors.danger,
+                              border: colors.danger,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         Text(
                           'Polines Lost & Found v1.0.0\nUPT Komputer & Kemahasiswaan Politeknik Negeri Semarang',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: AppColors.of(context).textSecondary,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colors.textSecondary,
                             height: 1.3,
                           ),
                         ),
