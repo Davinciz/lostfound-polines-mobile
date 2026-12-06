@@ -372,13 +372,22 @@ class SearchScreenState extends State<SearchScreen> {
                         controller: _searchController,
                         focusNode: _focusNode,
                         textInputAction: TextInputAction.search,
+                        style: TextStyle(color: colors.text),
+                        cursorColor: colors.primary,
                         decoration: InputDecoration(
                           filled: false,
                           hintText: 'Cari berdasarkan judul...',
-                          prefixIcon: const Icon(Icons.search),
+                          hintStyle: TextStyle(color: colors.textSecondary),
+                          prefixIcon: Icon(
+                            Icons.search,
+                            color: colors.textSecondary,
+                          ),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
-                                  icon: const Icon(Icons.clear),
+                                  icon: Icon(
+                                    Icons.clear,
+                                    color: colors.textSecondary,
+                                  ),
                                   onPressed: _clear,
                                 )
                               : null,
@@ -393,9 +402,7 @@ class SearchScreenState extends State<SearchScreen> {
                     onPressed: _openFilterSheet,
                     icon: Icon(
                       Icons.tune,
-                      color: _filter.isEmpty
-                          ? AppColors.of(context).text
-                          : AppColors.of(context).primary,
+                      color: _filter.isEmpty ? colors.text : colors.primary,
                     ),
                   ),
                 ],
