@@ -264,6 +264,11 @@ class SearchScreenState extends State<SearchScreen> {
                   const SizedBox(height: 20),
                 _sheetLabel(ctx, 'Rentang Tanggal'),
                 OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   onPressed: () async {
                     final picked = await showDateRangePicker(
                       context: ctx,
@@ -281,11 +286,18 @@ class SearchScreenState extends State<SearchScreen> {
                         : '${draft.dateRange!.start.toLocal().toString().substring(0, 10)} – ${draft.dateRange!.end.toLocal().toString().substring(0, 10)}',
                   ),
                 ),
-                const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.of(ctx).text,
+                            side: BorderSide(color: AppColors.of(ctx).border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
                         onPressed: () => setSheet(
                           () => draft
                             ..jenis = null
@@ -299,6 +311,13 @@ class SearchScreenState extends State<SearchScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.of(ctx).primary,
+                            foregroundColor: AppColors.of(ctx).onPrimary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
                         onPressed: () {
                           setState(() => _filter = draft);
                           Navigator.pop(ctx);
@@ -310,6 +329,7 @@ class SearchScreenState extends State<SearchScreen> {
                   ],
                 ),
               ],
+              ),
             ),
           ),
         ),
