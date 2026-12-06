@@ -241,25 +241,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Email terikat akun Google SSO dan tidak dapat diubah.',
-                  style: TextStyle(
-                    color: AppColors.of(context).textSecondary,
-                    fontSize: 12,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.textSecondary,
                   ),
                 ),
               ],
+              ),
             ),
           ),
           const SizedBox(height: 16),
           Reveal(
-            delay: const Duration(milliseconds: 120),
-            child: AppSurfaceCard(
+            delay: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
+            child: AppSurface(
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
               child: SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 value: _waVisible,
                 onChanged: _isSavingWa || !hasSavedWhatsApp || !hasDraftWhatsApp
                     ? null
                     : _toggleWaVisibility,
-                title: const Text('Tampilkan nomor WhatsApp'),
-                subtitle: const Text(
+                title: Text(
+                  'Tampilkan nomor WhatsApp',
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colors.text,
+                  ),
+                ),
                   'Nomor tampil ke lawan klaim setelah klaim diterima.',
                 ),
                 secondary: _isSavingWa
