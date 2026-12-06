@@ -145,7 +145,9 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
       );
     }
 
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       itemCount: _claims.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -153,7 +155,9 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
         final claim = _claims[index];
         return Reveal(
           key: ValueKey(claim.id),
-          delay: Duration(milliseconds: index.clamp(0, 5) * 45),
+          delay: disableAnimations
+              ? Duration.zero
+              : Duration(milliseconds: index.clamp(0, 5) * 45),
           child: _ClaimCard(
             claim: claim,
             onTap: () async {
