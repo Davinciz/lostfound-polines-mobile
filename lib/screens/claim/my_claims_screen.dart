@@ -97,7 +97,7 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
       return _scrollableState(
         Center(
           child: Padding(
-        padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16),
             child: Container(
               padding: const EdgeInsets.all(24),
               decoration: AppTheme.surfaceDecoration(
@@ -106,7 +106,7 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-        children: [
+                children: [
                   Icon(Icons.error_outline, size: 56, color: colors.danger),
                   const SizedBox(height: 16),
                   Text(
@@ -124,7 +124,7 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
                   const SizedBox(height: 20),
                   ElevatedButton(
                     style: _primaryButtonStyle(context),
-              onPressed: _load,
+                    onPressed: _load,
                     child: const Text('Coba Lagi'),
                   ),
                 ],
@@ -138,10 +138,10 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
     if (_claims.isEmpty) {
       return _scrollableState(
         const EmptyState(
-            icon: Icons.assignment_outlined,
-            title: 'Belum ada claim',
-            message: 'Claim yang kamu ajukan atau terima akan tampil di sini.',
-          ),
+          icon: Icons.assignment_outlined,
+          title: 'Belum ada claim',
+          message: 'Claim yang kamu ajukan atau terima akan tampil di sini.',
+        ),
       );
     }
 
@@ -232,7 +232,7 @@ class _ClaimCardState extends State<_ClaimCard> {
           },
           borderRadius: BorderRadius.circular(8),
           child: Padding(
-            padding: const EdgeInsets.all(13),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 ClipRRect(
@@ -261,7 +261,7 @@ class _ClaimCardState extends State<_ClaimCard> {
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(date, style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ),
