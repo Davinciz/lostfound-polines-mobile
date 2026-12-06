@@ -93,20 +93,45 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
       if (isNetworkError(_error!)) {
         return _scrollableState(NetworkErrorState(onRetry: _load));
       }
-      return ListView(
+      final textTheme = Theme.of(context).textTheme;
+      return _scrollableState(
+        Center(
+          child: Padding(
         padding: const EdgeInsets.all(16),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: AppTheme.surfaceDecoration(
+                context,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
         children: [
-          EmptyState(
-            icon: Icons.error_outline,
-            title: 'Server bermasalah',
-            message: apiErrorMessage(_error!),
-            action: OutlinedButton.icon(
+                  Icon(Icons.error_outline, size: 56, color: colors.danger),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Server bermasalah',
+                    style: textTheme.titleMedium?.copyWith(color: colors.text),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    apiErrorMessage(_error!),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    style: _primaryButtonStyle(context),
               onPressed: _load,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Coba Lagi'),
+                    child: const Text('Coba Lagi'),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
+        ),
       );
     }
 
@@ -149,6 +174,15 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
     physics: const AlwaysScrollableScrollPhysics(),
     slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
   );
+
+  ButtonStyle _primaryButtonStyle(BuildContext context) {
+    final colors = AppColors.of(context);
+    return ElevatedButton.styleFrom(
+      backgroundColor: colors.primary,
+      foregroundColor: colors.onPrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+  }
 }
 
 class _ClaimCard extends StatefulWidget {
