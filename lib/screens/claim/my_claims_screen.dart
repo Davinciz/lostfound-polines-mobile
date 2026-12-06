@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../models/claim.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
@@ -55,9 +56,24 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Claim Saya')),
-      body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
+      backgroundColor: colors.bg,
+      appBar: AppBar(
+        backgroundColor: colors.bg,
+        foregroundColor: colors.text,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(
+          'Claim Saya',
+          style: textTheme.titleLarge?.copyWith(
+            color: colors.text,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
     );
   }
 
