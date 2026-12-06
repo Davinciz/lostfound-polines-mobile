@@ -143,16 +143,37 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
+  /// Tombol primary ber-radius 12 dp; Gelap kuning + teks hitam.
+  ButtonStyle _primaryButtonStyle(BuildContext context) {
+    final colors = AppColors.of(context);
+    return FilledButton.styleFrom(
+      backgroundColor: colors.primary,
+      foregroundColor: colors.onPrimary,
+      minimumSize: const Size(0, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     final user = context.watch<AuthProvider>().user;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final hasSavedWhatsApp = (user?.whatsapp ?? '').trim().isNotEmpty;
     final hasDraftWhatsApp = _whatsappController.text.trim().isNotEmpty;
 
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Edit Profil')),
-        body: const Center(child: Text('Tidak ada data pengguna')),
+        backgroundColor: colors.bg,
+        appBar: _appBar(context),
+        body: Center(
+          child: Text(
+            'Tidak ada data pengguna',
+            style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
+          ),
+        ),
       );
     }
 
