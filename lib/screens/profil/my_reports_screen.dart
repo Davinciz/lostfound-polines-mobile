@@ -216,43 +216,62 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   }
 
   Widget _buildBody() {
+    final colors = AppColors.of(context);
     if (_isLoading) {
-      return Center(
-        child: CircularProgressIndicator(color: AppColors.of(context).primary),
-      );
+      return Center(child: CircularProgressIndicator(color: colors.primary));
     }
 
     if (_error != null) {
       if (isNetworkError(_error!)) {
         return NetworkErrorState(onRetry: _load);
       }
-      return Center(
+      final textTheme = Theme.of(context).textTheme;
+      return CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
         child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Container(
           padding: const EdgeInsets.all(24),
+                  decoration: AppTheme.surfaceDecoration(
+                    context,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.error_outline,
-                size: 64,
-                color: AppColors.of(context).danger,
-              ),
+                      Icon(Icons.error_outline, size: 56, color: colors.danger),
               const SizedBox(height: 16),
               Text(
                 'Server bermasalah',
-                style: Theme.of(context).textTheme.titleMedium,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: colors.text,
+                        ),
               ),
               const SizedBox(height: 8),
               Text(
                 apiErrorMessage(_error!),
-                style: Theme.of(context).textTheme.bodySmall,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Coba Lagi')),
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        style: _primaryButtonStyle(context),
+                        onPressed: _load,
+                        child: const Text('Coba Lagi'),
+                      ),
             ],
           ),
         ),
+              ),
+            ),
+          ),
+        ],
       );
     }
 
