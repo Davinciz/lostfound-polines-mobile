@@ -8,6 +8,7 @@ import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
@@ -172,11 +173,29 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return DefaultTabController(
       length: 3,
+      animationDuration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
       child: Scaffold(
+        backgroundColor: colors.bg,
         appBar: AppBar(
-          title: const Text('Laporan Saya'),
+          backgroundColor: colors.bg,
+          foregroundColor: colors.text,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            'Laporan Saya',
+            style: textTheme.titleLarge?.copyWith(
+              color: colors.text,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           bottom: TabBar(
             labelColor: AppColors.of(context).primary,
             unselectedLabelColor: AppColors.of(context).textSecondary,
