@@ -311,6 +311,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     }
 
     return RefreshIndicator(
+      color: colors.primary,
+      backgroundColor: colors.surface,
       onRefresh: () => _load(showFullSpinner: false),
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
@@ -321,11 +323,9 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           itemBuilder: (context, index) {
             if (index == items.length) {
               return Padding(
-                padding: EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
                 child: Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.of(context).primary,
-                  ),
+                  child: CircularProgressIndicator(color: colors.primary),
                 ),
               );
             }
