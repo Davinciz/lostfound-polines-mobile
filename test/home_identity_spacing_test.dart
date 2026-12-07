@@ -1,12 +1,18 @@
 import 'package:campus_lostfound_mobile/api/api_client.dart';
+import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
 import 'package:campus_lostfound_mobile/models/lost_report.dart';
 import 'package:campus_lostfound_mobile/models/user.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/home/home_screen.dart';
+import 'package:campus_lostfound_mobile/screens/home/main_tab_screen.dart';
 import 'package:campus_lostfound_mobile/screens/profil/profil_screen.dart';
 import 'package:campus_lostfound_mobile/services/chat_service.dart';
+import 'package:campus_lostfound_mobile/services/fcm_service.dart';
+import 'package:campus_lostfound_mobile/services/notification_router.dart';
+import 'package:campus_lostfound_mobile/services/unread_badge_notifier.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
+import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
 import 'package:campus_lostfound_mobile/widgets/app_surface.dart';
 import 'package:campus_lostfound_mobile/widgets/figcraft_components.dart';
 import 'package:campus_lostfound_mobile/widgets/home_profile_avatar.dart';
@@ -15,6 +21,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 class _Api extends ApiClient {
+  @override
+  Future<List<Conversation>> getConversations({bool archived = false}) async =>
+      [];
+
   @override
   Future<PaginatedResponse<LostReport>> getLostReports({
     String? category,
@@ -75,6 +85,7 @@ class _Api extends ApiClient {
 Widget _app({
   required ApiClient api,
   required AuthProvider auth,
+  Widget? home,
   VoidCallback? onOpenProfile,
   Size size = const Size(390, 844),
   TextScaler textScaler = TextScaler.noScaling,
@@ -84,7 +95,10 @@ Widget _app({
   providers: [
     Provider<ApiClient>.value(value: api),
     ChangeNotifierProvider<AuthProvider>.value(value: auth),
-    Provider<ChatService>(create: (_) => ChatService(api)),
+    Provider<ChatService>(
+      create: (_) => ChatService(api),
+      dispose: (_, chat) => chat.dispose(),
+    ),
   ],
   child: MaterialApp(
     theme: AppTheme.lightTheme,
@@ -96,16 +110,18 @@ Widget _app({
     ),
     home: SizedBox.fromSize(
       size: size,
-      child: HomeScreen(
-        onOpenProfile: onOpenProfile,
-        bottomNavigationClearance: bottomNavigationClearance,
-      ),
+      child:
+          home ??
+          HomeScreen(
+            onOpenProfile: onOpenProfile,
+            bottomNavigationClearance: bottomNavigationClearance,
+          ),
     ),
   ),
 );
 
 void main() {
-  testWidgets('avatar foto dan fallback inisial tampil tanpa ikon lonceng', (
+  testWidgets('avatar memakai inisial saat foto jaringan gagal dimuat', (
     tester,
   ) async {
     final api = _Api();
@@ -113,15 +129,17 @@ void main() {
       ..updateUser(
         User(
           id: 'me',
-          name: 'Mahasiswa Polines',
+          name: 'Dorama Aster Galaksi',
           profileImageUrl: 'https://example.test/avatar.jpg',
         ),
       );
 
     await tester.pumpWidget(_app(api: api, auth: auth));
-    await tester.pump();
+    // HTTP bawaan widget test selalu mengembalikan 400 tanpa akses jaringan.
+    await tester.pumpAndSettle();
 
     expect(find.byType(HomeProfileAvatar), findsOneWidget);
+    expect(find.byType(AppLogo), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -131,19 +149,36 @@ void main() {
     );
 
     final image = tester.widget<Image>(
-      find
-          .descendant(
-            of: find.byType(HomeProfileAvatar),
-            matching: find.byType(Image),
-          )
-          .first,
+      find.descendant(
+        of: find.byType(HomeProfileAvatar),
+        matching: find.byType(Image),
+      ),
     );
     expect(image.image, isA<NetworkImage>());
+    expect(find.text('DA'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
-    auth.updateUser(User(id: 'me', name: 'Mahasiswa Polines'));
+  testWidgets('avatar menampilkan inisial untuk URL foto kosong', (
+    tester,
+  ) async {
+    final api = _Api();
+    final auth = AuthProvider(api)
+      ..updateUser(
+        User(id: 'me', name: 'Dorama Aster Galaksi', profileImageUrl: '  '),
+      );
+
+    await tester.pumpWidget(_app(api: api, auth: auth));
     await tester.pump();
 
-    expect(find.text('MP'), findsOneWidget);
+    expect(find.text('DA'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(HomeProfileAvatar),
+        matching: find.byType(Image),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('tap avatar memanggil onOpenProfile ketika diberikan', (
@@ -183,6 +218,58 @@ void main() {
     expect(find.byType(ProfilScreen), findsOneWidget);
   });
 
+  testWidgets('tap avatar memilih tab Profil dan mempertahankan bottom nav', (
+    tester,
+  ) async {
+    final api = _Api();
+    final auth = AuthProvider(api)
+      ..updateUser(User(id: 'me', name: 'Dorama Aster Galaksi'));
+    final badge = UnreadBadgeNotifier(
+      loadConversations: api.getConversations,
+      isSessionActive: () => true,
+    );
+    final fcm = FcmService(
+      apiClient: api,
+      auth: auth,
+      router: NotificationRouter(
+        navigatorKey: GlobalKey<NavigatorState>(),
+        apiClient: api,
+        auth: auth,
+      ),
+      unreadBadgeNotifier: badge,
+      enabled: false,
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      fcm.dispose();
+      badge.dispose();
+      auth.dispose();
+      api.dio.close();
+    });
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<UnreadBadgeNotifier>.value(value: badge),
+          Provider<FcmService>.value(value: fcm),
+        ],
+        child: _app(api: api, auth: auth, home: const MainTabScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final nav = find.byType(AppBottomNav).hitTestable();
+    expect(tester.widget<AppBottomNav>(nav).selectedIndex, 0);
+
+    await tester.tap(find.byType(HomeProfileAvatar));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<AppBottomNav>(nav).selectedIndex, 3);
+    final profile = find.byType(ProfilScreen).hitTestable();
+    expect(profile, findsOneWidget);
+    expect(tester.widget<ProfilScreen>(profile).isActive, isTrue);
+    expect(Navigator.of(tester.element(profile)).canPop(), isFalse);
+  });
+
   testWidgets('sapaan memakai nama depan untuk nama biasa dan satu kata', (
     tester,
   ) async {
@@ -199,6 +286,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Halo, Steven'), findsOneWidget);
+    expect(find.text('S'), findsOneWidget);
   });
 
   testWidgets('nama panjang dipotong satu baris dengan ellipsis', (
@@ -239,6 +327,7 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('Halo,'), findsNothing);
+    expect(find.text('?'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -1,6 +1,7 @@
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
 import 'package:campus_lostfound_mobile/models/lost_report.dart';
+import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/home/home_screen.dart';
 import 'package:campus_lostfound_mobile/widgets/network_error_state.dart';
 import 'package:dio/dio.dart';
@@ -81,8 +82,11 @@ DioException _serverError() => DioException(
   type: DioExceptionType.badResponse,
 );
 
-Widget _app(_Api api) => Provider<ApiClient>.value(
-  value: api,
+Widget _app(_Api api) => MultiProvider(
+  providers: [
+    Provider<ApiClient>.value(value: api),
+    ChangeNotifierProvider(create: (_) => AuthProvider(api)),
+  ],
   child: const MaterialApp(home: HomeScreen()),
 );
 

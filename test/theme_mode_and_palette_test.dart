@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/main.dart';
 import 'package:campus_lostfound_mobile/models/conversation.dart';
+import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/home/home_screen.dart';
 import 'package:campus_lostfound_mobile/screens/home/search_screen.dart';
 import 'package:campus_lostfound_mobile/screens/profil/settings_screen.dart';
@@ -263,8 +264,11 @@ void main() {
           );
         });
         await tester.pumpWidget(
-          Provider<ApiClient>.value(
-            value: api,
+          MultiProvider(
+            providers: [
+              Provider<ApiClient>.value(value: api),
+              ChangeNotifierProvider(create: (_) => AuthProvider(api)),
+            ],
             child: MaterialApp(
               theme: theme,
               home: Builder(
