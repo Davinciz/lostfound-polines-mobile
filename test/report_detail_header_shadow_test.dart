@@ -6,11 +6,38 @@ import 'package:campus_lostfound_mobile/screens/claim/claim_screen.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_detail_screen.dart';
 import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
+import 'package:campus_lostfound_mobile/utils/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  for (final (name, initials) in const <(String?, String)>[
+    ('Dorama [0.00.00.0.00]', 'D'),
+    ('Dorama (IK-2B) Aster', 'DA'),
+    ('[0.00.00.0.00]', '?'),
+    ('', '?'),
+    (null, '?'),
+  ]) {
+    testWidgets('reporter avatar renders $initials for "$name"', (
+      tester,
+    ) async {
+      await _pumpDetail(
+        tester,
+        brightness: Brightness.light,
+        photoUrls: const [],
+        reporter: name == null ? null : User(id: 'reporter', name: name),
+      );
+
+      final avatar = find.byType(InitialsAvatar);
+      expect(
+        find.descendant(of: avatar, matching: find.text(initials)),
+        findsOneWidget,
+      );
+      expect(find.text(name ?? 'Nama tidak tersedia'), findsOneWidget);
+    });
+  }
+
   for (final brightness in Brightness.values) {
     testWidgets('header, full photo and bars use themed depth in $brightness', (
       tester,
@@ -162,6 +189,7 @@ Future<void> _pumpDetail(
   double latitude = 0,
   double longitude = 0,
   List<String> photoUrls = const ['https://example.test/item.jpg'],
+  User? reporter,
 }) async {
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1;
@@ -207,6 +235,7 @@ Future<void> _pumpDetail(
             photoUrls: photoUrls,
             status: status,
             reporterId: reporterId,
+            reporter: reporter,
             latitude: latitude,
             longitude: longitude,
           ),

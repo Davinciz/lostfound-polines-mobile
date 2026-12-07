@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../../utils/display_name.dart';
 import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
@@ -90,15 +91,6 @@ class ProfilScreen extends StatelessWidget {
     }
   }
 
-  String _getInitials(String? name) {
-    if (name == null || name.trim().isEmpty) return '?';
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length == 1) {
-      return parts[0][0].toUpperCase();
-    }
-    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-  }
-
   /// Tombol aksi ber-radius 12 dp dengan kontras teks dari palet aktif.
   ButtonStyle _actionButtonStyle(
     BuildContext context, {
@@ -135,7 +127,7 @@ class ProfilScreen extends StatelessWidget {
             );
           }
 
-          final initials = _getInitials(user.name);
+          final initials = displayInitials(user.name);
           final email = user.email ?? '';
           final nim = user.nim ?? '';
 
