@@ -3,22 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../screens/auth/auth_provider.dart';
 import '../utils/app_colors.dart';
+import '../utils/display_name.dart';
 
 class HomeProfileAvatar extends StatelessWidget {
   final VoidCallback onTap;
 
   const HomeProfileAvatar({super.key, required this.onTap});
-
-  String _initials(String? name) {
-    final value = (name ?? '').trim();
-    if (value.isEmpty) return '?';
-    return value
-        .split(RegExp(r'\s+'))
-        .take(2)
-        .map((part) => part.characters.first)
-        .join()
-        .toUpperCase();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +20,7 @@ class HomeProfileAvatar extends StatelessWidget {
           final user = authProvider.user;
           final palette = AppColors.of(context);
           final photoUrl = user?.profileImageUrl?.trim();
+          final initials = displayInitials(user?.name);
 
           Widget avatar = Container(
             width: 40,
@@ -40,7 +31,7 @@ class HomeProfileAvatar extends StatelessWidget {
               color: palette.primary,
             ),
             child: Text(
-              _initials(user?.name),
+              initials,
               style: TextStyle(
                 color: palette.onPrimary,
                 fontSize: 16,
@@ -61,7 +52,7 @@ class HomeProfileAvatar extends StatelessWidget {
                     alignment: Alignment.center,
                     color: palette.primary,
                     child: Text(
-                      _initials(user?.name),
+                      initials,
                       style: TextStyle(
                         color: palette.onPrimary,
                         fontSize: 16,

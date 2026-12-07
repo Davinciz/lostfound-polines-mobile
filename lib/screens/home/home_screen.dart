@@ -8,6 +8,7 @@ import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/display_name.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
@@ -222,8 +223,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = context.watch<AuthProvider>().user?.name?.trim() ?? '';
-    final firstName = name.isEmpty ? '' : name.split(RegExp(r'\s+')).first;
+    final firstName = displayFirstName(
+      context.watch<AuthProvider>().user?.name,
+    );
+    final headlineStyle = Theme.of(context).textTheme.headlineLarge
+        ?.copyWith(height: 1.25, letterSpacing: -0.5);
 
     return Scaffold(
       body: SafeArea(
@@ -259,24 +263,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                       const SizedBox(height: _headerGap),
-                      if (firstName.isNotEmpty) ...[
+                      if (firstName != null) ...[
                         Text(
                           'Halo, $firstName',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: AppColors.of(context).textSecondary,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          style: headlineStyle,
                         ),
                         const SizedBox(height: _greetingGap),
                       ],
                       Reveal(
                         child: Text(
                           'Kehilangan sesuatu\nhari ini?',
-                          style: Theme.of(context).textTheme.headlineLarge
-                              ?.copyWith(height: 1.25, letterSpacing: -0.5),
+                          style: headlineStyle,
                         ),
                       ),
                       const SizedBox(height: _sectionGap),
