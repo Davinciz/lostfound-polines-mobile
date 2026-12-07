@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../models/claim.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
@@ -55,57 +56,98 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Claim Saya')),
-      body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
+      backgroundColor: colors.bg,
+      appBar: AppBar(
+        backgroundColor: colors.bg,
+        foregroundColor: colors.text,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(
+          'Claim Saya',
+          style: textTheme.titleLarge?.copyWith(
+            color: colors.text,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      body: RefreshIndicator(
+        color: colors.primary,
+        backgroundColor: colors.surface,
+        onRefresh: _load,
+        child: _buildBody(),
+      ),
     );
   }
 
   Widget _buildBody() {
+    final colors = AppColors.of(context);
     if (_isLoading) {
-      return Center(
-        child: CircularProgressIndicator(color: AppColors.of(context).primary),
-      );
+      return Center(child: CircularProgressIndicator(color: colors.primary));
     }
 
     if (_error != null) {
       if (isNetworkError(_error!)) {
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [NetworkErrorState(onRetry: _load)],
-        );
+        return _scrollableState(NetworkErrorState(onRetry: _load));
       }
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          EmptyState(
-            icon: Icons.error_outline,
-            title: 'Server bermasalah',
-            message: apiErrorMessage(_error!),
-            action: OutlinedButton.icon(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Coba Lagi'),
+      final textTheme = Theme.of(context).textTheme;
+      return _scrollableState(
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: AppTheme.surfaceDecoration(
+                context,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.error_outline, size: 56, color: colors.danger),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Server bermasalah',
+                    style: textTheme.titleMedium?.copyWith(color: colors.text),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    apiErrorMessage(_error!),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    style: _primaryButtonStyle(context),
+                    onPressed: _load,
+                    child: const Text('Coba Lagi'),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
+        ),
       );
     }
 
     if (_claims.isEmpty) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: const [
-          EmptyState(
-            icon: Icons.assignment_outlined,
-            title: 'Belum ada claim',
-            message: 'Claim yang kamu ajukan atau terima akan tampil di sini.',
-          ),
-        ],
+      return _scrollableState(
+        const EmptyState(
+          icon: Icons.assignment_outlined,
+          title: 'Belum ada claim',
+          message: 'Claim yang kamu ajukan atau terima akan tampil di sini.',
+        ),
       );
     }
 
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       itemCount: _claims.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -113,7 +155,9 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
         final claim = _claims[index];
         return Reveal(
           key: ValueKey(claim.id),
-          delay: Duration(milliseconds: index.clamp(0, 5) * 45),
+          delay: disableAnimations
+              ? Duration.zero
+              : Duration(milliseconds: index.clamp(0, 5) * 45),
           child: _ClaimCard(
             claim: claim,
             onTap: () async {
@@ -127,6 +171,20 @@ class _MyClaimsScreenState extends State<MyClaimsScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _scrollableState(Widget child) => CustomScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
+  );
+
+  ButtonStyle _primaryButtonStyle(BuildContext context) {
+    final colors = AppColors.of(context);
+    return ElevatedButton.styleFrom(
+      backgroundColor: colors.primary,
+      foregroundColor: colors.onPrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
 }
@@ -174,7 +232,7 @@ class _ClaimCardState extends State<_ClaimCard> {
           },
           borderRadius: BorderRadius.circular(8),
           child: Padding(
-            padding: const EdgeInsets.all(13),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 ClipRRect(
@@ -203,7 +261,7 @@ class _ClaimCardState extends State<_ClaimCard> {
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(date, style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ),
