@@ -12,10 +12,12 @@ import '../../utils/widgets.dart';
 import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 import '../../widgets/app_logo.dart';
+import '../../widgets/home_profile_avatar.dart';
 import '../../widgets/network_error_state.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
-import '../profil/notification_screen.dart';
+import '../auth/auth_provider.dart';
+import '../profil/profil_screen.dart';
 
 /// Item gabungan untuk beranda. Membungkus salah satu dari LostReport / FoundReport.
 class _HomeItem {
@@ -81,12 +83,14 @@ class _HomeItem {
 class HomeScreen extends StatefulWidget {
   /// Dipanggil saat search bar beranda ditap → pindah ke tab Cari.
   final VoidCallback? onOpenSearch;
+  final VoidCallback? onOpenProfile;
 
   final double bottomNavigationClearance;
 
   const HomeScreen({
     super.key,
     this.onOpenSearch,
+    this.onOpenProfile,
     this.bottomNavigationClearance = 0,
   });
 
@@ -95,6 +99,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const _topPadding = 24.0;
+  static const _headerGap = 16.0;
+  static const _greetingGap = 8.0;
+  static const _sectionGap = 16.0;
+  static const _gridGap = 16.0;
+
   late final ApiClient _apiClient = context.read<ApiClient>();
 
   /// Nilai tab terpilih: 'all', 'lost', atau 'found'.
@@ -211,68 +221,83 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      bottom: false,
-      child: RefreshIndicator(
-        onRefresh: _refresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: AppLogo(),
-                          ),
-                        ),
-                        IconButton.filledTonal(
-                          tooltip: 'Notifikasi',
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.of(context).surface,
-                          ),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const NotificationScreen(),
+  Widget build(BuildContext context) {
+    final name = context.watch<AuthProvider>().user?.name?.trim() ?? '';
+    final firstName = name.isEmpty ? '' : name.split(RegExp(r'\s+')).first;
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, _topPadding, 24, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: AppLogo(),
                             ),
                           ),
-                          icon: const Icon(Icons.notifications_outlined),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    Reveal(
-                      child: Text(
-                        'Kehilangan sesuatu\nhari ini?',
-                        style: Theme.of(context).textTheme.headlineLarge
-                            ?.copyWith(height: 1.25, letterSpacing: -0.5),
+                          HomeProfileAvatar(
+                            onTap:
+                                widget.onOpenProfile ??
+                                () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const ProfilScreen(),
+                                  ),
+                                ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 22),
-                    _buildSearchBar(context),
-                    const SizedBox(height: 22),
-                  ],
+                      const SizedBox(height: _headerGap),
+                      if (firstName.isNotEmpty) ...[
+                        Text(
+                          'Halo, $firstName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppColors.of(context).textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                        const SizedBox(height: _greetingGap),
+                      ],
+                      Reveal(
+                        child: Text(
+                          'Kehilangan sesuatu\nhari ini?',
+                          style: Theme.of(context).textTheme.headlineLarge
+                              ?.copyWith(height: 1.25, letterSpacing: -0.5),
+                        ),
+                      ),
+                      const SizedBox(height: _sectionGap),
+                      _buildSearchBar(context),
+                      const SizedBox(height: _sectionGap),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            SliverToBoxAdapter(child: _buildFilterTabs()),
-            if (_lostError != null || _foundError != null)
-              SliverToBoxAdapter(
-                child: Reveal(child: _buildErrorBanner(context)),
-              ),
-            _buildBody(),
-          ],
+              SliverToBoxAdapter(child: _buildFilterTabs()),
+              if (_lostError != null || _foundError != null)
+                SliverToBoxAdapter(
+                  child: Reveal(child: _buildErrorBanner(context)),
+                ),
+              _buildBody(),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _buildSearchBar(BuildContext context) {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
@@ -474,7 +499,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(
         24,
-        22,
+        _sectionGap,
         24,
         math.max(38, widget.bottomNavigationClearance),
       ),
@@ -482,12 +507,14 @@ class _HomeScreenState extends State<HomeScreen> {
         delegate: SliverChildBuilderDelegate((context, row) {
           final index = row * 2;
           final gridRow = Padding(
-            padding: EdgeInsets.only(bottom: index + 2 < items.length ? 14 : 0),
+            padding: EdgeInsets.only(
+              bottom: index + 2 < items.length ? _gridGap : 0,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: card(items[index])),
-                const SizedBox(width: 14),
+                const SizedBox(width: _gridGap),
                 Expanded(
                   child: index + 1 < items.length
                       ? card(items[index + 1])

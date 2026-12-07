@@ -187,6 +187,7 @@ class _MainTabScreenState extends State<MainTabScreen>
               enabled: _currentIndex == 0,
               child: HomeScreen(
                 onOpenSearch: () => _selectTab(_searchTabIndex),
+                onOpenProfile: () => _selectTab(_profileTabIndex),
                 bottomNavigationClearance: bottomClearance,
               ),
             ),
