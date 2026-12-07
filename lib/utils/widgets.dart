@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
+import '../utils/display_name.dart';
 import '../utils/time_ago.dart';
 import '../screens/laporan/report_form_screen.dart';
 import '../widgets/app_surface.dart';
@@ -358,17 +359,6 @@ class InitialsAvatar extends StatelessWidget {
 
   const InitialsAvatar({super.key, this.name, this.size = 40});
 
-  String get _initials {
-    final n = (name ?? '').trim();
-    if (n.isEmpty) return '?';
-    final parts = n.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.length == 1) {
-      return parts.first.characters.take(2).toString().toUpperCase();
-    }
-    return (parts.first.characters.first + parts.last.characters.first)
-        .toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -380,7 +370,7 @@ class InitialsAvatar extends StatelessWidget {
         color: AppColors.of(context).primary,
       ),
       child: Text(
-        _initials,
+        displayInitials(name),
         style: TextStyle(
           color: AppColors.of(context).onPrimary,
           fontWeight: FontWeight.w600,
