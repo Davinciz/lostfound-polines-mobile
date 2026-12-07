@@ -192,12 +192,13 @@ Widget _app({
   required _FakeApi api,
   required bool dark,
   bool disableAnimations = false,
+  User? user,
 }) {
   return MultiProvider(
     providers: [
       Provider<ApiClient>.value(value: api),
       ChangeNotifierProvider<AuthProvider>(
-        create: (_) => AuthProvider(api)..updateUser(_user),
+        create: (_) => AuthProvider(api)..updateUser(user ?? _user),
       ),
     ],
     child: MaterialApp(
@@ -424,6 +425,35 @@ void _expectLightPrimaryButton(WidgetTester tester) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final (name, initials) in const [
+    ('Dorama [0.00.00.0.00]', 'D'),
+    ('Dorama (IK-2B) Aster', 'DA'),
+    ('[0.00.00.0.00]', '?'),
+    ('', '?'),
+  ]) {
+    testWidgets('edit profile avatar renders $initials for "$name"', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _app(
+          home: const EditProfileScreen(),
+          api: _FakeApi(),
+          dark: true,
+          disableAnimations: true,
+          user: User(id: 'me', name: name),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final avatar = find.byType(InitialsAvatar);
+      expect(
+        find.descendant(of: avatar, matching: find.text(initials)),
+        findsOneWidget,
+      );
+    });
+  }
 
   setUpAll(() async {
     await initializeDateFormatting('id_ID');
