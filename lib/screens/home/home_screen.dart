@@ -222,7 +222,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = context.watch<AuthProvider>().user?.name?.trim() ?? '';
+    String name = '';
+    try {
+      name = context.watch<AuthProvider>().user?.name?.trim() ?? '';
+    } on ProviderNotFoundException {
+      name = '';
+    }
     final firstName = name.isEmpty ? '' : name.split(RegExp(r'\s+')).first;
 
     return Scaffold(
