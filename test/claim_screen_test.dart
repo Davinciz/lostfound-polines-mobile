@@ -165,8 +165,7 @@ LostReport _lost(String id, String reporterId, {String status = 'pending'}) =>
       updatedAt: DateTime(2024, 1, 2),
     );
 
-FoundReport _found(String id, String reporterId,
-        {String status = 'pending'}) =>
+FoundReport _found(String id, String reporterId, {String status = 'pending'}) =>
     FoundReport(
       id: id,
       reporterId: reporterId,
@@ -201,16 +200,17 @@ Future<void> _pumpClaim(WidgetTester tester, ApiClient api, Widget home) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpLost(WidgetTester tester, ApiClient api) async {
-  await tester.pumpWidget(
-    Provider<ApiClient>.value(
-      value: api,
-      child:
-          MaterialApp(home: ClaimScreen.forLostReport(_lost('lr-1', 'pemilik'))),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
+Future<void> _pumpFound(WidgetTester tester, ApiClient api) => _pumpClaim(
+  tester,
+  api,
+  ClaimScreen.forFoundReport(_found('fr-1', 'penemu')),
+);
+
+Future<void> _pumpLost(WidgetTester tester, ApiClient api) => _pumpClaim(
+  tester,
+  api,
+  ClaimScreen.forLostReport(_lost('lr-1', 'pemilik')),
+);
 
 void main() {
   group('ClaimScreen form validators', () {
@@ -233,21 +233,26 @@ void main() {
     });
 
     test('alasan >= 10 karakter diterima', () {
-      expect(reasonValidator(' Barang ini milik saya, ciri-cirinya cocok '),
-          isNull);
+      expect(
+        reasonValidator(' Barang ini milik saya, ciri-cirinya cocok '),
+        isNull,
+      );
     });
   });
 
   group('ClaimScreen target laporan temuan (switch OFF)', () {
-    testWidgets('tidak request daftar laporan, payload hanya found_report_id',
-        (tester) async {
+    testWidgets('tidak request daftar laporan, payload hanya found_report_id', (
+      tester,
+    ) async {
       final api = _FakeApiClient({}, 0);
       await _pumpFound(tester, api);
 
       expect(api.calls, isEmpty);
 
       await tester.enterText(
-          find.byType(TextFormField), 'Ini barang saya, ada goresan');
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
       await tester.tap(find.text('Kirim Pengajuan Claim'));
       await tester.pumpAndSettle();
 
@@ -279,7 +284,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.byType(TextFormField), 'Ini barang saya, ada goresan');
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
       await tester.tap(find.text('Kirim Pengajuan Claim'));
       await tester.pumpAndSettle();
 
@@ -298,17 +305,22 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.byType(TextFormField), 'Ini barang saya, ada goresan');
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
       await tester.tap(find.text('Kirim Pengajuan Claim'));
       await tester.pumpAndSettle();
 
       expect(api.lastClaimSubmitted, isNull);
-      expect(find.text('Wajib pilih laporan atau matikan tautan'),
-          findsOneWidget);
+      expect(
+        find.text('Wajib pilih laporan atau matikan tautan'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('daftar kosong -> pesan info, tombol kirim tetap aktif',
-        (tester) async {
+    testWidgets('daftar kosong -> pesan info, tombol kirim tetap aktif', (
+      tester,
+    ) async {
       final api = _FakeApiClient({1: const []}, 1);
       await _pumpFound(tester, api);
 
@@ -316,26 +328,31 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-          find.text('Kamu belum punya laporan hilang berstatus pending.'),
-          findsOneWidget);
+        find.text('Kamu belum punya laporan hilang berstatus pending.'),
+        findsOneWidget,
+      );
 
       // Tombol kirim aktif (switch bisa dimatikan)
       final button = tester.widget<ElevatedButton>(
-          find.widgetWithText(ElevatedButton, 'Kirim Pengajuan Claim'));
+        find.widgetWithText(ElevatedButton, 'Kirim Pengajuan Claim'),
+      );
       expect(button.onPressed, isNotNull);
     });
   });
 
   group('ClaimScreen target laporan hilang', () {
-    testWidgets('payload hanya lost_report_id, switch memuat laporan temuan',
-        (tester) async {
+    testWidgets('payload hanya lost_report_id, switch memuat laporan temuan', (
+      tester,
+    ) async {
       final api = _FakeApiClient({}, 0);
       await _pumpLost(tester, api);
 
       expect(api.calls, isEmpty);
 
       await tester.enterText(
-          find.byType(TextFormField), 'Saya menemukan barang ini');
+        find.byType(TextFormField),
+        'Saya menemukan barang ini',
+      );
       await tester.tap(find.text('Kirim Pengajuan Claim'));
       await tester.pumpAndSettle();
 
