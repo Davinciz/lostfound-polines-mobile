@@ -359,4 +359,73 @@ void main() {
       expect(api.calls.first['status'], 'pending');
     });
   });
+
+  group('ClaimScreen redirect setelah submit berhasil', () {
+    testWidgets('buka ChatScreen, lalu Back kembali ke ClaimDetailScreen', (
+      tester,
+    ) async {
+      final api = _FakeApiClient({}, 0);
+      await _pumpFound(tester, api);
+
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
+      await tester.tap(find.text('Kirim Pengajuan Claim'));
+      await tester.pumpAndSettle();
+
+      expect(api.conversationCalls, hasLength(1));
+      expect(api.conversationCalls.single['claimId'], 'claim-1');
+      expect(api.conversationCalls.single['currentUserId'], 'me');
+      expect(find.text('Claim berhasil diajukan!'), findsOneWidget);
+
+      // ChatScreen di atas ClaimDetailScreen, form ClaimScreen sudah keluar.
+      expect(find.byType(ChatScreen), findsOneWidget);
+      expect(
+        find.byType(ClaimDetailScreen, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.byType(ClaimScreen, skipOffstage: false), findsNothing);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChatScreen), findsNothing);
+      expect(find.byType(ClaimDetailScreen), findsOneWidget);
+      expect(find.byType(ClaimScreen, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('createConversation gagal tetap ke ClaimDetailScreen', (
+      tester,
+    ) async {
+      final api = _FakeApiClient(
+        {},
+        0,
+        conversationError: Exception('pusher down'),
+      );
+      await _pumpFound(tester, api);
+
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
+      await tester.tap(find.text('Kirim Pengajuan Claim'));
+      await tester.pumpAndSettle();
+
+      expect(api.conversationCalls, hasLength(1));
+      expect(api.conversationCalls.single['claimId'], 'claim-1');
+
+      // Claim sukses tetap diumumkan, tanpa pesan gagal.
+      expect(find.text('Claim berhasil diajukan!'), findsOneWidget);
+      expect(
+        find.text('Gagal mengajukan claim. Silakan coba lagi.'),
+        findsNothing,
+      );
+
+      expect(find.byType(ChatScreen), findsNothing);
+      expect(find.byType(ClaimDetailScreen), findsOneWidget);
+      expect(find.byType(ClaimScreen, skipOffstage: false), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
