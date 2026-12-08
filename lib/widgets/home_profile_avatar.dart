@@ -12,14 +12,11 @@ class HomeProfileAvatar extends StatelessWidget {
   String _initials(String? name) {
     final value = (name ?? '').trim();
     if (value.isEmpty) return '?';
-    final parts = value
+    return value
         .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.length == 1) {
-      return parts.first.characters.take(2).toString().toUpperCase();
-    }
-    return (parts.first.characters.first + parts.last.characters.first)
+        .take(2)
+        .map((part) => part.characters.first)
+        .join()
         .toUpperCase();
   }
 

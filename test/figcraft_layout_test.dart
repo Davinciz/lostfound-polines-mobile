@@ -1069,7 +1069,7 @@ void main() {
       final third = tester.getRect(cards.at(2));
       expect(first.top, second.top);
       expect(first.left, closeTo(tabsRect.left, 0.01));
-      expect(second.left, closeTo(first.right + 14, 0.01));
+      expect(second.left, closeTo(first.right + 16, 0.01));
       expect(second.right, closeTo(tabsRect.right, 0.01));
       expect(third.left, first.left);
       expect(third.width, first.width);
