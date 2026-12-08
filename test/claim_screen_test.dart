@@ -3,18 +3,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:campus_lostfound_mobile/api/api_client.dart';
+import 'package:campus_lostfound_mobile/models/chat_message.dart';
+import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
 import 'package:campus_lostfound_mobile/models/lost_report.dart';
 import 'package:campus_lostfound_mobile/models/claim.dart';
+import 'package:campus_lostfound_mobile/models/user.dart';
+import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
+import 'package:campus_lostfound_mobile/screens/chat/chat_screen.dart';
+import 'package:campus_lostfound_mobile/screens/claim/claim_detail_screen.dart';
 import 'package:campus_lostfound_mobile/screens/claim/claim_screen.dart';
+import 'package:campus_lostfound_mobile/services/chat_service.dart';
 
 class _FakeApiClient extends ApiClient {
   final List<dynamic> calls = [];
   final Map<int, List<dynamic>> pages;
   final int lastPage;
   Claim? lastClaimSubmitted;
+  final List<Map<String, dynamic>> conversationCalls = [];
+  Conversation? conversation;
+  Object? conversationError;
+  int claimLookups = 0;
+  int messagesRequested = 0;
 
-  _FakeApiClient(this.pages, this.lastPage);
+  _FakeApiClient(
+    this.pages,
+    this.lastPage, {
+    this.conversationError,
+  });
 
   @override
   Future<PaginatedResponse<LostReport>> getLostReports({
@@ -30,7 +46,7 @@ class _FakeApiClient extends ApiClient {
       'page': page,
       'perPage': perPage,
       'mine': mine,
-      'status': status
+      'status': status,
     });
     final data = pages[page]?.whereType<LostReport>().toList() ?? [];
     return PaginatedResponse<LostReport>(
@@ -55,7 +71,7 @@ class _FakeApiClient extends ApiClient {
       'page': page,
       'perPage': perPage,
       'mine': mine,
-      'status': status
+      'status': status,
     });
     final data = pages[page]?.whereType<FoundReport>().toList() ?? [];
     return PaginatedResponse<FoundReport>(
@@ -77,6 +93,60 @@ class _FakeApiClient extends ApiClient {
       status: ClaimStatus.pending,
     );
   }
+
+  @override
+  Future<Conversation> createConversation({
+    String? claimId,
+    String? otherUserId,
+    String? lostReportId,
+    String? foundReportId,
+    String? currentUserId,
+  }) async {
+    conversationCalls.add({
+      'claimId': claimId,
+      'otherUserId': otherUserId,
+      'lostReportId': lostReportId,
+      'foundReportId': foundReportId,
+      'currentUserId': currentUserId,
+    });
+    final error = conversationError;
+    if (error != null) throw error;
+    return conversation ??
+        Conversation(
+          id: 'conv-1',
+          claimId: claimId,
+          otherUser: User(id: 'penemu', name: 'Penemu'),
+          unreadCount: 0,
+          createdAt: DateTime(2024, 1, 2),
+          updatedAt: DateTime(2024, 1, 2),
+        );
+  }
+
+  @override
+  Future<Claim> getClaim(String id) async {
+    claimLookups++;
+    return Claim(
+      id: id,
+      lostReportId: lastClaimSubmitted?.lostReportId,
+      foundReportId: lastClaimSubmitted?.foundReportId,
+      claimantId: 'me',
+      status: ClaimStatus.pending,
+      reason: lastClaimSubmitted?.reason ?? 'alasan pengajuan',
+    );
+  }
+
+  @override
+  Future<List<ChatMessage>> getMessages(
+    String conversationId, {
+    int limit = 50,
+    String? beforeId,
+  }) async {
+    messagesRequested++;
+    return const [];
+  }
+
+  @override
+  Future<void> markConversationRead(String conversationId) async {}
 }
 
 LostReport _lost(String id, String reporterId, {String status = 'pending'}) =>
@@ -112,12 +182,20 @@ FoundReport _found(String id, String reporterId,
       updatedAt: DateTime(2024, 1, 2),
     );
 
-Future<void> _pumpFound(WidgetTester tester, ApiClient api) async {
+Future<void> _pumpClaim(WidgetTester tester, ApiClient api, Widget home) async {
   await tester.pumpWidget(
-    Provider<ApiClient>.value(
-      value: api,
-      child: MaterialApp(
-          home: ClaimScreen.forFoundReport(_found('fr-1', 'penemu'))),
+    MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: api),
+        Provider<ChatService>(
+          create: (_) => ChatService(api),
+          dispose: (_, service) => service.dispose(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(api)..updateUser(User(id: 'me')),
+        ),
+      ],
+      child: MaterialApp(home: home),
     ),
   );
   await tester.pumpAndSettle();
