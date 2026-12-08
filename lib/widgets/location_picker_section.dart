@@ -10,16 +10,20 @@ import '../services/location_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/widgets.dart';
 import '../utils/geo_utils.dart';
+import '../utils/api_error.dart';
 import 'figcraft_components.dart';
 
 class LocationPickerSection extends StatefulWidget {
   final String reportType;
   final Function(double?, double?, String?, String?) onLocationChanged;
+  @visibleForTesting
+  final List<Building>? initialBuildings;
 
   const LocationPickerSection({
     super.key,
     required this.reportType,
     required this.onLocationChanged,
+    this.initialBuildings,
   });
 
   @override
@@ -37,13 +41,19 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
   double? _pinLongitude;
   List<BuildingSuggestion> _suggestions = [];
   String? _buildingError;
+  bool _isLocating = false;
 
   bool get isLost => widget.reportType == 'lost';
 
   @override
   void initState() {
     super.initState();
-    _loadBuildings();
+    if (widget.initialBuildings != null) {
+      _buildings = widget.initialBuildings;
+      _updateSuggestions();
+    } else {
+      _loadBuildings();
+    }
   }
 
   @override
@@ -63,20 +73,32 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
       final apiClient = context.read<ApiClient>();
       final service = BuildingService(apiClient.dio);
       final buildings = await service.getBuildings();
+      if (!mounted) return;
       setState(() {
         _buildings = buildings;
+        _updateSuggestions();
+        if (_selectedBuilding != null &&
+            !_suggestions.any((s) => s.building.id == _selectedBuilding!.id)) {
+          _selectedBuilding = null;
+        }
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _buildingError = 'Gagal memuat gedung: ${e.toString()}';
+        _buildingError = 'Gagal memuat gedung: ${apiErrorMessage(e)}';
       });
     }
   }
 
   Future<void> _moveToCurrentLocation() async {
+    if (_isLocating) return;
+    setState(() => _isLocating = true);
     try {
       final locationData = await _locationService.getCurrentLocation();
-      if (locationData != null && locationData.latitude != null) {
+      if (!mounted) return;
+      if (locationData != null &&
+          locationData.latitude != null &&
+          locationData.longitude != null) {
         _mapController.move(
           LatLng(locationData.latitude!, locationData.longitude!),
           17,
@@ -90,6 +112,8 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
       if (mounted) {
         AppSnackBar.error(context, 'Izin lokasi ditolak atau GPS mati');
       }
+    } finally {
+      if (mounted) setState(() => _isLocating = false);
     }
   }
 
@@ -97,6 +121,7 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
     setState(() {
       _pinLatitude = latlng.latitude;
       _pinLongitude = latlng.longitude;
+      _selectedBuilding = null;
       _updateSuggestions();
     });
     _notifyChange();
@@ -269,10 +294,10 @@ class LocationPickerSectionState extends State<LocationPickerSection> {
                 top: 8,
                 right: 8,
                 child: FloatingActionButton.small(
-                  onPressed: _moveToCurrentLocation,
+                  onPressed: _isLocating ? null : _moveToCurrentLocation,
                   backgroundColor: AppColors.of(context).surface,
                   child: Icon(
-                    Icons.my_location,
+                    _isLocating ? Icons.hourglass_top : Icons.my_location,
                     color: AppColors.of(context).primary,
                   ),
                 ),
