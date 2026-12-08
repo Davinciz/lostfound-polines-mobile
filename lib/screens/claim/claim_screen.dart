@@ -161,12 +161,34 @@ class _ClaimScreenState extends State<ClaimScreen> {
       if (mounted) {
         setState(() => _error = msg);
         AppSnackBar.error(context, msg);
+  Claim _withTargetFallback(Claim claim) {
+    final foundReport = claim.foundReport ?? widget.foundReport;
+    final lostReport = claim.lostReport ?? widget.lostReport;
+    if (identical(foundReport, claim.foundReport) &&
+        identical(lostReport, claim.lostReport)) {
+      return claim;
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
-    }
+    return Claim(
+      id: claim.id,
+      lostReportId: claim.lostReportId,
+      foundReportId: claim.foundReportId,
+      claimantId: claim.claimantId,
+      status: claim.status,
+      reason: claim.reason,
+      acceptedAt: claim.acceptedAt,
+      closedReason: claim.closedReason,
+      counterpartWhatsapp: claim.counterpartWhatsapp,
+      closedBy: claim.closedBy,
+      adminNote: claim.adminNote,
+      proofOfTransferPhotoUrl: claim.proofOfTransferPhotoUrl,
+      transferredAt: claim.transferredAt,
+      transferredBy: claim.transferredBy,
+      lostReport: lostReport,
+      foundReport: foundReport,
+      claimant: claim.claimant,
+      createdAt: claim.createdAt,
+      updatedAt: claim.updatedAt,
+    );
   }
 
   @override
