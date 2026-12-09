@@ -374,12 +374,25 @@ void main() {
       await tester.pumpWidget(_host(const EditProfileScreen(), api, auth));
       await tester.pump();
 
-      await tester.enterText(_whatsAppField(), '');
-      await tester.pump();
-      final waSwitch = tester.widget<SwitchListTile>(
-        find.byType(SwitchListTile),
-      );
-      expect(waSwitch.onChanged, isNull);
+      final toggle = find.byType(SwitchListTile);
+      expect(tester.widget<SwitchListTile>(toggle).onChanged, isNotNull);
+      await tester.showKeyboard(_whatsAppField());
+      await tester.pumpAndSettle();
+      var profileBuilds = 0;
+      final previousHook = debugOnRebuildDirtyWidget;
+      addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is EditProfileScreen) profileBuilds++;
+      };
+      for (final draft in ['', '081000000001', '  ']) {
+        await tester.enterText(_whatsAppField(), draft);
+        await tester.pump();
+        expect(
+          tester.widget<SwitchListTile>(toggle).onChanged != null,
+          draft.trim().isNotEmpty,
+        );
+      }
+      expect(profileBuilds, 0);
       await tester.tap(find.text('Simpan nomor WhatsApp'));
       await tester.pumpAndSettle();
 

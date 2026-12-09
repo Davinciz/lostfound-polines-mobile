@@ -51,6 +51,9 @@ DioException _sendFailure(int statusCode, {String? reason}) {
 }
 
 class _SendApi extends ApiClient {
+  _SendApi({this.initialMessages = const []});
+
+  final List<ChatMessage> initialMessages;
   final List<ChatMessage> latestOnRetry = [];
   final List<Object> sendOutcomes = [];
   final List<File?> sentImages = [];
@@ -67,7 +70,7 @@ class _SendApi extends ApiClient {
     String? beforeId,
   }) async {
     getMessagesCalls++;
-    if (getMessagesCalls == 1) return const [];
+    if (getMessagesCalls == 1) return initialMessages;
     return latestOnRetry;
   }
 
@@ -223,6 +226,64 @@ Future<void> _attachPhoto(WidgetTester tester, Directory directory) async {
 const _photoUrl = 'https://example.test/api/messages/photo-server/image';
 
 void main() {
+  testWidgets('draft updates send controls without rebuilding messages', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _SendApi(
+      initialMessages: [_serverMessage('first', 'Pesan sebelumnya')],
+    );
+    await _pumpChat(tester, api);
+    expect(find.text('Pesan sebelumnya'), findsOneWidget);
+    expect(find.byType(ListView), findsOneWidget);
+
+    final field = find.byType(TextField);
+    await tester.showKeyboard(field);
+    await tester.pumpAndSettle();
+    final builds = <Type>[];
+    final previousHook = debugOnRebuildDirtyWidget;
+    addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
+    debugOnRebuildDirtyWidget = (element, _) {
+      builds.add(element.widget.runtimeType);
+    };
+
+    VoidCallback? send() => tester.widget<IconButton>(_sendButton()).onPressed;
+    expect(send(), isNull);
+    expect(tester.widget<TextField>(field).onSubmitted, isNull);
+
+    await tester.enterText(field, 'Halo');
+    await tester.pump();
+    expect(send(), isNotNull);
+    expect(tester.widget<TextField>(field).onSubmitted, isNotNull);
+    expect(tester.widget<TextField>(field).decoration!.counterText, isEmpty);
+
+    await tester.enterText(field, 'a' * 1900);
+    await tester.pump();
+    expect(find.text('1900/2000'), findsNothing);
+    await tester.enterText(field, 'a' * 1901);
+    await tester.pump();
+    expect(find.text('1901/2000'), findsOneWidget);
+    expect(send(), isNotNull);
+
+    await tester.enterText(field, '   ');
+    await tester.pump();
+    expect(send(), isNull);
+    expect(tester.widget<TextField>(field).onSubmitted, isNull);
+    expect(find.text('1901/2000'), findsNothing);
+    expect(api.sendCalls, 0);
+    expect(builds, isNot(contains(ListView)));
+    expect(builds, isNot(contains(ChatScreen)));
+
+    await tester.enterText(field, 'Pesan dari keyboard');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(api.sendCalls, 1);
+    expect(find.text('Pesan dari keyboard'), findsOneWidget);
+    expect(send(), isNull);
+  });
+
   testWidgets('new bubble entrance survives HTTP ID reconciliation', (
     tester,
   ) async {
