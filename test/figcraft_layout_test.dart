@@ -948,8 +948,9 @@ void main() {
       final dark = themeMode == ThemeMode.dark;
       final logo = tester.getRect(find.byType(AppLogo));
       final avatar = tester.getRect(find.byType(HomeProfileAvatar));
-      expect(logo.width, 180);
-      expect(logo.height, closeTo(180 * 132 / 632, 0.1));
+      expect(logo.width, 144);
+      expect(logo.height, closeTo(144 * 132 / 632, 0.1));
+      expect(logo.center.dy, closeTo(avatar.center.dy, 0.1));
       expect(logo.right, lessThan(avatar.left));
       final capsule = find.ancestor(
         of: find.widgetWithText(InkWell, 'Terbaru'),
