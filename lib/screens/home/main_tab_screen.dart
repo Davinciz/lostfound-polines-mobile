@@ -58,7 +58,6 @@ class _MainTabScreenState extends State<MainTabScreen>
   int _currentIndex = 0;
 
   final GlobalKey<ConversationListScreenState> _chatKey = GlobalKey();
-  final GlobalKey<SearchScreenState> _searchKey = GlobalKey();
   ModalRoute<dynamic>? _subscribedRoute;
 
   @override
@@ -124,7 +123,6 @@ class _MainTabScreenState extends State<MainTabScreen>
       _tabEntrance.forward(from: 0);
     }
     if (enteringChat) _chatKey.currentState?.refresh();
-    if (index == _searchTabIndex) _searchKey.currentState?.focusSearch();
     // Muat ulang badge saat masuk/keluar tab Chat.
     if (enteringChat || leavingChat) _refreshUnread();
   }
@@ -194,7 +192,7 @@ class _MainTabScreenState extends State<MainTabScreen>
             HeroMode(
               enabled: _currentIndex == _searchTabIndex,
               child: SearchScreen(
-                key: _searchKey,
+                isActive: _currentIndex == _searchTabIndex,
                 bottomNavigationClearance: bottomClearance,
               ),
             ),
