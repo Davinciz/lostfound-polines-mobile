@@ -1,5 +1,7 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
+
 import '../../api/api_client.dart';
 import '../../models/found_report.dart' as fr;
 import '../../models/lost_report.dart' as lr;
@@ -41,6 +43,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   String? _locationName;
   String? _buildingId;
   bool _isLoading = false;
+  bool _isPicking = false;
 
   static const List<String> _categories = [
     'buku',
@@ -73,17 +76,41 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   }
 
   Future<void> _pickFromCamera() async {
-    if (_remainingSlots <= 0) return;
-    final photo = await _cameraService.pickFromCamera();
-    if (photo != null) _addPhotos([photo]);
+    if (_remainingSlots <= 0 || _isPicking) return;
+    setState(() => _isPicking = true);
+    try {
+      final photo = await _cameraService.pickFromCamera();
+      if (!mounted) {
+        return;
+      }
+      if (photo != null) _addPhotos([photo]);
+    } catch (_) {
+      if (mounted) {
+        AppSnackBar.error(context, 'Gagal membuka kamera. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
+    }
   }
 
   Future<void> _pickFromGallery() async {
-    if (_remainingSlots <= 0) return;
-    final photos = await _cameraService.pickFromGallery(
-      maxPhotos: _remainingSlots,
-    );
-    _addPhotos(photos);
+    if (_remainingSlots <= 0 || _isPicking) return;
+    setState(() => _isPicking = true);
+    try {
+      final photos = await _cameraService.pickFromGallery(
+        maxPhotos: _remainingSlots,
+      );
+      if (!mounted) {
+        return;
+      }
+      _addPhotos(photos);
+    } catch (_) {
+      if (mounted) {
+        AppSnackBar.error(context, 'Gagal membuka galeri. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
+    }
   }
 
   Future<void> _selectDate() async {
@@ -93,6 +120,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
     );
+    if (!mounted) return;
     if (picked == null) return;
     setState(() {
       _date = DateTime(
@@ -110,6 +138,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(_date),
     );
+    if (!mounted) return;
     if (picked == null) return;
     setState(() {
       _date = DateTime(
@@ -140,9 +169,8 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
     if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
-    final locationError = _locationPickerKey.currentState?.validateLocation();
-    if (locationError != null) {
-      AppSnackBar.error(context, locationError);
+    if (_latitude == null || _longitude == null) {
+      AppSnackBar.error(context, 'Tentukan lokasi di peta');
       return;
     }
     if (_photos.isEmpty) {
@@ -160,37 +188,41 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       final uploadedUrls = results.map((r) => r.url).toList();
 
       if (_isLost) {
-        await _apiClient.createLostReport(lr.LostReport(
-          reporterId: '',
-          title: _titleController.text.trim(),
-          description: _descriptionController.text.trim(),
-          category: _category,
-          lostDate: _date,
-          latitude: _latitude!,
-          longitude: _longitude!,
-          locationName: _locationName,
-          buildingId: _buildingId,
-          photoUrls: uploadedUrls,
-          status: lr.ReportStatus.pending,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        ));
+        await _apiClient.createLostReport(
+          lr.LostReport(
+            reporterId: '',
+            title: _titleController.text.trim(),
+            description: _descriptionController.text.trim(),
+            category: _category,
+            lostDate: _date,
+            latitude: _latitude!,
+            longitude: _longitude!,
+            locationName: _locationName,
+            buildingId: _buildingId,
+            photoUrls: uploadedUrls,
+            status: lr.ReportStatus.pending,
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+        );
       } else {
-        await _apiClient.createFoundReport(fr.FoundReport(
-          reporterId: '',
-          title: _titleController.text.trim(),
-          description: _descriptionController.text.trim(),
-          category: _category,
-          foundDate: _date,
-          latitude: _latitude!,
-          longitude: _longitude!,
-          locationName: _locationName,
-          buildingId: _buildingId,
-          photoUrls: uploadedUrls,
-          status: fr.FoundStatus.pending,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        ));
+        await _apiClient.createFoundReport(
+          fr.FoundReport(
+            reporterId: '',
+            title: _titleController.text.trim(),
+            description: _descriptionController.text.trim(),
+            category: _category,
+            foundDate: _date,
+            latitude: _latitude!,
+            longitude: _longitude!,
+            locationName: _locationName,
+            buildingId: _buildingId,
+            photoUrls: uploadedUrls,
+            status: fr.FoundStatus.pending,
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+        );
       }
 
       if (mounted) {
@@ -218,55 +250,62 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
       appBar: AppBar(title: const Text('Lapor Barang')),
       body: Form(
         key: _formKey,
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            _buildTypeToggle(),
-            const SizedBox(height: 24),
-            _buildPhotoSection(context),
-            const SizedBox(height: 24),
-            TextFormField(
-              controller: _titleController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Barang *',
-                hintText: 'Contoh: Jaket biru',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildTypeToggle(),
+              const SizedBox(height: 24),
+              _buildPhotoSection(context),
+              const SizedBox(height: 24),
+              TextFormField(
+                controller: _titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Barang *',
+                  hintText: 'Contoh: Jaket biru',
+                ),
+                validator: (v) => (v?.trim().isEmpty ?? true)
+                    ? 'Nama barang wajib diisi'
+                    : null,
               ),
-              validator: (v) =>
-                  (v?.trim().isEmpty ?? true) ? 'Nama barang wajib diisi' : null,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              decoration: const InputDecoration(labelText: 'Kategori *'),
-              items: _categories
-                  .map((c) => DropdownMenuItem(
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                decoration: const InputDecoration(labelText: 'Kategori *'),
+                items: _categories
+                    .map(
+                      (c) => DropdownMenuItem(
                         value: c,
                         child: Text(AppColors.categoryLabels[c] ?? c),
-                      ))
-                  .toList(),
-              onChanged: (v) => setState(() => _category = v ?? 'lainnya'),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Deskripsi *',
-                hintText: 'Deskripsikan barang secara detail...',
-                alignLabelWithHint: true,
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) => setState(() => _category = v ?? 'lainnya'),
               ),
-              maxLines: 4,
-              validator: (v) =>
-                  (v?.trim().isEmpty ?? true) ? 'Deskripsi wajib diisi' : null,
-            ),
-            const SizedBox(height: 16),
-            _buildDateField(context),
-            const SizedBox(height: 24),
-            LocationPickerSection(
-              key: _locationPickerKey,
-              reportType: _isLost ? 'lost' : 'found',
-              onLocationChanged: _onLocationChanged,
-            ),
-          ],
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _descriptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Deskripsi *',
+                  hintText: 'Deskripsikan barang secara detail...',
+                  alignLabelWithHint: true,
+                ),
+                maxLines: 4,
+                validator: (v) => (v?.trim().isEmpty ?? true)
+                    ? 'Deskripsi wajib diisi'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              _buildDateField(context),
+              const SizedBox(height: 24),
+              LocationPickerSection(
+                key: _locationPickerKey,
+                reportType: _isLost ? 'lost' : 'found',
+                onLocationChanged: _onLocationChanged,
+              ),
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: SafeArea(
@@ -383,7 +422,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: _remainingSlots > 0 ? _pickFromCamera : null,
+                onPressed: _remainingSlots > 0 && !_isPicking
+                    ? _pickFromCamera
+                    : null,
                 icon: const Icon(Icons.photo_camera_outlined, size: 18),
                 label: const Text('Kamera'),
               ),
@@ -391,7 +432,9 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: _remainingSlots > 0 ? _pickFromGallery : null,
+                onPressed: _remainingSlots > 0 && !_isPicking
+                    ? _pickFromGallery
+                    : null,
                 icon: const Icon(Icons.photo_library_outlined, size: 18),
                 label: const Text('Galeri'),
               ),
@@ -568,8 +611,18 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
 
   String _monthName(int month) {
     const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
     ];
     return months[month - 1];
   }
@@ -599,10 +652,7 @@ class _DashedBorderPainter extends CustomPainter {
     for (final metric in path.computeMetrics()) {
       var distance = 0.0;
       while (distance < metric.length) {
-        canvas.drawPath(
-          metric.extractPath(distance, distance + dash),
-          paint,
-        );
+        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
         distance += dash + gap;
       }
     }
