@@ -91,7 +91,7 @@ class _ChatScreenState extends State<ChatScreen>
   final TextEditingController _messageController = TextEditingController();
   final FocusNode _messageFocus = FocusNode();
   final ScrollController _scrollController = ScrollController();
-  String _draftText = '';
+  String _lastTypingText = '';
   File? _draftPhoto;
   bool _pickingPhoto = false;
   final Set<String> _uploadingPhotos = {};
@@ -129,8 +129,7 @@ class _ChatScreenState extends State<ChatScreen>
   static const int _maxMessageLength = 2000;
   static final Random _secureRandom = Random.secure();
 
-  bool get _canSubmit {
-    final text = _draftText.trim();
+  bool _canSubmit(String text) {
     return _canSendMessages &&
         !_pickingPhoto &&
         (_draftPhoto != null || text.isNotEmpty) &&
@@ -208,7 +207,7 @@ class _ChatScreenState extends State<ChatScreen>
     _authRevision = context.read<AuthProvider>().sessionRevision;
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
-    _messageController.addListener(_onDraftChanged);
+    _messageController.addListener(_notifyTypingTextChanged);
     _reportContext = widget.reportContext;
     _initialize();
     if (widget.claimId != null) _loadClaim();
@@ -245,11 +244,11 @@ class _ChatScreenState extends State<ChatScreen>
     _typing?.enabled = _canSendMessages;
   }
 
-  void _onDraftChanged() {
-    if (_draftText == _messageController.text) return;
-    _draftText = _messageController.text;
-    _typing?.onTextChanged(_draftText);
-    setState(() {});
+  void _notifyTypingTextChanged() {
+    final text = _messageController.text;
+    if (_lastTypingText == text) return;
+    _lastTypingText = text;
+    _typing?.onTextChanged(text);
   }
 
   Future<void> _openReport() async {
@@ -603,8 +602,8 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _sendMessage() async {
-    if (!_canSubmit) return;
-    final text = _draftText.trim();
+    final text = _messageController.text.trim();
+    if (!_canSubmit(text)) return;
 
     final now = DateTime.now();
     final localMessage = ChatMessage(
@@ -1019,9 +1018,7 @@ class _ChatScreenState extends State<ChatScreen>
   @override
   Widget build(BuildContext context) {
     final messages = _store.sortedDesc;
-    final messageLength = _messageController.text.runes.length;
     final readonlyReason = _effectiveReadonlyReason;
-    final canSend = _canSubmit;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final controlDuration = disableAnimations
         ? Duration.zero
@@ -1219,78 +1216,88 @@ class _ChatScreenState extends State<ChatScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildDraftPreview(controlDuration),
-                    Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Lampirkan foto',
-                          onPressed: _pickingPhoto ? null : _pickPhoto,
-                          icon: _pickingPhoto
-                              ? const SizedBox.square(
-                                  dimension: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _messageController,
+                      child: IconButton(
+                        tooltip: 'Lampirkan foto',
+                        onPressed: _pickingPhoto ? null : _pickPhoto,
+                        icon: _pickingPhoto
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.attach_file),
+                      ),
+                      builder: (context, draft, attachmentButton) {
+                        final messageLength = draft.text.runes.length;
+                        final canSend = _canSubmit(draft.text.trim());
+                        return Row(
+                          children: [
+                            attachmentButton!,
+                            Expanded(
+                              child: TextField(
+                                controller: _messageController,
+                                focusNode: _messageFocus,
+                                maxLines: null,
+                                maxLength: _maxMessageLength,
+                                decoration: InputDecoration(
+                                  hintText: _draftPhoto == null
+                                      ? 'Ketik pesan...'
+                                      : 'Tulis caption (opsional)',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(24),
+                                    borderSide: BorderSide(
+                                      color: AppColors.of(context).border,
+                                    ),
                                   ),
-                                )
-                              : const Icon(Icons.attach_file),
-                        ),
-                        Expanded(
-                          child: TextField(
-                            controller: _messageController,
-                            focusNode: _messageFocus,
-                            maxLines: null,
-                            maxLength: _maxMessageLength,
-                            decoration: InputDecoration(
-                              hintText: _draftPhoto == null
-                                  ? 'Ketik pesan...'
-                                  : 'Tulis caption (opsional)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide(
-                                  color: AppColors.of(context).border,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
+                                  counterText:
+                                      messageLength > _maxMessageLength - 100
+                                      ? '$messageLength/$_maxMessageLength'
+                                      : '',
+                                ),
+                                onSubmitted: canSend
+                                    ? (_) => _sendMessage()
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            AnimatedScale(
+                              scale: canSend || disableAnimations ? 1 : 0.92,
+                              duration: controlDuration,
+                              curve: Curves.easeOutCubic,
+                              child: AnimatedContainer(
+                                duration: controlDuration,
+                                curve: Curves.easeOutCubic,
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: canSend
+                                      ? AppColors.accentYellow
+                                      : AppColors.of(context).disabled,
+                                ),
+                                child: IconButton(
+                                  tooltip: 'Kirim pesan',
+                                  icon: Icon(
+                                    Icons.send,
+                                    color: canSend
+                                        ? AppColors.onAccent
+                                        : AppColors.of(context).textSecondary,
+                                    size: 20,
+                                  ),
+                                  onPressed: canSend ? _sendMessage : null,
                                 ),
                               ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                              counterText:
-                                  messageLength > _maxMessageLength - 100
-                                  ? '$messageLength/$_maxMessageLength'
-                                  : '',
                             ),
-                            onSubmitted: canSend ? (_) => _sendMessage() : null,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        AnimatedScale(
-                          scale: canSend || disableAnimations ? 1 : 0.92,
-                          duration: controlDuration,
-                          curve: Curves.easeOutCubic,
-                          child: AnimatedContainer(
-                            duration: controlDuration,
-                            curve: Curves.easeOutCubic,
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: canSend
-                                  ? AppColors.accentYellow
-                                  : AppColors.of(context).disabled,
-                            ),
-                            child: IconButton(
-                              tooltip: 'Kirim pesan',
-                              icon: Icon(
-                                Icons.send,
-                                color: canSend
-                                    ? AppColors.onAccent
-                                    : AppColors.of(context).textSecondary,
-                                size: 20,
-                              ),
-                              onPressed: canSend ? _sendMessage : null,
-                            ),
-                          ),
-                        ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -1382,7 +1389,7 @@ class _ChatScreenState extends State<ChatScreen>
         owner: _subscriptionOwner,
       ),
     );
-    _messageController.removeListener(_onDraftChanged);
+    _messageController.removeListener(_notifyTypingTextChanged);
     _messageController.dispose();
     _messageFocus.dispose();
     _scrollController.dispose();
