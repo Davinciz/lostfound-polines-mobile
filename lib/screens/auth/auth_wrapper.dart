@@ -24,16 +24,20 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 
   Future<void> _checkAuth() async {
+    if (!mounted) return;
     await context.read<AuthProvider>().checkAuth();
-    if (mounted) setState(() => _checkingAuth = false);
+    if (mounted) {
+      setState(() {
+        _checkingAuth = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<AuthProvider>(
       builder: (context, authProvider, _) {
-        if (_checkingAuth ||
-            !authProvider.isAuthenticated && authProvider.isLoading) {
+        if (_checkingAuth) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );

@@ -19,14 +19,6 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _pressed = false;
-  late final GoogleSignInService _googleSignInService;
-
-  @override
-  void initState() {
-    super.initState();
-    const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
-    _googleSignInService = GoogleSignInService(serverClientId);
-  }
 
   Future<void> _signInWithGoogle() async {
     setState(() {
@@ -36,9 +28,16 @@ class _LoginScreenState extends State<LoginScreen> {
     final authProvider = context.read<AuthProvider>();
 
     try {
-      final idToken = await _googleSignInService.signIn();
+      const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+      final googleSignIn =
+          context.read<GoogleSignInService?>() ??
+          GoogleSignInService(serverClientId);
+      final idToken = await googleSignIn.signIn();
+      if (!mounted) return;
       if (idToken == null) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+        });
         return;
       }
 
