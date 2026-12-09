@@ -101,7 +101,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     color: AppColors.of(context).text,
   );
 
-  final ApiClient _apiClient = ApiClient();
   final PageController _pageController = PageController();
   int _page = 0;
 
@@ -124,7 +123,7 @@ class _ReportDetailViewState extends State<ReportDetailView> {
 
     try {
       final currentUserId = context.read<AuthProvider>().user?.id;
-      final conversation = await _apiClient.createConversation(
+      final conversation = await context.read<ApiClient>().createConversation(
         otherUserId: data.reporterId,
         lostReportId: data.isLost ? data.id : null,
         foundReportId: data.isLost ? null : data.id,
