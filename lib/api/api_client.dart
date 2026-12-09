@@ -31,10 +31,8 @@ const _sensitiveRequest = 'sensitiveRequest';
 Future<void>? _authStorageWrite;
 
 Future<void> _mutateAuthStorage(Future<void> Function() mutation) {
-  final previous = _authStorageWrite;
-  final operation = previous == null
-      ? Future<void>.sync(mutation)
-      : previous.then((_) => mutation());
+  final previous = _authStorageWrite ?? Future<void>.value();
+  final operation = previous.then((_) => mutation());
   final settled = operation.then<void>((_) {}, onError: (_, _) {});
   _authStorageWrite = settled;
   settled.then((_) {
