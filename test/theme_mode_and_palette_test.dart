@@ -14,6 +14,7 @@ import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/utils/widgets.dart';
 import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
+import 'package:campus_lostfound_mobile/widgets/app_surface.dart';
 import 'package:campus_lostfound_mobile/widgets/chat_report_reference.dart';
 import 'package:campus_lostfound_mobile/widgets/figcraft_components.dart';
 import 'package:dio/dio.dart';
@@ -51,7 +52,7 @@ Future<void> _expectDarkWordmarkTransparency(ui.Picture picture) async {
   final palette = AppTheme.darkTheme.extension<AppPalette>()!;
   for (final (background, expected) in [
     (palette.bg, 0x0A0A0AFF),
-    (palette.surface, 0x141414FF),
+    (palette.surface, 0x1A1A1EFF),
   ]) {
     final recorder = ui.PictureRecorder();
     Canvas(recorder)
@@ -91,25 +92,22 @@ Finder _embossedSurfaceOf(Finder content) => find.ancestor(
 BoxDecoration _expectSurface(WidgetTester tester, Finder surface, bool dark) {
   final decoration =
       tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
-  expect(decoration.color, Color(dark ? 0xFF141414 : 0xFFFFFFFF));
+  expect(decoration.color, Color(dark ? 0xFF1A1A1E : 0xFFFFFFFF));
   if (dark) {
     final gradient = decoration.gradient! as LinearGradient;
-    expect(gradient.colors, [const Color(0xFF191919), const Color(0xFF141414)]);
+    expect(gradient.colors, [const Color(0xFF222226), const Color(0xFF1A1A1E)]);
     expect(gradient.begin, Alignment.topCenter);
     expect(gradient.end, Alignment.bottomCenter);
-    final shadow = decoration.boxShadow!.single;
-    expect(shadow.offset, const Offset(0, 4));
-    expect(shadow.blurRadius, 12);
+    expect(gradient.stops, isNull);
+    expect(decoration.boxShadow, const [
+      BoxShadow(color: Color(0x52000000), offset: Offset(0, 4), blurRadius: 12),
+    ]);
   } else {
     expect(decoration.gradient, isNull);
-    final shadows = decoration.boxShadow!;
-    expect(shadows.map((shadow) => shadow.offset), [
-      const Offset(0, 2),
-      const Offset(0, 1),
+    expect(decoration.boxShadow, const [
+      BoxShadow(color: Color(0x0F000000), offset: Offset(0, 2), blurRadius: 8),
+      BoxShadow(color: Color(0x0A000000), offset: Offset(0, 1), blurRadius: 2),
     ]);
-    expect(shadows.map((shadow) => shadow.blurRadius), [8, 2]);
-    expect(shadows.first.color.a, closeTo(0.06, 0.005));
-    expect(shadows.last.color.a, closeTo(0.04, 0.005));
   }
   return decoration;
 }
@@ -228,6 +226,75 @@ void main() {
     ('Dark', AppTheme.darkTheme),
   ]) {
     final dark = theme.brightness == Brightness.dark;
+    final border = Color(dark ? 0xFF34343B : 0xFFE2E8F0);
+
+    testWidgets('$name shared card and standalone surface use the theme', (
+      tester,
+    ) async {
+      const radius = BorderRadius.all(Radius.circular(24));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Column(
+              children: [
+                Builder(
+                  builder: (context) => DecoratedBox(
+                    decoration: AppTheme.surfaceDecoration(
+                      context,
+                      borderRadius: radius,
+                    ),
+                    child: const Text('Decoration'),
+                  ),
+                ),
+                const AppSurfaceCard(child: Text('Card')),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final canvas = Color(dark ? 0xFF0A0A0A : 0xFFF4F5F7);
+      expect(theme.scaffoldBackgroundColor, canvas);
+      expect(theme.canvasColor, canvas);
+
+      final standalone = _embossedSurfaceOf(find.text('Decoration'));
+      final decoration = _expectSurface(tester, standalone, dark);
+      expect(decoration.border, Border.all(color: border, width: 1));
+      expect(decoration.borderRadius, radius);
+
+      final cardSurface = _embossedSurfaceOf(find.text('Card'));
+      final cardDecoration = _expectSurface(tester, cardSurface, dark);
+      expect(cardDecoration.border, isNull);
+      expect(cardDecoration.borderRadius, radius);
+      final card = tester.widget<Card>(find.byType(Card));
+      final shape = card.shape! as RoundedRectangleBorder;
+      expect(shape.side, BorderSide(color: border, width: 1));
+
+      if (dark) {
+        final palette = theme.extension<AppPalette>()!;
+        final gradient = decoration.gradient! as LinearGradient;
+        final foregrounds = {
+          'primary text': palette.text,
+          'secondary text': palette.textSecondary,
+          'claimed or active': palette.primary,
+          'found or success': palette.success,
+          'lost or warning': palette.labelLost,
+          'rejected or error': palette.danger,
+          'closed or withdrawn': palette.neutral,
+        };
+        for (final background in gradient.colors) {
+          for (final entry in foregrounds.entries) {
+            _expectTextContrast(
+              entry.value,
+              background,
+              '${entry.key} on $background',
+            );
+          }
+        }
+      }
+    });
+
     testWidgets(
       '$name Home and Search render embossed surfaces and report labels',
       (tester) async {
@@ -283,7 +350,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final border = Color(dark ? 0xFF262626 : 0xFFE2E8F0);
         for (final text in [
           'Cari barang...',
           'Terbaru',
@@ -416,11 +482,17 @@ void main() {
                   .color!;
           final foreground = tester.widget<Text>(label).style!.color!;
           expect(foreground, _kindColor(dark, isLost));
-          _expectTextContrast(
-            foreground,
-            background,
-            'report kind on badge tint',
-          );
+          final surface = _embossedSurfaceOf(label);
+          final decoration =
+              tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
+          final gradient = decoration.gradient as LinearGradient?;
+          for (final stop in gradient?.colors ?? [decoration.color!]) {
+            _expectTextContrast(
+              foreground,
+              Color.alphaBlend(background, stop),
+              'report kind on badge tint over $stop',
+            );
+          }
         }
       }
     });
@@ -445,6 +517,51 @@ void main() {
       }
     });
   }
+
+  testWidgets('Dark status badges meet AA over both card stops', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: AppSurfaceCard(
+            child: Wrap(
+              children: [
+                for (final status in AppColors.reportStatusLabels.keys)
+                  StatusBadge(status: status),
+                for (final status in AppColors.claimStatusLabels.keys)
+                  StatusBadge(status: status, kind: StatusKind.claim),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final surface = _embossedSurfaceOf(find.byType(StatusBadge).first);
+    final decoration = _expectSurface(tester, surface, true);
+    final gradient = decoration.gradient! as LinearGradient;
+    final badges = find.byType(StatusBadge);
+    expect(badges, findsNWidgets(9));
+    for (var index = 0; index < 9; index++) {
+      final badge = badges.at(index);
+      final container = tester.widget<AnimatedContainer>(
+        find.descendant(of: badge, matching: find.byType(AnimatedContainer)),
+      );
+      final tint = (container.decoration! as BoxDecoration).color!;
+      final label = tester.widget<Text>(
+        find.descendant(of: badge, matching: find.byType(Text)),
+      );
+      for (final stop in gradient.colors) {
+        _expectTextContrast(
+          label.style!.color!,
+          Color.alphaBlend(tint, stop),
+          '${label.data} on its badge tint over $stop',
+        );
+      }
+    }
+  });
 
   testWidgets('Settings changes the app theme and System follows the OS', (
     tester,

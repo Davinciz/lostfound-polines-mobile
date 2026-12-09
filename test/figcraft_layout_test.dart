@@ -947,7 +947,7 @@ void main() {
       expect(shape.borderRadius, BorderRadius.circular(999));
       expect(
         shape.side.color,
-        dark ? const Color(0xFF262626) : AppColors.border,
+        dark ? const Color(0xFF34343B) : AppColors.border,
       );
 
       final tabsRect = tester.getRect(capsule);
@@ -1089,7 +1089,7 @@ void main() {
             tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
         expect(
           decoration.color,
-          dark ? const Color(0xFF141414) : AppColors.surface,
+          dark ? const Color(0xFF1A1A1E) : AppColors.surface,
         );
       }
       final secondRow = tester.widget<Reveal>(

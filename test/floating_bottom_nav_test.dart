@@ -296,7 +296,8 @@ void main() {
           find.widgetWithText(ReportCard, 'Dompet 1').hitTestable(),
           findsOneWidget,
         );
-        final cardSurface = dark ? const Color(0xFF171717) : Colors.white;
+        // The sampled points outside the pill sit over the report gradient.
+        final cardSurface = dark ? const Color(0xFF1E1E22) : Colors.white;
         final overResults = await _pixels(tester, [
           Offset(bounds.center.dx, bounds.top + 4),
           Offset(bounds.center.dx, bounds.top - 2),
