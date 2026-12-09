@@ -113,7 +113,7 @@ class CampusLostFoundApp extends StatelessWidget {
             final auth = context.read<AuthProvider>();
             final chat = ChatService(
               apiClient,
-              isSessionActive: () => auth.isAuthenticated && !auth.isLoggingOut,
+              isSessionActive: () => auth.isSessionActive(auth.sessionRevision),
             );
             auth.attachSessionLifecycle(chat);
             return chat;

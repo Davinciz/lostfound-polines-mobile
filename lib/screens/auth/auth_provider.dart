@@ -23,6 +23,7 @@ class AuthProvider extends ChangeNotifier {
   final _sessionLifecycles = <AuthSessionLifecycle>{};
   Future<void>? _logoutFuture;
   bool _isLoggingOut = false;
+  bool _isReplacingSession = false;
   int _authRevision = 0;
   Future<void> _profileCacheWrite = Future<void>.value();
 
@@ -37,7 +38,10 @@ class AuthProvider extends ChangeNotifier {
   int get sessionRevision => _authRevision;
 
   bool isSessionActive(int revision) =>
-      revision == _authRevision && _user != null && !_isLoggingOut;
+      revision == _authRevision &&
+      _user != null &&
+      !_isLoggingOut &&
+      !_isReplacingSession;
 
   Future<bool> saveUserForSession(User user, int revision) {
     final write = _profileCacheWrite.then((_) async {
@@ -116,15 +120,22 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       await _profileCacheWrite;
-      final response = await _apiClient.googleLogin(idToken);
-      if (_user != null && _user!.id != response.user.id) {
-        _invalidateSession();
-      }
+      final response = await _apiClient.googleLogin(
+        idToken,
+        beforeSavingSession: (user) {
+          if (_user != null && _user!.id != user.id) {
+            _isReplacingSession = true;
+            _invalidateSession();
+          }
+        },
+      );
       _user = response.user;
+      _isReplacingSession = false;
       _isLoading = false;
       notifyListeners();
       return response;
     } catch (e) {
+      _isReplacingSession = false;
       _isLoading = false;
       _error = _getErrorMessage(e);
       notifyListeners();

@@ -28,11 +28,18 @@ const _sensitiveRequest = 'sensitiveRequest';
 
 // Secure storage is shared by all clients. Keep token comparison and deletion
 // in the same queue as login writes so a late 401 cannot erase a new session.
-Future<void> _authStorageWrite = Future<void>.value();
+Future<void>? _authStorageWrite;
 
 Future<void> _mutateAuthStorage(Future<void> Function() mutation) {
-  final operation = _authStorageWrite.then((_) => mutation());
-  _authStorageWrite = operation.then<void>((_) {}, onError: (_, _) {});
+  final previous = _authStorageWrite;
+  final operation = previous == null
+      ? Future<void>.sync(mutation)
+      : previous.then((_) => mutation());
+  final settled = operation.then<void>((_) {}, onError: (_, _) {});
+  _authStorageWrite = settled;
+  settled.then((_) {
+    if (identical(settled, _authStorageWrite)) _authStorageWrite = null;
+  });
   return operation;
 }
 
@@ -87,13 +94,17 @@ class ApiClient {
   }
 
   // Auth
-  Future<AuthResponse> googleLogin(String idToken) async {
+  Future<AuthResponse> googleLogin(
+    String idToken, {
+    ValueChanged<User>? beforeSavingSession,
+  }) async {
     final response = await _dio.post(
       '/auth/google',
       data: {'id_token': idToken},
     );
     final data = AuthResponse.fromJson(response.data);
     await _mutateAuthStorage(() async {
+      beforeSavingSession?.call(data.user);
       await _storage.write(key: 'auth_token', value: data.token);
       await _storage.write(key: 'user', value: jsonEncode(data.user.toJson()));
       AuthInterceptor.resetLogoutFlag();
