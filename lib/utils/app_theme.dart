@@ -27,7 +27,7 @@ class AppTheme {
           ? LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [const Color(0xFF191919), colors.surface],
+              colors: [const Color(0xFF222226), colors.surface],
             )
           : null,
       borderRadius: borderRadius,
