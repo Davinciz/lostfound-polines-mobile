@@ -10,7 +10,8 @@ import 'package:provider/provider.dart';
 
 class _Api extends ApiClient {
   final List<Object?> outcomes;
-  int lostCalls = 0;
+  final lostCalls = <(String?, String?, int)>[];
+  final foundCalls = <(String?, String?, int)>[];
 
   _Api(this.outcomes);
 
@@ -23,8 +24,9 @@ class _Api extends ApiClient {
     int perPage = 20,
     bool mine = false,
   }) async {
-    final outcome = lostCalls < outcomes.length ? outcomes[lostCalls] : null;
-    lostCalls++;
+    final index = lostCalls.length;
+    final outcome = index < outcomes.length ? outcomes[index] : null;
+    lostCalls.add((search, status, page));
     if (outcome != null) throw outcome;
     return PaginatedResponse(
       data: [_lost],
@@ -42,8 +44,10 @@ class _Api extends ApiClient {
     int page = 1,
     int perPage = 20,
     bool mine = false,
-  }) async =>
-      PaginatedResponse(data: [], currentPage: 1, lastPage: 1, total: 0);
+  }) async {
+    foundCalls.add((search, status, page));
+    return PaginatedResponse(data: [], currentPage: 1, lastPage: 1, total: 0);
+  }
 
   static final _lost = LostReport.fromJson({
     'id': 'lost-1',
@@ -79,40 +83,59 @@ Widget _app(_Api api) => Provider<ApiClient>.value(
   child: const MaterialApp(home: SearchScreen()),
 );
 
-Future<void> _search(WidgetTester tester) async {
-  await tester.enterText(find.byType(TextField), 'dompet');
-  await tester.testTextInput.receiveAction(TextInputAction.search);
+Future<void> _openSearch(WidgetTester tester, _Api api) async {
+  addTearDown(api.dio.close);
+  await tester.pumpWidget(_app(api));
   await tester.pumpAndSettle();
+  expect(api.lostCalls, [(null, 'pending', 1)]);
+  expect(api.foundCalls, [(null, 'pending', 1)]);
+  expect(tester.testTextInput.isVisible, isFalse);
 }
 
 void main() {
-  testWidgets('error koneksi menampilkan state offline', (tester) async {
+  testWidgets('error koneksi pada pemuatan awal menampilkan state offline', (
+    tester,
+  ) async {
     final api = _Api([_networkError()]);
-    await tester.pumpWidget(_app(api));
-    await _search(tester);
+    await _openSearch(tester, api);
 
     expect(find.byType(NetworkErrorState), findsOneWidget);
+    expect(find.text('Coba Lagi').hitTestable(), findsOneWidget);
+    expect(find.text('Dompet tertinggal'), findsNothing);
   });
 
-  testWidgets('error server menampilkan pesan server', (tester) async {
+  testWidgets('error server pada pemuatan awal menampilkan pesan server', (
+    tester,
+  ) async {
     final api = _Api([_serverError()]);
-    await tester.pumpWidget(_app(api));
-    await _search(tester);
+    await _openSearch(tester, api);
 
     expect(find.byType(NetworkErrorState), findsNothing);
     expect(find.text('Server bermasalah'), findsOneWidget);
+    expect(find.text('Internal Server Error'), findsOneWidget);
+    expect(find.text('Coba Lagi').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('coba lagi memuat ulang dan menampilkan hasil', (tester) async {
+  testWidgets('coba lagi mengulang pemuatan awal setelah koneksi pulih', (
+    tester,
+  ) async {
     final api = _Api([_networkError()]);
-    await tester.pumpWidget(_app(api));
-    await _search(tester);
+    await _openSearch(tester, api);
+    final offline = find.byType(NetworkErrorState);
+    expect(offline, findsOneWidget);
+    final retry = find.descendant(
+      of: offline,
+      matching: find.text('Coba Lagi'),
+    );
 
-    await tester.tap(find.text('Coba Lagi'));
+    await tester.tap(retry);
     await tester.pumpAndSettle();
 
-    expect(api.lostCalls, 2);
-    expect(find.text('Dompet tertinggal'), findsOneWidget);
-    expect(find.byType(NetworkErrorState), findsNothing);
+    final expected = [(null, 'pending', 1), (null, 'pending', 1)];
+    expect(api.lostCalls, expected);
+    expect(api.foundCalls, expected);
+    expect(find.text('Dompet tertinggal').hitTestable(), findsOneWidget);
+    expect(offline, findsNothing);
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 }
