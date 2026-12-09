@@ -8,7 +8,6 @@ import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_screen.dart';
-import '../../services/chat_service.dart';
 import '../../services/google_sign_in_service.dart';
 import 'my_reports_screen.dart';
 import '../claim/my_claims_screen.dart';
@@ -74,7 +73,6 @@ class ProfilScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
 
     const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
-    final chatService = context.read<ChatService>();
     Future<void> logout;
     try {
       logout = authProvider.logoutWithGoogle(
@@ -83,7 +81,7 @@ class ProfilScreen extends StatelessWidget {
     } catch (_) {
       logout = authProvider.logout();
     }
-    await Future.wait([logout, chatService.disconnect().catchError((_) {})]);
+    await logout;
     if (context.mounted && !authProvider.isAuthenticated) {
       Navigator.of(
         context,

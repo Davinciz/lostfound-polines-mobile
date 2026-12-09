@@ -45,7 +45,7 @@ void _handleSessionExpired() {
 
   // Reset AuthProvider state
   try {
-    context.read<AuthProvider>().forceLogout();
+    context.read<AuthProvider>().forceLogout(storageCleared: true);
   } catch (_) {}
 
   // Navigasi ke AuthScreen, hapus seluruh stack
@@ -109,7 +109,15 @@ class CampusLostFoundApp extends StatelessWidget {
           ),
         ),
         Provider<ChatService>(
-          create: (_) => ChatService(apiClient),
+          create: (context) {
+            final auth = context.read<AuthProvider>();
+            final chat = ChatService(
+              apiClient,
+              isSessionActive: () => auth.isAuthenticated && !auth.isLoggingOut,
+            );
+            auth.attachSessionLifecycle(chat);
+            return chat;
+          },
           dispose: (_, service) => service.dispose(),
         ),
         Provider<FcmService>(
