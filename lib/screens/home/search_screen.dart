@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -16,9 +19,14 @@ import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
+  final bool isActive;
   final double bottomNavigationClearance;
 
-  const SearchScreen({super.key, this.bottomNavigationClearance = 0});
+  const SearchScreen({
+    super.key,
+    this.isActive = true,
+    this.bottomNavigationClearance = 0,
+  });
 
   @override
   State<SearchScreen> createState() => SearchScreenState();
@@ -29,121 +37,223 @@ class SearchScreenState extends State<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
-  List<LostReport> _lostReports = [];
-  List<FoundReport> _foundReports = [];
+  static const _pageSize = 10;
+  static const _searchDelay = Duration(milliseconds: 300);
+
+  final ScrollController _resultsController = ScrollController();
+  List<_SearchResult> _results = [];
+  List<_SearchResult>? _aggregate;
+  Timer? _debounce;
+  int _requestVersion = 0;
+  int _page = 1;
+  int _lastPage = 1;
+  bool _hasStarted = false;
   bool _isLoading = false;
-  bool _hasSearched = false;
   Object? _error;
 
   SearchCriteria _filter = SearchCriteria();
-
-  /// Riwayat pencarian sesi ini saja (tidak dipersistensikan).
   final List<String> _recent = [];
 
   @override
+  void initState() {
+    super.initState();
+    _loadInitialPage();
+  }
+
+  @override
+  void didUpdateWidget(SearchScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _loadInitialPage();
+  }
+
+  void _loadInitialPage() {
+    if (!widget.isActive || _hasStarted) return;
+    _hasStarted = true;
+    _loadPage(1);
+  }
+
+  @override
   void dispose() {
+    _debounce?.cancel();
+    _resultsController.dispose();
     _searchController.dispose();
     _focusNode.dispose();
     super.dispose();
   }
 
-  /// Dipanggil MainTab saat tab Cari dipilih — fokus hanya di situ,
-  /// bukan saat aplikasi dibuka di Beranda.
-  void focusSearch() {
-    if (!mounted || _focusNode.hasFocus) return;
-    _focusNode.requestFocus();
+  bool _isCurrent(int version) => mounted && version == _requestVersion;
+
+  void _changeCriteria({bool debounce = false}) {
+    _debounce?.cancel();
+    // Invalidate the previous request immediately, even before the timer fires.
+    _requestVersion++;
+    _aggregate = null;
+    setState(() {
+      _page = 1;
+      _lastPage = 1;
+      _results = [];
+      _isLoading = true;
+      _error = null;
+    });
+    if (debounce) {
+      _debounce = Timer(_searchDelay, () => _loadPage(1));
+    } else {
+      _loadPage(1);
+    }
   }
 
-  Future<void> _search() async {
-    final query = _searchController.text.trim();
-    // Pencarian boleh tanpa kata kunci asal ada filter aktif.
-    if (query.isEmpty && _filter.isEmpty) {
-      // Tidak ada kriteria sama sekali → kembali ke riwayat/empty state.
-      _focusNode.unfocus();
-      setState(() {
-        _hasSearched = false;
-        _lostReports = [];
-        _foundReports = [];
-      });
-      return;
-    }
-
+  void _submit(String value) {
     _focusNode.unfocus();
+    final query = value.trim();
+    if (query.isNotEmpty) {
+      _recent.remove(query);
+      _recent.insert(0, query);
+      if (_recent.length > 6) _recent.removeLast();
+    }
+    _changeCriteria();
+  }
+
+  Future<void> _loadPage(int page) async {
+    final version = ++_requestVersion;
+    final query = _searchController.text.trim();
+    final filter = _filter;
+    final category = filter.categories.length == 1
+        ? filter.categories.single
+        : null;
+
+    // These criteria cannot be expressed by the report endpoints.
+    final needsAggregate =
+        filter.jenis == null ||
+        filter.categories.length > 1 ||
+        filter.buildingId != null ||
+        filter.dateRange != null;
+
+    if (_resultsController.hasClients) _resultsController.jumpTo(0);
     setState(() {
+      _page = page;
       _isLoading = true;
-      _hasSearched = true;
       _error = null;
-      if (query.isNotEmpty && !_recent.contains(query)) {
-        _recent.insert(0, query);
-        if (_recent.length > 6) _recent.removeLast();
-      }
     });
 
-    try {
-      // Filter kategori/gedung/tanggal diterapkan di klien karena
-      // endpoint hanya mendukung satu nilai kategori (lihat catatan GAP).
-      final lostRes = await _apiClient.getLostReports(
-        search: query.isEmpty ? null : query,
+    Future<(List<_SearchResult>, int)> fetch(
+      bool isLost,
+      int page,
+      int perPage,
+    ) async {
+      final search = query.isEmpty ? null : query;
+      if (isLost) {
+        final response = await _apiClient.getLostReports(
+          page: page,
+          perPage: perPage,
+          status: 'pending',
+          search: search,
+          category: category,
+        );
+        return (
+          response.data.map(_SearchResult.lost).toList(),
+          response.lastPage,
+        );
+      }
+      final response = await _apiClient.getFoundReports(
+        page: page,
+        perPage: perPage,
         status: 'pending',
+        search: search,
+        category: category,
       );
-      final foundRes = await _apiClient.getFoundReports(
-        search: query.isEmpty ? null : query,
+      return (
+        response.data.map(_SearchResult.found).toList(),
+        response.lastPage,
       );
-      if (!mounted) return;
+    }
+
+    bool matches(_SearchResult report) =>
+        report.status.name == 'pending' &&
+        filter.matches(
+          category: report.category,
+          status: report.status.name,
+          buildingId: report.buildingId,
+          date: report.date,
+        );
+
+    Future<List<_SearchResult>> fetchAll(bool isLost) async {
+      final reports = <_SearchResult>[];
+      var sourcePage = 1;
+      while (_isCurrent(version)) {
+        final (items, lastPage) = await fetch(
+          isLost,
+          sourcePage,
+          filter.jenis == null ? 50 : _pageSize,
+        );
+        reports.addAll(items.where(matches));
+        if (sourcePage >= lastPage) break;
+        sourcePage++;
+      }
+      return reports;
+    }
+
+    try {
+      final List<_SearchResult> results;
+      final int lastPage;
+      if (needsAggregate) {
+        var aggregate = _aggregate;
+        if (aggregate == null) {
+          final sources = await Future.wait([
+            if (filter.allowsLost) fetchAll(true),
+            if (filter.allowsFound) fetchAll(false),
+          ], eagerError: true);
+          if (!_isCurrent(version)) return;
+          final seen = <String>{};
+          aggregate =
+              [
+                for (final report in sources.expand((source) => source))
+                  if (seen.add(report.tag)) report,
+              ]..sort((a, b) {
+                final newest = b.createdAt.compareTo(a.createdAt);
+                return newest != 0 ? newest : a.tag.compareTo(b.tag);
+              });
+          _aggregate = aggregate;
+        }
+        lastPage = math.max(1, (aggregate.length / _pageSize).ceil());
+        results = aggregate
+            .skip((page - 1) * _pageSize)
+            .take(_pageSize)
+            .toList();
+      } else {
+        final (items, serverLastPage) = await fetch(
+          filter.allowsLost,
+          page,
+          _pageSize,
+        );
+        if (!_isCurrent(version)) return;
+        lastPage = math.max(1, serverLastPage);
+        if (page > lastPage) {
+          await _loadPage(lastPage);
+          return;
+        }
+        results = items.where(matches).toList();
+      }
+
       setState(() {
-        _lostReports = lostRes.data;
-        _foundReports = foundRes.data;
+        _results = results;
+        _lastPage = lastPage;
         _isLoading = false;
-        _error = null;
       });
-    } catch (e) {
-      if (!mounted) return;
+    } catch (error) {
+      if (!_isCurrent(version)) return;
+      // Stop a second source from requesting more pages after an error.
+      _requestVersion++;
       setState(() {
         _isLoading = false;
-        _error = e;
+        _error = error;
       });
     }
   }
 
   void _clear() {
     _searchController.clear();
-    _focusNode.requestFocus();
-    setState(() {
-      _hasSearched = false;
-      _lostReports = [];
-      _foundReports = [];
-    });
+    _changeCriteria();
   }
-
-  List<LostReport> get _filteredLost => !_filter.allowsLost
-      ? const []
-      : _lostReports
-            .where(
-              (r) =>
-                  r.status.toJson() == 'pending' &&
-                  _filter.matches(
-                    category: r.category,
-                    status: r.status.toJson(),
-                    buildingId: r.buildingId,
-                    date: r.lostDate,
-                  ),
-            )
-            .toList();
-
-  List<FoundReport> get _filteredFound => !_filter.allowsFound
-      ? const []
-      : _foundReports
-            .where(
-              (r) =>
-                  r.status.toJson() == 'pending' &&
-                  _filter.matches(
-                    category: r.category,
-                    status: r.status.toJson(),
-                    buildingId: r.buildingId,
-                    date: r.foundDate,
-                  ),
-            )
-            .toList();
 
   Future<void> _openFilterSheet() async {
     final draft = SearchCriteria(
@@ -243,6 +353,7 @@ class SearchScreenState extends State<SearchScreen> {
                     const SizedBox(height: 20),
                     _sheetLabel(ctx, 'Gedung'),
                     DropdownButtonFormField<String?>(
+                      key: ValueKey(draft.buildingId),
                       initialValue: draft.buildingId,
                       decoration: const InputDecoration(
                         hintText: 'Pilih gedung',
@@ -319,9 +430,10 @@ class SearchScreenState extends State<SearchScreen> {
                             ),
                           ),
                           onPressed: () {
-                            setState(() => _filter = draft);
+                            _filter = draft;
                             Navigator.pop(ctx);
-                            _search();
+                            _focusNode.unfocus();
+                            _changeCriteria();
                           },
                           child: const Text('Terapkan Filter'),
                         ),
@@ -392,8 +504,8 @@ class SearchScreenState extends State<SearchScreen> {
                                 )
                               : null,
                         ),
-                        onSubmitted: (_) => _search(),
-                        onChanged: (_) => setState(() {}),
+                        onSubmitted: _submit,
+                        onChanged: (_) => _changeCriteria(debounce: true),
                       ),
                     ),
                   ),
@@ -417,69 +529,19 @@ class SearchScreenState extends State<SearchScreen> {
 
   Widget _buildResults() {
     final colors = AppColors.of(context);
-    final padding = EdgeInsets.fromLTRB(
-      16,
-      16,
-      16,
-      widget.bottomNavigationClearance == 0
-          ? 16
-          : widget.bottomNavigationClearance,
-    );
-    if (!_hasSearched) {
-      if (_recent.isEmpty) {
-        return _scrollableState(
-          const EmptyState(
-            icon: Icons.search,
-            title: 'Cari barang hilang atau ditemukan',
-            message: 'Masukkan kata kunci seperti judul barang',
-          ),
-        );
-      }
-
-      return ListView(
-        padding: padding,
-        children: [
-          Text(
-            'Pencarian Terakhir',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: colors.text),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final q in _recent)
-                ActionChip(
-                  label: Text(q),
-                  labelStyle: TextStyle(
-                    color: colors.text,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                  backgroundColor: colors.surface,
-                  side: BorderSide(color: colors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  onPressed: () {
-                    _searchController.text = q;
-                    _search();
-                  },
-                ),
-            ],
-          ),
-        ],
+    if (_isLoading) {
+      return Center(
+        child: CircularProgressIndicator(
+          color: colors.primary,
+          semanticsLabel: 'Memuat laporan',
+        ),
       );
     }
 
-    if (_isLoading) {
-      return Center(child: CircularProgressIndicator(color: colors.primary));
-    }
-
+    void retry() => _loadPage(_page);
     if (_error != null) {
       if (isNetworkError(_error!)) {
-        return _scrollableState(NetworkErrorState(onRetry: _search));
+        return _scrollableState(NetworkErrorState(onRetry: retry));
       }
       return _scrollableState(
         EmptyState(
@@ -488,63 +550,111 @@ class SearchScreenState extends State<SearchScreen> {
           message: apiErrorMessage(_error!),
           action: ElevatedButton(
             style: _primaryButtonStyle(context),
-            onPressed: _search,
+            onPressed: retry,
             child: const Text('Coba Lagi'),
           ),
         ),
       );
     }
 
-    final lost = _filteredLost;
-    final found = _filteredFound;
-
-    if (lost.isEmpty && found.isEmpty) {
+    final showRecent =
+        _searchController.text.trim().isEmpty && _recent.isNotEmpty;
+    final browsing = _searchController.text.trim().isEmpty && _filter.isEmpty;
+    if (_results.isEmpty && _lastPage == 1 && !showRecent) {
       return _scrollableState(
-        const EmptyState(
+        EmptyState(
           icon: Icons.search_off,
-          title: 'Tidak ditemukan hasil untuk pencarian ini',
-          message: 'Coba kata kunci atau filter lain',
+          title: browsing
+              ? 'Cari barang hilang atau ditemukan'
+              : 'Tidak ditemukan hasil untuk pencarian ini',
+          message: browsing
+              ? 'Belum ada laporan aktif'
+              : 'Coba kata kunci atau filter lain',
         ),
       );
     }
 
     return ListView(
-      padding: padding,
+      controller: _resultsController,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        math.max(16, widget.bottomNavigationClearance),
+      ),
       children: [
-        if (lost.isNotEmpty) ...[
-          SectionHeader(title: 'Barang Hilang (${lost.length})'),
-          for (final (index, report) in lost.indexed)
-            _resultCard(
-              index: index,
-              tag: 'report-photo-lost-${report.id}',
-              title: report.title,
-              isLost: true,
-              status: report.status,
-              locationName: report.locationName,
-              createdAt: report.createdAt,
-              photos: report.photoUrls,
-              code: report.code,
-              detail: (_) => LostReportDetailScreen(report: report),
-            ),
-          const SizedBox(height: 8),
+        if (showRecent) ...[
+          SectionHeader(title: 'Pencarian Terakhir'),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final q in _recent)
+                ActionChip(
+                  label: Text(q),
+                  onPressed: () {
+                    _searchController.text = q;
+                    _submit(q);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
         ],
-        if (found.isNotEmpty) ...[
-          SectionHeader(title: 'Barang Ditemukan (${found.length})'),
-          for (final (index, report) in found.indexed)
-            _resultCard(
-              index: lost.length + index,
-              tag: 'report-photo-found-${report.id}',
-              title: report.title,
-              isLost: false,
-              status: report.status,
-              locationName: report.locationName,
-              createdAt: report.createdAt,
-              photos: report.photoUrls,
-              code: report.code,
-              detail: (_) => FoundReportDetailScreen(report: report),
-            ),
-        ],
+        if (browsing && _results.isNotEmpty)
+          SectionHeader(title: 'Cari barang hilang atau ditemukan'),
+        for (final (index, report) in _results.indexed)
+          _resultCard(index, report),
+        if (_lastPage > 1) _buildPagination(context),
       ],
+    );
+  }
+
+  Widget _buildPagination(BuildContext context) {
+    final colors = AppColors.of(context);
+    final first = (_page - 1).clamp(1, math.max(1, _lastPage - 2)).toInt();
+    final last = math.min(first + 2, _lastPage);
+
+    return Center(
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Halaman sebelumnya',
+            onPressed: _page > 1 ? () => _loadPage(_page - 1) : null,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          for (var page = first; page <= last; page++)
+            Semantics(
+              selected: page == _page,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: page == _page
+                      ? colors.onPrimary
+                      : colors.text,
+                  backgroundColor: page == _page ? colors.primary : null,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () {
+                  if (_page != page) _loadPage(page);
+                },
+                child: Text('$page', semanticsLabel: 'Halaman $page'),
+              ),
+            ),
+          IconButton(
+            tooltip: 'Halaman berikutnya',
+            onPressed: _page < _lastPage ? () => _loadPage(_page + 1) : null,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
     );
   }
 
@@ -562,45 +672,94 @@ class SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _resultCard({
-    required int index,
-    required String tag,
-    required String title,
-    required bool isLost,
-    required Enum status,
-    required String? locationName,
-    required DateTime? createdAt,
-    required List<String> photos,
-    required String? code,
-    required WidgetBuilder detail,
-  }) {
+  Widget _resultCard(int index, _SearchResult report) {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return Reveal(
-      key: ValueKey(tag),
+      key: ValueKey(report.tag),
       delay: disableAnimations
           ? Duration.zero
           : Duration(milliseconds: index.clamp(0, 5) * 45),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: ReportCard(
-          title: title,
-          isLost: isLost,
-          status: status,
-          locationName: locationName,
-          createdAt: createdAt,
-          photoUrl: photos.firstOrNull,
-          code: code,
-          heroTag: tag,
+          title: report.title,
+          isLost: report.isLost,
+          status: report.status,
+          locationName: report.locationName,
+          createdAt: report.createdAt,
+          photoUrl: report.photos.firstOrNull,
+          code: report.code,
+          heroTag: report.tag,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-              settings: RouteSettings(arguments: tag),
-              builder: detail,
+              settings: RouteSettings(arguments: report.tag),
+              builder: report.detail,
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _SearchResult {
+  final String tag;
+  final String title;
+  final bool isLost;
+  final Enum status;
+  final String category;
+  final String? buildingId;
+  final DateTime date;
+  final String? locationName;
+  final DateTime createdAt;
+  final List<String> photos;
+  final String? code;
+  final WidgetBuilder detail;
+
+  const _SearchResult({
+    required this.tag,
+    required this.title,
+    required this.isLost,
+    required this.status,
+    required this.category,
+    required this.buildingId,
+    required this.date,
+    required this.locationName,
+    required this.createdAt,
+    required this.photos,
+    required this.code,
+    required this.detail,
+  });
+
+  factory _SearchResult.lost(LostReport report) => _SearchResult(
+    tag: 'report-photo-lost-${report.id}',
+    title: report.title,
+    isLost: true,
+    status: report.status,
+    category: report.category,
+    buildingId: report.buildingId,
+    date: report.lostDate,
+    locationName: report.locationName,
+    createdAt: report.createdAt,
+    photos: report.photoUrls,
+    code: report.code,
+    detail: (_) => LostReportDetailScreen(report: report),
+  );
+
+  factory _SearchResult.found(FoundReport report) => _SearchResult(
+    tag: 'report-photo-found-${report.id}',
+    title: report.title,
+    isLost: false,
+    status: report.status,
+    category: report.category,
+    buildingId: report.buildingId,
+    date: report.foundDate,
+    locationName: report.locationName,
+    createdAt: report.createdAt,
+    photos: report.photoUrls,
+    code: report.code,
+    detail: (_) => FoundReportDetailScreen(report: report),
+  );
 }
 
 /// Chip kategori di dalam bottom-sheet filter (aktif = primary-soft, teks hitam).
