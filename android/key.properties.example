@@ -1,0 +1,4 @@
+storePassword=REPLACE_LOCALLY
+keyPassword=REPLACE_LOCALLY
+keyAlias=local-release
+storeFile=/absolute/path/to/local-release.jks
