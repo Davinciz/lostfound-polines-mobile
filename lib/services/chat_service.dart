@@ -79,7 +79,7 @@ class ChatService with WidgetsBindingObserver implements AuthSessionLifecycle {
   CancelToken _authorizationCancellation = CancelToken();
   Future<void>? _initFuture;
   Future<void>? _disconnectFuture;
-  Future<void> _nativeWork = Future<void>.value();
+  Future<void>? _nativeWork;
 
   bool _isCurrent(int generation) =>
       !_disposed &&
@@ -102,8 +102,15 @@ class ChatService with WidgetsBindingObserver implements AuthSessionLifecycle {
   // Pusher's native client is a singleton. Finish older platform calls in
   // order so a delayed unsubscribe or disconnect cannot touch a new session.
   Future<void> _runNative(Future<void> Function() operation) {
-    final work = _nativeWork.then((_) => operation());
-    _nativeWork = work.then<void>((_) {}, onError: (_, _) {});
+    final previous = _nativeWork ?? Future<void>.value();
+    final work = previous.then((_) => operation());
+    final settled = work.then<void>((_) {}, onError: (_, _) {});
+    _nativeWork = settled;
+    unawaited(
+      settled.then((_) {
+        if (identical(_nativeWork, settled)) _nativeWork = null;
+      }),
+    );
     return work;
   }
 
