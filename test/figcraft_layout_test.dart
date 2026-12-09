@@ -37,6 +37,7 @@ import 'package:campus_lostfound_mobile/widgets/figcraft_components.dart';
 import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
 import 'package:campus_lostfound_mobile/widgets/app_surface.dart';
 import 'package:campus_lostfound_mobile/widgets/chat_report_reference.dart';
+import 'package:campus_lostfound_mobile/widgets/home_profile_avatar.dart';
 import 'package:campus_lostfound_mobile/widgets/quick_reply_chips.dart';
 
 import 'support/fake_http_client_adapter.dart';
@@ -247,7 +248,7 @@ void main() {
         settle: false,
       );
       final logo = find.byType(Image);
-      final title = find.text('Campus Lost & Found');
+      final title = find.text('Lost&Found');
       final description = find.textContaining('Aplikasi pelaporan');
       double logoScale() => tester
           .element(logo)
@@ -745,21 +746,39 @@ void main() {
 
   for (final size in [const Size(390, 844), const Size(320, 640)]) {
     for (final scale in [1.0, 1.6]) {
-      testWidgets('Login readable at $size and scale $scale', (tester) async {
-        await pump(tester, const AuthScreen(), size, scale: scale);
-        await tester.ensureVisible(find.text('Masuk dengan Google'));
-        expect(tester.takeException(), isNull);
-        expect(find.byType(AppLogo), findsOneWidget);
-        expect(find.text('Lost &\nFound'), findsNothing);
-        if (size.width == 390 &&
-            scale == 1 &&
-            const bool.fromEnvironment('UI_SCREENSHOTS')) {
-          await expectLater(
-            find.byKey(const ValueKey('capture')),
-            matchesGoldenFile('../build/ui-review/login.png'),
-          );
-        }
-      }, skip: const String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID').isEmpty);
+      for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+        testWidgets(
+          'Login readable at $size / $scale / $themeMode',
+          (tester) async {
+            await pump(
+              tester,
+              const AuthScreen(),
+              size,
+              scale: scale,
+              themeMode: themeMode,
+            );
+            final logo = tester.getRect(find.byType(AppLogo));
+            final width = size.width - 64;
+            expect(logo.left, 32);
+            expect(logo.right, size.width - 32);
+            expect(logo.width, width);
+            expect(logo.height, closeTo(width * 132 / 632, 0.1));
+            expect(find.text('Masuk dengan Google'), findsOneWidget);
+            await tester.ensureVisible(find.text('Masuk dengan Google'));
+            expect(tester.takeException(), isNull);
+            if (size.width == 390 &&
+                scale == 1 &&
+                themeMode == ThemeMode.light &&
+                const bool.fromEnvironment('UI_SCREENSHOTS')) {
+              await expectLater(
+                find.byKey(const ValueKey('capture')),
+                matchesGoldenFile('../build/ui-review/login.png'),
+              );
+            }
+          },
+          skip: const String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID').isEmpty,
+        );
+      }
 
       testWidgets(
         'Navigation equal slots, safe area and callbacks $size / $scale',
@@ -927,6 +946,12 @@ void main() {
       );
 
       final dark = themeMode == ThemeMode.dark;
+      final logo = tester.getRect(find.byType(AppLogo));
+      final avatar = tester.getRect(find.byType(HomeProfileAvatar));
+      expect(logo.width, 144);
+      expect(logo.height, closeTo(144 * 132 / 632, 0.1));
+      expect(logo.center.dy, closeTo(avatar.center.dy, 0.1));
+      expect(logo.right, lessThan(avatar.left));
       final capsule = find.ancestor(
         of: find.widgetWithText(InkWell, 'Terbaru'),
         matching: find.byType(AppSurface),

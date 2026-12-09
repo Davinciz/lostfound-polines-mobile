@@ -242,7 +242,7 @@ class HelpScreen extends StatelessWidget {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Masih ada kendala? Silakan hubungi pengelola aplikasi Lost & Found.',
+                      'Masih ada kendala? Silakan hubungi pengelola aplikasi Lost&Found.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: AppColors.of(context).textSecondary,
@@ -339,7 +339,7 @@ class AboutScreen extends StatelessWidget {
                 width: 72,
                 height: 72,
                 fit: BoxFit.contain,
-                semanticLabel: 'Logo Lost & Found',
+                semanticLabel: 'Logo Lost&Found',
               ),
             ),
             const SizedBox(height: 16),
@@ -348,7 +348,7 @@ class AboutScreen extends StatelessWidget {
               child: Column(
                 children: [
                   Text(
-                    'Campus Lost & Found',
+                    'Lost&Found',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,

@@ -6,6 +6,7 @@ import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/main.dart';
 import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
+import 'package:campus_lostfound_mobile/screens/auth/intro_screen.dart';
 import 'package:campus_lostfound_mobile/screens/home/home_screen.dart';
 import 'package:campus_lostfound_mobile/screens/home/search_screen.dart';
 import 'package:campus_lostfound_mobile/screens/profil/settings_screen.dart';
@@ -46,37 +47,27 @@ void _expectTextContrast(Color foreground, Color background, String pair) {
   );
 }
 
-Future<void> _expectDarkWordmarkTransparency(ui.Picture picture) async {
-  const width = 2150;
-  const height = 432;
-  final palette = AppTheme.darkTheme.extension<AppPalette>()!;
-  for (final (background, expected) in [
-    (palette.bg, 0x0A0A0AFF),
-    (palette.surface, 0x1A1A1EFF),
-  ]) {
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder)
-      ..drawColor(background, BlendMode.src)
-      ..drawPicture(picture);
-    final composite = recorder.endRecording();
-    addTearDown(composite.dispose);
-    final image = await composite.toImage(width, height);
-    addTearDown(image.dispose);
-    final pixels = (await image.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    ))!;
-    int rgbaAt(int x, int y) => pixels.getUint32(4 * (y * width + x));
+Future<void> _expectC1WordmarkPixels(ui.Picture picture, bool dark) async {
+  const width = 632;
+  const height = 132;
+  const gold = 0xF5C400FF;
+  const ink = 0x111111FF;
+  final image = await picture.toImage(width, height);
+  addTearDown(image.dispose);
+  final pixels = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+  int rgbaAt(int x, int y) => pixels.getUint32(4 * (y * width + x));
 
-    // Raster coordinates use the viewBox origin (0, 68) as their top left.
-    expect(rgbaAt(4, 4), expected, reason: 'background shows through the logo');
-    expect(
-      rgbaAt(345, 158),
-      expected,
-      reason: 'the open area inside the lens shows the background',
-    );
-    expect(rgbaAt(145, 120), 0xFFFFFFFF, reason: 'white L stem');
-    expect(rgbaAt(94, 382), 0xF5C400FF, reason: 'yellow ornament endpoint');
-  }
+  expect(rgbaAt(4, 4), 0, reason: 'transparent background');
+  expect(rgbaAt(78, 47), dark ? 0 : 0xFFF9E6FF, reason: 'open lens');
+  expect(rgbaAt(10, 20), dark ? 0xFFFFFFFF : ink, reason: 'L stem');
+  expect(rgbaAt(130, 44), gold, reason: 'gold inner ring');
+  expect(rgbaAt(99, 40), ink, reason: 'ink pin center');
+  expect(rgbaAt(99, 50), gold, reason: 'pin fill');
+  expect(rgbaAt(132, 77), gold, reason: 'handle ring');
+  expect(rgbaAt(263, 65), gold, reason: 'ampersand');
+  expect(rgbaAt(30, 119) & 0xff, dark ? 89 : 71, reason: 'muted line alpha');
+  expect(rgbaAt(316, 119), gold, reason: 'center diamond');
+  expect(rgbaAt(400, 119), gold, reason: 'right accent');
 }
 
 Finder _embossedSurfaceOf(Finder content) => find.ancestor(
@@ -149,6 +140,7 @@ void main() {
   ]) {
     testWidgets('$name theme renders the official wordmark', (tester) async {
       final svg = find.byType(SvgPicture);
+      final logo = find.byType(AppLogo);
       await tester.runAsync(() async {
         await tester.pumpWidget(
           MaterialApp(
@@ -156,7 +148,9 @@ void main() {
             home: const Scaffold(body: Center(child: AppLogo())),
           ),
         );
-        final loader = tester.widget<SvgPicture>(svg).bytesLoader;
+        final widget = tester.widget<SvgPicture>(svg);
+        expect(widget.semanticsLabel, 'Lost&Found');
+        final loader = widget.bytesLoader;
         expect(
           loader,
           isA<SvgAssetLoader>().having(
@@ -168,28 +162,15 @@ void main() {
         final context = tester.element(svg);
         final picture = await vg.loadPicture(loader, context);
         addTearDown(picture.picture.dispose);
-        if (theme.brightness == Brightness.dark) {
-          await _expectDarkWordmarkTransparency(picture.picture);
-          final asset = loader as SvgAssetLoader;
-          final bundle = asset.assetBundle ?? DefaultAssetBundle.of(context);
-          final source = await bundle.loadString(asset.assetName);
-          expect(
-            RegExp(r'<circle cx="396\.07" cy="226\.07" r="104\.76"[^>]*>')
-                .allMatches(source)
-                .map((match) => match.group(0)),
-            [
-              '<circle cx="396.07" cy="226.07" r="104.76" fill="none" stroke="#FFFFFF" stroke-width="23.28"/>',
-            ],
-          );
-          expect(
-            source,
-            isNot(
-              contains(
-                '<rect x="0" y="68" width="2150" height="432" fill="#111111"/>',
-              ),
-            ),
-          );
-        }
+        expect(picture.size, const Size(632, 132));
+        await _expectC1WordmarkPixels(
+          picture.picture,
+          theme.brightness == Brightness.dark,
+        );
+        final asset = loader as SvgAssetLoader;
+        final bundle = asset.assetBundle ?? DefaultAssetBundle.of(context);
+        final source = await bundle.loadString(asset.assetName);
+        expect(source, isNot(contains(RegExp(r'<(text|image)\b'))));
       });
       await tester.pumpAndSettle();
 
@@ -198,10 +179,36 @@ void main() {
         matching: find.byType(FittedBox),
       );
       expect(renderedLogo, findsOneWidget);
-      final size = tester.getSize(svg);
-      expect(size.width, closeTo(180, 0.1));
-      expect(size.height, closeTo(180 * 65.5 / 326, 0.1));
+      final size = tester.getSize(logo);
+      expect(size.width, 180);
+      expect(size.height, closeTo(180 * 132 / 632, 0.1));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('$name Intro uses the C1 SVG and Lost&Found title', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        CampusLostFoundApp(
+          apiClient: _PendingAuthApi(),
+          initialThemeMode: theme.brightness == Brightness.dark
+              ? ThemeMode.dark
+              : ThemeMode.light,
+        ),
+      );
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).title,
+        'Lost&Found',
+      );
+      final intro = find.byType(IntroScreen);
+      final logo = find.descendant(of: intro, matching: find.byType(AppLogo));
+      final svg = find.descendant(of: logo, matching: find.byType(SvgPicture));
+      final loader =
+          tester.widget<SvgPicture>(svg).bytesLoader as SvgAssetLoader;
+      expect(loader.assetName, 'assets/images/logo/$assetName');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
     });
   }
 

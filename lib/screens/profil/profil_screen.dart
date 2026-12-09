@@ -287,7 +287,7 @@ class ProfilScreen extends StatelessWidget {
                           _MenuTile(
                             icon: Icons.info_outline_rounded,
                             title: 'Tentang Aplikasi',
-                            subtitle: 'Versi 1.0.0 · Lost & Found Polines',
+                            subtitle: 'Versi 1.0.0 · Lost&Found',
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => const AboutScreen(),
@@ -319,7 +319,7 @@ class ProfilScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Polines Lost & Found v1.0.0\nUPT Komputer & Kemahasiswaan Politeknik Negeri Semarang',
+                          'Lost&Found v1.0.0\nUPT Komputer & Kemahasiswaan Politeknik Negeri Semarang',
                           textAlign: TextAlign.center,
                           style: textTheme.labelSmall?.copyWith(
                             color: colors.textSecondary,
