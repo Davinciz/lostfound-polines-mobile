@@ -14,6 +14,11 @@ typedef ChatTypingEvent = ({
   bool isTyping,
 });
 
+class _ChatSubscription {
+  final owners = <Object>{};
+  late final Future<void> ready;
+}
+
 /// Application-level Pusher client.
 ///
 /// One instance lives for the whole session (provided via Provider). It is
@@ -55,17 +60,22 @@ class ChatService with WidgetsBindingObserver {
   static const String _typingEvent = 'client-typing';
   static const String _channelPrefix = 'private-conversation.';
 
-  final Map<String, ({Set<Object> owners, Future<void> ready})> _subscriptions =
-      {};
+  final _subscriptions = <String, _ChatSubscription>{};
   // The plugin may return from subscribe before Pusher authorizes the channel.
   final Set<String> _readyChannels = {};
   bool _initialized = false;
   bool _observing = false;
+  Future<void>? _initFuture;
 
   /// Initialize Pusher a single time for the app session. Idempotent.
-  Future<void> ensureInitialized() async {
-    if (_initialized) return;
+  Future<void> ensureInitialized() {
+    if (_initialized) return Future<void>.value();
+    return _initFuture ??= _initialize().whenComplete(() {
+      _initFuture = null;
+    });
+  }
 
+  Future<void> _initialize() async {
     if (_pusherKey.isEmpty || _pusherCluster.isEmpty) {
       debugPrint('ChatService: Pusher credentials not provided');
       return;
@@ -100,21 +110,33 @@ class ChatService with WidgetsBindingObserver {
   }
 
   Future<void> subscribe(String conversationId, {required Object owner}) {
-    final subscription = _subscriptions.putIfAbsent(
-      conversationId,
-      () => (owners: <Object>{}, ready: _subscribeChannel(conversationId)),
-    );
-    subscription.owners.add(owner);
-    return subscription.ready;
+    final existing = _subscriptions[conversationId];
+    if (existing != null) {
+      existing.owners.add(owner);
+      return existing.ready;
+    }
+    final subscription = _ChatSubscription()..owners.add(owner);
+    _subscriptions[conversationId] = subscription;
+    return subscription.ready = _subscribeChannel(conversationId, subscription);
   }
 
-  Future<void> _subscribeChannel(String conversationId) async {
-    if (!_initialized) return;
-
+  Future<void> _subscribeChannel(
+    String conversationId,
+    _ChatSubscription subscription,
+  ) async {
     try {
-      await _pusher.subscribe(channelName: '$_channelPrefix$conversationId');
+      await ensureInitialized();
+      if (_subscriptions[conversationId] != subscription) return;
+      if (_initialized && subscription.owners.isNotEmpty) {
+        await _pusher.subscribe(channelName: '$_channelPrefix$conversationId');
+        return;
+      }
     } catch (e) {
       debugPrint('Subscribe error: $e');
+    }
+    if (_subscriptions[conversationId] == subscription) {
+      _subscriptions.remove(conversationId);
+      _readyChannels.remove('$_channelPrefix$conversationId');
     }
   }
 
