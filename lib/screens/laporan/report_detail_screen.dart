@@ -101,7 +101,6 @@ class _ReportDetailViewState extends State<ReportDetailView> {
     color: AppColors.of(context).text,
   );
 
-  final ApiClient _apiClient = ApiClient();
   final PageController _pageController = PageController();
   int _page = 0;
 
@@ -116,22 +115,25 @@ class _ReportDetailViewState extends State<ReportDetailView> {
 
   Future<void> _openChat() async {
     if (!mounted) return;
-    showDialog(
+    final auth = context.read<AuthProvider>();
+    final revision = auth.sessionRevision;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final progress = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
+    unawaited(navigator.push(progress));
 
     try {
-      final currentUserId = context.read<AuthProvider>().user?.id;
-      final conversation = await _apiClient.createConversation(
+      final conversation = await context.read<ApiClient>().createConversation(
         otherUserId: data.reporterId,
         lostReportId: data.isLost ? data.id : null,
         foundReportId: data.isLost ? null : data.id,
-        currentUserId: currentUserId,
+        currentUserId: auth.user?.id,
       );
-      if (!mounted) return;
-      Navigator.of(context).pop();
+      if (progress.isActive) navigator.removeRoute(progress);
+      if (!mounted || !auth.isSessionActive(revision)) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => ChatScreen(
@@ -152,8 +154,8 @@ class _ReportDetailViewState extends State<ReportDetailView> {
         }());
       }
     } catch (e) {
-      if (!mounted) return;
-      Navigator.of(context).pop();
+      if (progress.isActive) navigator.removeRoute(progress);
+      if (!mounted || !auth.isSessionActive(revision)) return;
       AppSnackBar.error(context, 'Gagal membuka chat: $e');
     }
   }

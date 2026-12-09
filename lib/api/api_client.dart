@@ -26,6 +26,21 @@ const _fixedFcmAuth = 'fixedFcmAuth';
 const _skipSessionExpiry = 'skipSessionExpiry';
 const _sensitiveRequest = 'sensitiveRequest';
 
+// Secure storage is shared by all clients. Keep token comparison and deletion
+// in the same queue as login writes so a late 401 cannot erase a new session.
+Future<void>? _authStorageWrite;
+
+Future<void> _mutateAuthStorage(Future<void> Function() mutation) {
+  final previous = _authStorageWrite ?? Future<void>.value();
+  final operation = previous.then((_) => mutation());
+  final settled = operation.then<void>((_) {}, onError: (_, _) {});
+  _authStorageWrite = settled;
+  settled.then((_) {
+    if (identical(settled, _authStorageWrite)) _authStorageWrite = null;
+  });
+  return operation;
+}
+
 typedef ChatImageAccess = ({
   String url,
   Map<String, String> headers,
@@ -77,16 +92,21 @@ class ApiClient {
   }
 
   // Auth
-  Future<AuthResponse> googleLogin(String idToken) async {
+  Future<AuthResponse> googleLogin(
+    String idToken, {
+    ValueChanged<User>? beforeSavingSession,
+  }) async {
     final response = await _dio.post(
       '/auth/google',
       data: {'id_token': idToken},
     );
     final data = AuthResponse.fromJson(response.data);
-    await _storage.write(key: 'auth_token', value: data.token);
-    await _storage.write(key: 'user', value: jsonEncode(data.user.toJson()));
-    // Reset flag so parallel-401 guard works after next login
-    AuthInterceptor.resetLogoutFlag();
+    await _mutateAuthStorage(() async {
+      beforeSavingSession?.call(data.user);
+      await _storage.write(key: 'auth_token', value: data.token);
+      await _storage.write(key: 'user', value: jsonEncode(data.user.toJson()));
+      AuthInterceptor.resetLogoutFlag();
+    });
     return data;
   }
 
@@ -421,8 +441,10 @@ class ApiClient {
   Future<void> logout() async {
     _chatImageToken = null;
     _chatImageCacheScope = null;
-    await _storage.delete(key: 'auth_token');
-    await _storage.delete(key: 'user');
+    await _mutateAuthStorage(() async {
+      await _storage.delete(key: 'auth_token');
+      await _storage.delete(key: 'user');
+    });
   }
 
   // Check auth
@@ -471,23 +493,32 @@ class AuthInterceptor extends Interceptor {
   void onError(DioException err, ErrorInterceptorHandler handler) async {
     final statusCode = err.response?.statusCode;
     final path = err.requestOptions.path;
+    final expireSession = _onSessionExpired;
 
     // 401 di endpoint selain /auth/google → expired session
-    if (statusCode == 401 &&
+    if (expireSession != null &&
+        statusCode == 401 &&
         !path.contains('/auth/google') &&
         err.requestOptions.extra[_skipSessionExpiry] != true) {
-      final currentToken = await _storage.read(key: 'auth_token');
-      if (currentToken == null ||
-          err.requestOptions.headers['Authorization'] !=
-              'Bearer $currentToken') {
-        handler.next(err);
-        return;
-      }
-      if (!_isHandling401) {
-        _isHandling401 = true;
-        await _storage.delete(key: 'auth_token');
-        await _storage.delete(key: 'user');
-        _onSessionExpired?.call();
+      try {
+        await _mutateAuthStorage(() async {
+          final currentToken = await _storage.read(key: 'auth_token');
+          if (_isHandling401 ||
+              currentToken == null ||
+              err.requestOptions.headers['Authorization'] !=
+                  'Bearer $currentToken') {
+            return;
+          }
+          _isHandling401 = true;
+          try {
+            await _storage.delete(key: 'auth_token');
+            await _storage.delete(key: 'user');
+          } finally {
+            expireSession();
+          }
+        });
+      } catch (_) {
+        // Let callers receive the original response if local cleanup fails.
       }
     }
     handler.next(err);

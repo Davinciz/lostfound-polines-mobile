@@ -20,9 +20,10 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   bool _hasNetworkError = false;
-  AuthSessionLifecycle? _sessionLifecycle;
+  final _sessionLifecycles = <AuthSessionLifecycle>{};
   Future<void>? _logoutFuture;
   bool _isLoggingOut = false;
+  bool _isReplacingSession = false;
   int _authRevision = 0;
   Future<void> _profileCacheWrite = Future<void>.value();
 
@@ -37,7 +38,10 @@ class AuthProvider extends ChangeNotifier {
   int get sessionRevision => _authRevision;
 
   bool isSessionActive(int revision) =>
-      revision == _authRevision && _user != null && !_isLoggingOut;
+      revision == _authRevision &&
+      _user != null &&
+      !_isLoggingOut &&
+      !_isReplacingSession;
 
   Future<bool> saveUserForSession(User user, int revision) {
     final write = _profileCacheWrite.then((_) async {
@@ -50,11 +54,17 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void attachSessionLifecycle(AuthSessionLifecycle lifecycle) {
-    _sessionLifecycle = lifecycle;
+    _sessionLifecycles.add(lifecycle);
   }
 
   void detachSessionLifecycle(AuthSessionLifecycle lifecycle) {
-    if (identical(_sessionLifecycle, lifecycle)) _sessionLifecycle = null;
+    _sessionLifecycles.remove(lifecycle);
+  }
+
+  void _invalidateSession() {
+    for (final lifecycle in _sessionLifecycles.toList()) {
+      lifecycle.invalidateSession();
+    }
   }
 
   Future<void> checkAuth() async {
@@ -110,15 +120,22 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       await _profileCacheWrite;
-      final response = await _apiClient.googleLogin(idToken);
-      if (_user != null && _user!.id != response.user.id) {
-        _sessionLifecycle?.invalidateSession();
-      }
+      final response = await _apiClient.googleLogin(
+        idToken,
+        beforeSavingSession: (user) {
+          if (_user != null && _user!.id != user.id) {
+            _isReplacingSession = true;
+            _invalidateSession();
+          }
+        },
+      );
       _user = response.user;
+      _isReplacingSession = false;
       _isLoading = false;
       notifyListeners();
       return response;
     } catch (e) {
+      _isReplacingSession = false;
       _isLoading = false;
       _error = _getErrorMessage(e);
       notifyListeners();
@@ -134,6 +151,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> _logout({
     Future<void> Function()? signOut,
     bool localOnly = false,
+    bool storageCleared = false,
   }) {
     final existing = _logoutFuture;
     if (existing != null) return existing;
@@ -143,23 +161,23 @@ class AuthProvider extends ChangeNotifier {
     final revision = ++_authRevision;
     Future<void> cleanup;
     if (localOnly) {
-      _sessionLifecycle?.invalidateSession();
+      _invalidateSession();
       _user = null;
+      _isLoading = false;
       notifyListeners();
       cleanup = Future<void>.value();
     } else {
-      try {
-        cleanup = _sessionLifecycle?.endSession() ?? Future<void>.value();
-      } catch (_) {
-        cleanup = Future<void>.value();
-      }
+      cleanup = Future.wait<void>([
+        for (final lifecycle in _sessionLifecycles.toList())
+          Future<void>.sync(lifecycle.endSession),
+      ]);
     }
     unawaited(() async {
       try {
         try {
           await cleanup;
         } catch (_) {
-          // FCM is best-effort; never print request exceptions or tokens.
+          // Service cleanup is best effort.
         }
         if (revision != _authRevision) return;
         try {
@@ -170,7 +188,7 @@ class AuthProvider extends ChangeNotifier {
         if (revision != _authRevision) return;
         try {
           await _profileCacheWrite;
-          await _apiClient.logout();
+          if (!storageCleared) await _apiClient.logout();
         } catch (_) {
           // Still clear in-memory auth if local storage is unavailable.
         }
@@ -194,7 +212,7 @@ class AuthProvider extends ChangeNotifier {
       _authRevision++;
     }
     if (previousUserId != null && previousUserId != user.id) {
-      _sessionLifecycle?.invalidateSession();
+      _invalidateSession();
     }
     _isLoggingOut = false;
     _user = user;
@@ -202,17 +220,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Dipanggil interceptor saat 401 — reset state tanpa memanggil API.
-  void forceLogout() {
+  void forceLogout({bool storageCleared = false}) {
     if (_logoutFuture != null) {
       _user = null;
       notifyListeners();
       return;
     }
-    _user = null;
-    _isLoading = false;
-    _isLoggingOut = false;
-    notifyListeners();
-    unawaited(_logout(localOnly: true));
+    unawaited(_logout(localOnly: true, storageCleared: storageCleared));
   }
 
   String _getErrorMessage(dynamic e) {

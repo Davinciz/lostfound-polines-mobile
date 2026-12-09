@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/found_report.dart' as fr;
@@ -25,7 +26,7 @@ class ReportFormScreen extends StatefulWidget {
 }
 
 class _ReportFormScreenState extends State<ReportFormScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient;
   late final UploadService _uploadService;
   final CameraService _cameraService = CameraService();
 
@@ -58,6 +59,7 @@ class _ReportFormScreenState extends State<ReportFormScreen> {
   @override
   void initState() {
     super.initState();
+    _apiClient = context.read<ApiClient>();
     _uploadService = UploadService(_apiClient.dio);
   }
 

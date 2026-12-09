@@ -1,74 +1,100 @@
+import 'dart:async';
+
+import 'package:campus_lostfound_mobile/api/api_client.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Unit test logika 401-guard di AuthInterceptor (tanpa FlutterSecureStorage asli).
-// Menguji kondisi dan flag, bukan side-effect storage.
+import 'support/fake_http_client_adapter.dart';
 
 void main() {
-  group('AuthInterceptor 401 guard logic', () {
-    test('path /auth/google tidak memicu session-expired', () {
-      const path = '/auth/google';
-      final isAuthGoogle = path.contains('/auth/google');
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const storage = FlutterSecureStorage();
 
-      // Seharusnya TIDAK trigger logout
-      expect(isAuthGoogle, isTrue, reason: 'Login 401 harus diabaikan');
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({
+      'auth_token': 'fixture-old',
+      'user': '{"id":"old"}',
     });
-
-    test('path /auth/google dengan 403 tidak memicu session-expired', () {
-      const path = '/auth/google';
-      const statusCode = 403;
-      final shouldHandle = statusCode == 401 && !path.contains('/auth/google');
-      expect(shouldHandle, isFalse);
-    });
-
-    test('path /lost-reports dengan 401 memicu session-expired', () {
-      const path = '/lost-reports';
-      const statusCode = 401;
-      final shouldHandle = statusCode == 401 && !path.contains('/auth/google');
-      expect(shouldHandle, isTrue);
-    });
-
-    test('path /found-reports dengan 401 memicu session-expired', () {
-      const path = '/found-reports';
-      const statusCode = 401;
-      final shouldHandle = statusCode == 401 && !path.contains('/auth/google');
-      expect(shouldHandle, isTrue);
-    });
-
-    test('path /lost-reports dengan 403 tidak memicu session-expired', () {
-      const path = '/lost-reports';
-      const statusCode = 403;
-      final shouldHandle = statusCode == 401 && !path.contains('/auth/google');
-      expect(shouldHandle, isFalse);
-    });
-
-    test('guard flag mencegah double-logout dari request paralel', () {
-      bool isHandling = false;
-      int callCount = 0;
-
-      // Simulasi 3 request paralel sama-sama 401
-      for (int i = 0; i < 3; i++) {
-        if (!isHandling) {
-          isHandling = true;
-          callCount++;
-        }
-      }
-
-      // Hanya satu yang boleh memanggil logout
-      expect(callCount, equals(1));
-    });
-
-    test('flag reset setelah login ulang memungkinkan logout berikutnya', () {
-      bool isHandling = true; // seolah sedang expired
-      // Reset (simulating AuthInterceptor.resetLogoutFlag())
-      isHandling = false;
-
-      int callCount = 0;
-      if (!isHandling) {
-        isHandling = true;
-        callCount++;
-      }
-
-      expect(callCount, equals(1));
-    });
+    AuthInterceptor.resetLogoutFlag();
   });
+
+  test(
+    'a 401 without a handler leaves the session available to expire',
+    () async {
+      final adapter = FakeHttpClientAdapter((request, handler) {
+        handler.resolve(Response(requestOptions: request, statusCode: 401));
+      });
+      final standalone = ApiClient()..dio.httpClientAdapter = adapter;
+      var expiries = 0;
+      final shared = ApiClient(onSessionExpired: () => expiries++)
+        ..dio.httpClientAdapter = adapter;
+
+      await expectLater(standalone.me(), throwsA(isA<DioException>()));
+      expect(await storage.read(key: 'auth_token'), 'fixture-old');
+      expect(await storage.read(key: 'user'), '{"id":"old"}');
+
+      await Future.wait([
+        expectLater(shared.me(), throwsA(isA<DioException>())),
+        expectLater(shared.me(), throwsA(isA<DioException>())),
+      ]);
+      expect(expiries, 1);
+      expect(await storage.readAll(), isEmpty);
+    },
+  );
+
+  test(
+    'Google 401 and a late 401 from an older token preserve the new session',
+    () async {
+      var expiries = 0;
+      final oldRequest = Completer<void>();
+      final sendOldResponse = Completer<void>();
+      var loginStatus = 401;
+      var holdMe = true;
+      final client = ApiClient(onSessionExpired: () => expiries++);
+      client.dio.httpClientAdapter = FakeHttpClientAdapter((
+        request,
+        handler,
+      ) async {
+        if (request.path == '/auth/google') {
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              statusCode: loginStatus,
+              data: {
+                'token': 'fixture-new',
+                'user': {'id': 'new'},
+              },
+            ),
+          );
+          return;
+        }
+        if (holdMe) {
+          oldRequest.complete();
+          await sendOldResponse.future;
+        }
+        handler.resolve(Response(requestOptions: request, statusCode: 401));
+      });
+
+      await expectLater(
+        client.googleLogin('fixture'),
+        throwsA(isA<DioException>()),
+      );
+      expect(await storage.read(key: 'auth_token'), 'fixture-old');
+      final rejected = expectLater(client.me(), throwsA(isA<DioException>()));
+      await oldRequest.future;
+      loginStatus = 200;
+      await client.googleLogin('fixture');
+      sendOldResponse.complete();
+      await rejected;
+      expect(expiries, 0);
+      expect(await storage.read(key: 'auth_token'), 'fixture-new');
+      expect((await client.getCachedUser())?.id, 'new');
+
+      holdMe = false;
+      await expectLater(client.me(), throwsA(isA<DioException>()));
+      expect(expiries, 1);
+      expect(await storage.readAll(), isEmpty);
+    },
+  );
 }
