@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +25,7 @@ class _FakeApiClient extends ApiClient {
   final List<Map<String, dynamic>> conversationCalls = [];
   Conversation? conversation;
   Object? conversationError;
+  final Future<void>? conversationReady;
   int claimLookups = 0;
   int messagesRequested = 0;
 
@@ -30,6 +33,7 @@ class _FakeApiClient extends ApiClient {
     this.pages,
     this.lastPage, {
     this.conversationError,
+    this.conversationReady,
   });
 
   @override
@@ -111,6 +115,8 @@ class _FakeApiClient extends ApiClient {
     });
     final error = conversationError;
     if (error != null) throw error;
+    final ready = conversationReady;
+    if (ready != null) await ready;
     return conversation ??
         Conversation(
           id: 'conv-1',
@@ -399,6 +405,10 @@ void main() {
       // ChatScreen di atas ClaimDetailScreen, form ClaimScreen sudah keluar.
       expect(find.byType(ChatScreen), findsOneWidget);
       expect(
+        tester.widget<ChatScreen>(find.byType(ChatScreen)).conversationId,
+        'conv-1',
+      );
+      expect(
         find.byType(ClaimDetailScreen, skipOffstage: false),
         findsOneWidget,
       );
@@ -443,6 +453,43 @@ void main() {
       expect(find.byType(ClaimDetailScreen), findsOneWidget);
       expect(find.byType(ClaimScreen, skipOffstage: false), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('respons chat saat animasi Back tidak mengganti halaman asal', (
+      tester,
+    ) async {
+      final pending = Completer<void>();
+      final api = _FakeApiClient({}, 0, conversationReady: pending.future);
+      await _pumpClaim(
+        tester,
+        api,
+        const Scaffold(body: Text('Laporan temuan')),
+      );
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      final route = MaterialPageRoute<bool>(
+        builder: (_) => ClaimScreen.forFoundReport(_found('fr-1', 'penemu')),
+      );
+      unawaited(navigator.push(route));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
+      await tester.tap(find.text('Kirim Pengajuan Claim'));
+      await tester.pump();
+      expect(api.conversationCalls, hasLength(1));
+
+      final formContext = tester.element(find.byType(ClaimScreen));
+      navigator.pop();
+      expect(formContext.mounted, isTrue);
+      expect(route.isActive, isFalse);
+      pending.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Laporan temuan'), findsOneWidget);
+      expect(find.byType(ClaimDetailScreen, skipOffstage: false), findsNothing);
+      expect(find.byType(ChatScreen, skipOffstage: false), findsNothing);
     });
   });
 }
