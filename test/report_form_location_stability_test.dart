@@ -7,6 +7,7 @@ import 'package:campus_lostfound_mobile/models/user.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_detail_screen.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_form_screen.dart';
+import 'package:campus_lostfound_mobile/utils/widgets.dart';
 import 'package:campus_lostfound_mobile/widgets/location_picker_section.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -251,11 +252,13 @@ void main() {
         await tester.tap(find.text('Kirim Laporan'));
         await tester.pump();
         final deadline = DateTime.now().add(const Duration(seconds: 5));
-        while (!requests.contains('/photos/delete') &&
+        final submit = find.byType(LoadingButton);
+        while (tester.widget<LoadingButton>(submit).isLoading &&
             DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 15));
           await tester.pump();
         }
+        expect(tester.widget<LoadingButton>(submit).isLoading, isFalse);
       });
       await tester.pumpAndSettle();
       expect(
