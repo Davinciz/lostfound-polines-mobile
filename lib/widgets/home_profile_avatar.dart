@@ -12,12 +12,19 @@ class HomeProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AuthProvider? authProvider;
+    try {
+      authProvider = context.watch<AuthProvider>();
+    } on ProviderNotFoundException {
+      authProvider = null;
+    }
+
     return Semantics(
       button: true,
       label: 'Profil',
-      child: Consumer<AuthProvider>(
-        builder: (context, authProvider, _) {
-          final user = authProvider.user;
+      child: Builder(
+        builder: (context) {
+          final user = authProvider?.user;
           final palette = AppColors.of(context);
           final photoUrl = user?.profileImageUrl?.trim();
           final initials = displayInitials(user?.name);

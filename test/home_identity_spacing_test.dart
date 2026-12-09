@@ -85,7 +85,7 @@ class _Api extends ApiClient {
 
 Widget _app({
   required ApiClient api,
-  required AuthProvider auth,
+  AuthProvider? auth,
   Widget? home,
   VoidCallback? onOpenProfile,
   Size size = const Size(390, 844),
@@ -95,7 +95,7 @@ Widget _app({
 }) => MultiProvider(
   providers: [
     Provider<ApiClient>.value(value: api),
-    ChangeNotifierProvider<AuthProvider>.value(value: auth),
+    if (auth != null) ChangeNotifierProvider<AuthProvider>.value(value: auth),
     Provider<ChatService>(
       create: (_) => ChatService(api),
       dispose: (_, chat) => chat.dispose(),
@@ -122,6 +122,24 @@ Widget _app({
 );
 
 void main() {
+  testWidgets('beranda dan avatar tetap tampil tanpa AuthProvider', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(api: _Api()));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Kehilangan sesuatu\nhari ini?'), findsOneWidget);
+    expect(find.textContaining('Halo,'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(HomeProfileAvatar),
+        matching: find.text('?'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('avatar memakai inisial saat foto jaringan gagal dimuat', (
     tester,
   ) async {

@@ -223,9 +223,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final firstName = displayFirstName(
-      context.watch<AuthProvider>().user?.name,
-    );
+    AuthProvider? authProvider;
+    try {
+      authProvider = context.watch<AuthProvider>();
+    } on ProviderNotFoundException {
+      authProvider = null;
+    }
+    final firstName = displayFirstName(authProvider?.user?.name);
     final headlineStyle = Theme.of(context).textTheme.headlineLarge
         ?.copyWith(height: 1.25, letterSpacing: -0.5);
 
