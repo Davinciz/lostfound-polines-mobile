@@ -56,31 +56,45 @@ Future<void> _pumpShell(
   addTearDown(tester.view.reset);
 
   final api = ApiClient();
+  Map<String, Object> reportsPage(RequestOptions request, int count) {
+    final page = request.queryParameters['page'] as int;
+    final perPage = request.queryParameters['per_page'] as int;
+    final first = (page - 1) * perPage + 1;
+    return {
+      'data': [
+        for (
+          var index = first;
+          index < first + perPage && index <= count;
+          index++
+        )
+          {
+            'id': 'lost-$index',
+            'reporter_id': 'other',
+            'title': 'Dompet $index',
+            'status': 'pending',
+            'created_at': DateTime.utc(
+              2026,
+              11,
+              30,
+              0,
+              -index,
+            ).toIso8601String(),
+          },
+      ],
+      'current_page': page,
+      'last_page': count == 0 ? 1 : (count / perPage).ceil(),
+      'total': count,
+    };
+  }
+
   api.dio.interceptors
     ..clear()
     ..add(
       InterceptorsWrapper(
         onRequest: (request, handler) {
           final data = switch (request.path) {
-            '/lost-reports' => {
-              'data': [
-                for (var index = 1; index <= reportCount; index++)
-                  {
-                    'id': 'lost-$index',
-                    'reporter_id': 'other',
-                    'title': 'Dompet $index',
-                    'status': 'pending',
-                    'created_at': DateTime.utc(
-                      2026,
-                      11,
-                      30,
-                      0,
-                      -index,
-                    ).toIso8601String(),
-                  },
-              ],
-            },
-            '/found-reports' => {'data': []},
+            '/lost-reports' => reportsPage(request, reportCount),
+            '/found-reports' => reportsPage(request, 0),
             '/conversations' => [
               for (var index = 1; index <= _chatCount; index++)
                 {
@@ -276,11 +290,24 @@ void main() {
               : [const Offset(0, 8), const Offset(0, 2)],
         );
 
-        // The test binding draws unblurred shadows. The probe just below
-        // center crosses the offset shadow; the other probes see the tab.
-        final background = AppColors.of(
-          tester.element(find.byType(SearchScreen)),
-        ).bg;
+        final search = find.byType(SearchScreen);
+        final background = AppColors.of(tester.element(search)).bg;
+        expect(
+          find.widgetWithText(ReportCard, 'Dompet 1').hitTestable(),
+          findsOneWidget,
+        );
+        final cardSurface = dark ? const Color(0xFF171717) : Colors.white;
+        final overResults = await _pixels(tester, [
+          Offset(bounds.center.dx, bounds.top + 4),
+          Offset(bounds.center.dx, bounds.top - 2),
+          Offset(bounds.left + 2, bounds.top + 2),
+        ]);
+        expect(overResults, [fill, cardSurface, cardSurface]);
+
+        await _scrollToEnd(tester, _verticalScrollWithin(search));
+        _expectAboveNav(tester, find.widgetWithText(TextButton, '2'));
+        // At the end, the bottom clearance shows the tab background beneath
+        // the capsule. The test binding paints the offset shadow unblurred.
         final colors = (await _pixels(tester, [
           Offset(bounds.center.dx, bounds.top + 4),
           Offset(bounds.center.dx, bounds.top - 2),
@@ -373,6 +400,18 @@ void main() {
         tester,
         _verticalScrollWithin(find.byType(SearchScreen)),
       );
+      expect(
+        find.widgetWithText(ReportCard, 'Dompet $_reportCount'),
+        findsNothing,
+      );
+      final secondPage = find.widgetWithText(TextButton, '2');
+      _expectAboveNav(tester, secondPage);
+      await tester.tap(secondPage);
+      await tester.pumpAndSettle();
+      await _scrollToEnd(
+        tester,
+        _verticalScrollWithin(find.byType(SearchScreen)),
+      );
       final lastResult = find.widgetWithText(
         ReportCard,
         'Dompet $_reportCount',
@@ -380,7 +419,13 @@ void main() {
       _expectAboveNav(tester, lastResult);
       await tester.tap(lastResult);
       await tester.pumpAndSettle();
-      expect(find.byType(LostReportDetailScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<LostReportDetailScreen>(find.byType(LostReportDetailScreen))
+            .report
+            .id,
+        'lost-$_reportCount',
+      );
       await _popRoute(tester);
 
       await _tapSlot(tester, 'Chat');
@@ -420,14 +465,17 @@ void main() {
         tester,
         _verticalScrollWithin(find.byType(HomeScreen)),
       );
-      final lastReport = find.widgetWithText(
-        FeedReportCard,
-        'Dompet $_reportCount',
-      );
+      final lastReport = find.widgetWithText(FeedReportCard, 'Dompet 10');
       _expectAboveNav(tester, lastReport);
       await tester.tap(lastReport);
       await tester.pumpAndSettle();
-      expect(find.byType(LostReportDetailScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<LostReportDetailScreen>(find.byType(LostReportDetailScreen))
+            .report
+            .id,
+        'lost-10',
+      );
     },
   );
 
