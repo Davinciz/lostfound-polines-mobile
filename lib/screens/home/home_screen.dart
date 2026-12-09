@@ -258,7 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           const Expanded(
                             child: Align(
                               alignment: Alignment.centerLeft,
-                              child: AppLogo(),
+                              child: AppLogo(width: 144),
                             ),
                           ),
                           HomeProfileAvatar(
