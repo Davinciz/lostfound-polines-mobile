@@ -13,6 +13,7 @@ class AuthScreen extends StatelessWidget {
     body: LayoutBuilder(
       builder: (context, constraints) {
         final topInset = MediaQuery.paddingOf(context).top;
+        final palette = AppColors.of(context);
         final dark = Theme.of(context).brightness == Brightness.dark;
         return SingleChildScrollView(
           child: Column(
@@ -22,9 +23,7 @@ class AuthScreen extends StatelessWidget {
                 constraints: BoxConstraints(minHeight: 440 + topInset),
                 padding: EdgeInsets.fromLTRB(32, 227 + topInset, 32, 48),
                 decoration: BoxDecoration(
-                  color: dark
-                      ? AppColors.of(context).bg
-                      : AppColors.accentYellow,
+                  color: dark ? palette.bg : palette.surface,
                   borderRadius: const BorderRadius.vertical(
                     bottom: Radius.circular(44),
                   ),
@@ -40,9 +39,7 @@ class AuthScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 14,
                           height: 1.6,
-                          color: dark
-                              ? AppColors.of(context).text
-                              : AppColors.onAccent,
+                          color: palette.text,
                         ),
                       ),
                     ],

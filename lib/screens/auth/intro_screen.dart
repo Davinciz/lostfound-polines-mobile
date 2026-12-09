@@ -60,31 +60,19 @@ class _IntroLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return ColoredBox(
       color: AppColors.of(context).bg,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0.92, end: 1),
-              duration: const Duration(milliseconds: 700),
-              curve: Curves.easeOutCubic,
-              child: dark
-                  ? LayoutBuilder(
-                      builder: (context, constraints) =>
-                          AppLogo(width: constraints.maxWidth),
-                    )
-                  : Image.asset(
-                      'assets/images/logo/lostfound-logo-simple.png',
-                      fit: BoxFit.contain,
-                    ),
-              builder: (context, scale, child) {
-                return Transform.scale(scale: scale, child: child);
-              },
-            ),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.92, end: 1),
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.easeOutCubic,
+            child: const AppLogo(width: 520),
+            builder: (context, scale, child) {
+              return Transform.scale(scale: scale, child: child);
+            },
           ),
         ),
       ),
