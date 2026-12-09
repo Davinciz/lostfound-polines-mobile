@@ -111,10 +111,21 @@ void main() {
     expect((logo.image as AssetImage).assetName, _logoAsset);
     expect(logo.width, 72);
     expect(logo.height, 72);
-    expect(logo.semanticLabel, 'Logo Lost & Found');
+    expect(logo.semanticLabel, 'Logo Lost&Found');
+    expect(find.text('Lost&Found'), findsOneWidget);
 
     expect(find.byIcon(Icons.search), findsNothing);
     expect(find.byIcon(Icons.search_rounded), findsNothing);
+  });
+
+  testWidgets('Bantuan menyebut Lost&Found pada pesan kontak', (tester) async {
+    await _pump(tester, const HelpScreen());
+    expect(
+      find.text(
+        'Masih ada kendala? Silakan hubungi pengelola aplikasi Lost&Found.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('AboutScreen langsung skala 1 saat disableAnimations aktif', (
