@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../../utils/display_name.dart';
+import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_screen.dart';
@@ -26,21 +28,43 @@ class ProfilScreen extends StatelessWidget {
   });
 
   Future<void> _logout(BuildContext context, AuthProvider authProvider) async {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Keluar'),
-        content: const Text('Yakin ingin keluar dari aplikasi?'),
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Keluar',
+          style: textTheme.titleLarge?.copyWith(color: colors.text),
+        ),
+        content: Text(
+          'Yakin ingin keluar dari aplikasi?',
+          style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
+            style: TextButton.styleFrom(
+              foregroundColor: colors.textSecondary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
             child: const Text('Batal'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.of(context).danger,
-              foregroundColor: Theme.of(context).colorScheme.onError,
+              // Kontras aman di dua tema: merah + teks gelap saat Gelap,
+              // merah + teks putih saat Terang.
+              backgroundColor: colors.danger,
+              foregroundColor: dark ? colors.bg : colors.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text('Keluar'),
           ),
@@ -67,231 +91,210 @@ class ProfilScreen extends StatelessWidget {
     }
   }
 
-  String _getInitials(String? name) {
-    if (name == null || name.trim().isEmpty) return '?';
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length == 1) {
-      return parts[0][0].toUpperCase();
-    }
-    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  /// Tombol aksi ber-radius 12 dp dengan kontras teks dari palet aktif.
+  ButtonStyle _actionButtonStyle(
+    BuildContext context, {
+    required Color foreground,
+    required Color border,
+  }) {
+    return OutlinedButton.styleFrom(
+      foregroundColor: foreground,
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      side: BorderSide(color: border, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: AppColors.of(context).bg,
+      backgroundColor: colors.bg,
       body: Consumer<AuthProvider>(
         builder: (context, authProvider, _) {
           final user = authProvider.user;
 
           if (user == null) {
-            return const Center(child: Text('Tidak ada data pengguna'));
+            return Center(
+              child: Text(
+                'Tidak ada data pengguna',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            );
           }
 
-          final initials = _getInitials(user.name);
+          final initials = displayInitials(user.name);
+          final email = user.email ?? '';
+          final nim = user.nim ?? '';
 
           return SafeArea(
             bottom: bottomNavigationClearance == 0,
             child: SingleChildScrollView(
+              // Clearance nav + 8 dp supaya tombol "Keluar" dan footer tetap
+              // terlihat penuh di atas Floating Bottom Nav Bar.
               padding: EdgeInsets.fromLTRB(
                 16,
-                12,
                 16,
-                bottomNavigationClearance == 0 ? 12 : bottomNavigationClearance,
+                16,
+                bottomNavigationClearance == 0
+                    ? 16
+                    : bottomNavigationClearance + 8,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     'Profil',
-                    style: TextStyle(
+                    style: textTheme.headlineSmall?.copyWith(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.of(context).text,
+                      color: colors.text,
                     ),
                   ),
                   const SizedBox(height: 12),
                   Reveal(
                     enabled: isActive,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(
-                          child: CircleAvatar(
-                            radius: 42,
-                            backgroundColor: AppColors.of(context).primary,
-                            child: Text(
-                              initials,
-                              style: TextStyle(
-                                color: AppColors.of(context).onPrimary,
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: AppTheme.surfaceDecoration(
+                        context,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: CircleAvatar(
+                              radius: 40,
+                              backgroundColor: colors.primary,
+                              child: Text(
+                                initials,
+                                style: textTheme.headlineSmall?.copyWith(
+                                  color: colors.onPrimary,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          (user.name ?? 'Pengguna').trim(),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.of(context).text,
-                          ),
-                        ),
-                        if ((user.email ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 12),
                           Text(
-                            user.email!,
+                            (user.name ?? 'Pengguna').trim(),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.of(context).textSecondary,
+                            style: textTheme.titleLarge?.copyWith(
+                              color: colors.text,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ],
-                        if ((user.nim ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'NIM: ${user.nim}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.of(context).textSecondary,
+                          if (email.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              email,
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        Center(
-                          child: SizedBox(
-                            height: 36,
+                          ],
+                          if (nim.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'NIM: $nim',
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          Center(
                             child: OutlinedButton.icon(
                               onPressed: () => Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => const EditProfileScreen(),
                                 ),
                               ),
-                              icon: Icon(
-                                Icons.tune_rounded,
-                                size: 16,
-                                color: AppColors.of(context).text,
-                              ),
-                              label: Text(
-                                'Edit Profil',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.of(context).text,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                  color: AppColors.of(context).text,
-                                  width: 1.1,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                ),
+                              icon: const Icon(Icons.tune_rounded, size: 16),
+                              label: const Text('Edit Profil'),
+                              style: _actionButtonStyle(
+                                context,
+                                foreground: colors.text,
+                                border: colors.textSecondary,
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
                   Reveal(
                     enabled: isActive,
                     delay: const Duration(milliseconds: 60),
-                    child: Container(
-                      decoration: AppTheme.surfaceDecoration(
-                        context,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Material(
-                        type: MaterialType.transparency,
-                        borderRadius: BorderRadius.circular(20),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          children: [
-                            _MenuTile(
-                              icon: Icons.folder_outlined,
-                              title: 'Laporan Saya',
-                              subtitle:
-                                  'Barang hilang & temuan yang kamu laporkan',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const MyReportsScreen(),
-                                ),
+                    child: AppSurface(
+                      borderRadius: BorderRadius.circular(20),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          _MenuTile(
+                            icon: Icons.folder_outlined,
+                            title: 'Laporan Saya',
+                            subtitle:
+                                'Barang hilang & temuan yang kamu laporkan',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const MyReportsScreen(),
                               ),
                             ),
-                            Divider(
-                              height: 1,
-                              indent: 64,
-                              endIndent: 16,
-                              color: AppColors.of(context).border,
-                            ),
-                            _MenuTile(
-                              icon: Icons.verified_user_outlined,
-                              title: 'Claim Saya',
-                              subtitle: 'Pantau proses klaim barangmu',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const MyClaimsScreen(),
-                                ),
+                          ),
+                          const Divider(height: 1, indent: 72, endIndent: 16),
+                          _MenuTile(
+                            icon: Icons.verified_user_outlined,
+                            title: 'Claim Saya',
+                            subtitle: 'Pantau proses klaim barangmu',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const MyClaimsScreen(),
                               ),
                             ),
-                            Divider(
-                              height: 1,
-                              indent: 64,
-                              endIndent: 16,
-                              color: AppColors.of(context).border,
-                            ),
-                            _MenuTile(
-                              icon: Icons.settings_outlined,
-                              title: 'Pengaturan',
-                              subtitle: 'Tema, notifikasi, dan preferensi akun',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const SettingsScreen(),
-                                ),
+                          ),
+                          const Divider(height: 1, indent: 72, endIndent: 16),
+                          _MenuTile(
+                            icon: Icons.settings_outlined,
+                            title: 'Pengaturan',
+                            subtitle: 'Tema, notifikasi, dan preferensi akun',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const SettingsScreen(),
                               ),
                             ),
-                            Divider(
-                              height: 1,
-                              indent: 64,
-                              endIndent: 16,
-                              color: AppColors.of(context).border,
-                            ),
-                            _MenuTile(
-                              icon: Icons.help_outline_rounded,
-                              title: 'Bantuan',
-                              subtitle: 'Pusat bantuan & FAQ kampus',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const HelpScreen(),
-                                ),
+                          ),
+                          const Divider(height: 1, indent: 72, endIndent: 16),
+                          _MenuTile(
+                            icon: Icons.help_outline_rounded,
+                            title: 'Bantuan',
+                            subtitle: 'Pusat bantuan & FAQ kampus',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const HelpScreen(),
                               ),
                             ),
-                            Divider(
-                              height: 1,
-                              indent: 64,
-                              endIndent: 16,
-                              color: AppColors.of(context).border,
-                            ),
-                            _MenuTile(
-                              icon: Icons.info_outline_rounded,
-                              title: 'Tentang Aplikasi',
-                              subtitle: 'Versi 1.0.0 · Lost & Found Polines',
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const AboutScreen(),
-                                ),
+                          ),
+                          const Divider(height: 1, indent: 72, endIndent: 16),
+                          _MenuTile(
+                            icon: Icons.info_outline_rounded,
+                            title: 'Tentang Aplikasi',
+                            subtitle: 'Versi 1.0.0 · Lost & Found Polines',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const AboutScreen(),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -303,45 +306,23 @@ class ProfilScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Center(
-                          child: InkWell(
-                            onTap: () => _logout(context, authProvider),
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.buttonRadius,
-                            ),
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 4,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.logout_rounded,
-                                    color: AppColors.of(context).danger,
-                                    size: 18,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Keluar',
-                                    style: TextStyle(
-                                      color: AppColors.of(context).danger,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          child: OutlinedButton.icon(
+                            onPressed: () => _logout(context, authProvider),
+                            icon: const Icon(Icons.logout_rounded, size: 18),
+                            label: const Text('Keluar'),
+                            style: _actionButtonStyle(
+                              context,
+                              foreground: colors.danger,
+                              border: colors.danger,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         Text(
                           'Polines Lost & Found v1.0.0\nUPT Komputer & Kemahasiswaan Politeknik Negeri Semarang',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: AppColors.of(context).textSecondary,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colors.textSecondary,
                             height: 1.3,
                           ),
                         ),
@@ -380,6 +361,8 @@ class _MenuTileState extends State<_MenuTile> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final duration = disableAnimations
         ? Duration.zero
@@ -399,36 +382,28 @@ class _MenuTileState extends State<_MenuTile> {
         child: ListTile(
           dense: true,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 0,
+            horizontal: 16,
+            vertical: 4,
           ),
           leading: Container(
-            width: 36,
-            height: 36,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: AppColors.of(context).bg,
+              color: colors.neutralSoft,
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              widget.icon,
-              size: 18,
-              color: AppColors.of(context).text,
-            ),
+            child: Icon(widget.icon, size: 20, color: colors.text),
           ),
           title: Text(
             widget.title,
-            style: TextStyle(
-              fontSize: 14,
+            style: textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppColors.of(context).text,
+              color: colors.text,
             ),
           ),
           subtitle: Text(
             widget.subtitle,
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.of(context).textSecondary,
-            ),
+            style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -438,8 +413,8 @@ class _MenuTileState extends State<_MenuTile> {
             curve: Curves.easeOutCubic,
             child: Icon(
               Icons.chevron_right_rounded,
-              color: AppColors.of(context).textSecondary,
-              size: 18,
+              color: colors.textSecondary,
+              size: 20,
             ),
           ),
         ),

@@ -1,8 +1,12 @@
 import 'dart:async';
+
 import 'package:location/location.dart';
 
 class LocationService {
   final Location _location = Location();
+  final Duration locationTimeout;
+
+  LocationService({this.locationTimeout = const Duration(seconds: 10)});
 
   PermissionStatus _permissionStatus = PermissionStatus.denied;
 
@@ -20,7 +24,8 @@ class LocationService {
       _permissionStatus = await _location.requestPermission();
     }
 
-    return _permissionStatus == PermissionStatus.granted;
+    return _permissionStatus == PermissionStatus.granted ||
+        _permissionStatus == PermissionStatus.grantedLimited;
   }
 
   Future<LocationData?> getCurrentLocation() async {
@@ -28,7 +33,7 @@ class LocationService {
       return null;
     }
 
-    return await _location.getLocation();
+    return await _location.getLocation().timeout(locationTimeout);
   }
 
   Stream<LocationData> get locationStream {

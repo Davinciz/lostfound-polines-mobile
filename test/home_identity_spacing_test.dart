@@ -11,6 +11,7 @@ import 'package:campus_lostfound_mobile/services/chat_service.dart';
 import 'package:campus_lostfound_mobile/services/fcm_service.dart';
 import 'package:campus_lostfound_mobile/services/notification_router.dart';
 import 'package:campus_lostfound_mobile/services/unread_badge_notifier.dart';
+import 'package:campus_lostfound_mobile/utils/app_colors.dart';
 import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 import 'package:campus_lostfound_mobile/widgets/app_logo.dart';
 import 'package:campus_lostfound_mobile/widgets/app_surface.dart';
@@ -129,7 +130,7 @@ void main() {
       ..updateUser(
         User(
           id: 'me',
-          name: 'Dorama Aster Galaksi',
+          name: 'Dorama [IK-2B] Aster',
           profileImageUrl: 'https://example.test/avatar.jpg',
         ),
       );
@@ -165,13 +166,13 @@ void main() {
     final api = _Api();
     final auth = AuthProvider(api)
       ..updateUser(
-        User(id: 'me', name: 'Dorama Aster Galaksi', profileImageUrl: '  '),
+        User(id: 'me', name: 'Dorama [0.00.00.0.00]', profileImageUrl: '  '),
       );
 
     await tester.pumpWidget(_app(api: api, auth: auth));
     await tester.pump();
 
-    expect(find.text('DA'), findsOneWidget);
+    expect(find.text('D'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(HomeProfileAvatar),
@@ -302,6 +303,7 @@ void main() {
       );
 
     await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       _app(api: api, auth: auth, size: const Size(320, 640)),
     );
@@ -317,46 +319,95 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('nama kosong tidak menampilkan sapaan atau crash', (
-    tester,
-  ) async {
-    final api = _Api();
-    final auth = AuthProvider(api)..updateUser(User(id: 'me', name: '  '));
+  testWidgets(
+    'sapaan dan kedua avatar menyaring nama dengan aturan yang sama',
+    (tester) async {
+      final api = _Api();
+      final auth = AuthProvider(api)
+        ..updateUser(User(id: 'me', name: '[IK-2B] Dorama Aster'));
 
-    await tester.pumpWidget(_app(api: api, auth: auth));
-    await tester.pump();
+      await tester.pumpWidget(_app(api: api, auth: auth));
+      await tester.pump();
 
-    expect(find.textContaining('Halo,'), findsNothing);
-    expect(find.text('?'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      final homeAvatar = find.byType(HomeProfileAvatar);
+      expect(find.text('Halo, Dorama'), findsOneWidget);
+      expect(
+        find.descendant(of: homeAvatar, matching: find.text('DA')),
+        findsOneWidget,
+      );
 
-  testWidgets('sapaan tetap aman dengan textScaler 2.0', (tester) async {
-    final api = _Api();
-    final auth = AuthProvider(api)
-      ..updateUser(User(id: 'me', name: 'Anindya Putri Maharani'));
+      auth.updateUser(User(id: 'me', name: 'Dorama [3.34.24]'));
+      await tester.pump();
+      expect(find.text('Halo, Dorama'), findsOneWidget);
+      expect(
+        find.descendant(of: homeAvatar, matching: find.text('D')),
+        findsOneWidget,
+      );
 
-    await tester.binding.setSurfaceSize(const Size(320, 640));
-    await tester.pumpWidget(
-      _app(
-        api: api,
-        auth: auth,
-        size: const Size(320, 640),
-        textScaler: const TextScaler.linear(2),
-      ),
-    );
-    await tester.pump();
+      auth.updateUser(User(id: 'me', name: '[0.00.00.0.00]'));
+      await tester.pump();
+      expect(find.textContaining('Halo,'), findsNothing);
+      expect(
+        find.descendant(of: homeAvatar, matching: find.text('?')),
+        findsOneWidget,
+      );
 
-    final greeting = find.text('Halo, Anindya');
-    expect(greeting, findsOneWidget);
+      await tester.tap(homeAvatar);
+      await tester.pumpAndSettle();
+      final profileAvatar = find.byType(CircleAvatar);
+      expect(
+        find.descendant(of: profileAvatar, matching: find.text('?')),
+        findsOneWidget,
+      );
 
-    final text = tester.widget<Text>(greeting);
-    expect(text.maxLines, 1);
-    expect(text.overflow, TextOverflow.ellipsis);
-    expect(tester.takeException(), isNull);
-  });
+      auth.updateUser(User(id: 'me', name: '123 Dorama (Mahasiswa) # Galaksi'));
+      await tester.pump();
+      expect(
+        find.descendant(of: profileAvatar, matching: find.text('DG')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets(
+      'sapaan setara headline pada 360 dp dengan textScaler 2.0 ($themeMode)',
+      (tester) async {
+        const size = Size(360, 800);
+        const firstName = 'MahasiswaDenganNamaSangatPanjangSekali';
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final api = _Api();
+        final auth = AuthProvider(api)
+          ..updateUser(User(id: 'me', name: '[IK-2B] $firstName Polines'));
+        await tester.pumpWidget(
+          _app(
+            api: api,
+            auth: auth,
+            size: size,
+            themeMode: themeMode,
+            textScaler: const TextScaler.linear(2),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final greeting = find.text('Halo, $firstName');
+        final headline = find.text('Kehilangan sesuatu\nhari ini?');
+        final greetingText = tester.widget<Text>(greeting);
+        final headlineText = tester.widget<Text>(headline);
+        final greetingContext = tester.element(greeting);
+        expect(greetingText.style, headlineText.style);
+        expect(greetingText.style?.color, AppColors.of(greetingContext).text);
+        expect(MediaQuery.textScalerOf(greetingContext).scale(32), 64);
+        expect(greetingText.maxLines, 1);
+        expect(greetingText.overflow, TextOverflow.ellipsis);
+        expect(tester.getRect(greeting).right, lessThanOrEqualTo(336));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('spacing vertikal kelipatan 4 tanpa overflow dan clearance', (
       tester,
     ) async {
@@ -414,14 +465,15 @@ void main() {
       expectMultiple4(search.top - headline.bottom);
       expectMultiple4(capsule.top - search.bottom);
 
-      final cards = find.byType(FeedReportCard);
-      expect(cards, findsWidgets);
-      final firstCard = tester.getRect(cards.first);
-      expect(firstCard.top - capsule.bottom, greaterThanOrEqualTo(16));
-      expect(
-        (firstCard.top - capsule.bottom).remainder(4).abs(),
-        lessThan(0.01),
-      );
+      final firstCard = find.byKey(const ValueKey((false, 'found-1')));
+      final scrollable = find.byType(Scrollable);
+      await tester.scrollUntilVisible(firstCard, 96, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      final offset = tester.state<ScrollableState>(scrollable).position.pixels;
+      final gapBeforeCards =
+          tester.getTopLeft(firstCard).dy + offset - capsule.bottom;
+      expect(gapBeforeCards, greaterThanOrEqualTo(16));
+      expectMultiple4(gapBeforeCards);
 
       final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
       expect(home.bottomNavigationClearance, 96);

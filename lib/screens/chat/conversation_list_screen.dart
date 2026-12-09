@@ -11,6 +11,7 @@ import '../../services/chat_service.dart';
 import '../../services/unread_badge_notifier.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/display_name.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
 import '../../widgets/network_error_state.dart';
@@ -129,14 +130,6 @@ class ConversationListScreenState extends State<ConversationListScreen>
     } else {
       return DateFormat('dd/MM/yy').format(dateTime);
     }
-  }
-
-  String _getInitials(String? name) {
-    if (name == null || name.isEmpty) return '?';
-    final parts = name.trim().split(' ');
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts[0][0].toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
   void _openChat(Conversation conversation) {
@@ -436,7 +429,7 @@ class ConversationListScreenState extends State<ConversationListScreen>
         radius: 28,
         backgroundColor: AppColors.of(context).primary,
         child: Text(
-          _getInitials(conversation.otherUser.name),
+          displayInitials(conversation.otherUser.name),
           style: TextStyle(
             color: AppColors.of(context).onPrimary,
             fontSize: 16,

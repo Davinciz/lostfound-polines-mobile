@@ -26,6 +26,7 @@ import '../../services/notification_router.dart';
 import '../../services/typing_controller.dart';
 import '../../services/unread_badge_notifier.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/display_name.dart';
 import '../auth/auth_provider.dart';
 import '../claim/claim_detail_screen.dart';
 import '../../widgets/chat_report_reference.dart';
@@ -1053,9 +1054,7 @@ class _ChatScreenState extends State<ChatScreen>
               radius: 18,
               backgroundColor: AppColors.of(context).primary,
               child: Text(
-                ((widget.otherUser.name ?? '').isNotEmpty)
-                    ? (widget.otherUser.name ?? '')[0].toUpperCase()
-                    : '?',
+                displayInitials(widget.otherUser.name),
                 style: TextStyle(
                   color: AppColors.of(context).onPrimary,
                   fontSize: 14,

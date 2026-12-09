@@ -119,6 +119,7 @@ Future<void> _pumpChat(
   bool canSend = true,
   String? readonlyReason,
   String? claimId,
+  String? otherUserName = 'Pelapor',
 }) async {
   await tester.pumpWidget(
     MultiProvider(
@@ -137,7 +138,7 @@ Future<void> _pumpChat(
         home: ChatScreen(
           conversationId: 'conversation-one',
           claimId: claimId,
-          otherUser: User(id: 'other', name: 'Pelapor'),
+          otherUser: User(id: 'other', name: otherUserName),
           canSend: canSend,
           readonlyReason: readonlyReason,
         ),
@@ -148,6 +149,34 @@ Future<void> _pumpChat(
 }
 
 void main() {
+  for (final (name, initials) in const <(String?, String)>[
+    ('Dorama [0.00.00.0.00]', 'D'),
+    ('Dorama (IK-2B) Aster', 'DA'),
+    ('[0.00.00.0.00]', '?'),
+    ('', '?'),
+    (null, '?'),
+  ]) {
+    testWidgets('chat header avatar renders $initials for "$name"', (
+      tester,
+    ) async {
+      await _pumpChat(tester, _ReadOnlyApiClient(), otherUserName: name);
+
+      final appBar = find.byType(AppBar);
+      final avatar = find.descendant(
+        of: appBar,
+        matching: find.byType(CircleAvatar),
+      );
+      expect(
+        find.descendant(of: avatar, matching: find.text(initials)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBar, matching: find.text(name ?? 'Unknown')),
+        findsOneWidget,
+      );
+    });
+  }
+
   for (final scenario in [
     (name: 'normal', claimStatus: 'pending', claimId: 'claim-one'),
     (name: 'returned', claimStatus: 'returned', claimId: 'claim-one'),

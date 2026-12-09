@@ -8,6 +8,7 @@ import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
 import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/figcraft_components.dart';
@@ -172,16 +173,37 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return DefaultTabController(
       length: 3,
+      animationDuration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
       child: Scaffold(
+        backgroundColor: colors.bg,
         appBar: AppBar(
-          title: const Text('Laporan Saya'),
+          backgroundColor: colors.bg,
+          foregroundColor: colors.text,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            'Laporan Saya',
+            style: textTheme.titleLarge?.copyWith(
+              color: colors.text,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           bottom: TabBar(
-            labelColor: AppColors.of(context).primary,
-            unselectedLabelColor: AppColors.of(context).textSecondary,
-            indicatorColor: AppColors.of(context).primary,
-            tabs: [
+            labelColor: colors.primary,
+            unselectedLabelColor: colors.textSecondary,
+            indicatorColor: colors.primary,
+            dividerColor: colors.border,
+            labelStyle: textTheme.labelLarge,
+            unselectedLabelStyle: textTheme.labelMedium,
+            tabs: const [
               Tab(text: 'Semua'),
               Tab(text: 'Aktif'),
               Tab(text: 'Selesai'),
@@ -194,43 +216,62 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   }
 
   Widget _buildBody() {
+    final colors = AppColors.of(context);
     if (_isLoading) {
-      return Center(
-        child: CircularProgressIndicator(color: AppColors.of(context).primary),
-      );
+      return Center(child: CircularProgressIndicator(color: colors.primary));
     }
 
     if (_error != null) {
       if (isNetworkError(_error!)) {
         return NetworkErrorState(onRetry: _load);
       }
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.error_outline,
-                size: 64,
-                color: AppColors.of(context).danger,
+      final textTheme = Theme.of(context).textTheme;
+      return CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: AppTheme.surfaceDecoration(
+                    context,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.error_outline, size: 56, color: colors.danger),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Server bermasalah',
+                        style: textTheme.titleMedium?.copyWith(
+                          color: colors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        apiErrorMessage(_error!),
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        style: _primaryButtonStyle(context),
+                        onPressed: _load,
+                        child: const Text('Coba Lagi'),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Server bermasalah',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                apiErrorMessage(_error!),
-                style: Theme.of(context).textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Coba Lagi')),
-            ],
+            ),
           ),
-        ),
+        ],
       );
     }
 
@@ -240,23 +281,29 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   }
 
   Widget _buildTab(ReportsTab tab) {
+    final colors = AppColors.of(context);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final items = _forTab(tab);
 
     if (items.isEmpty) {
       // RefreshIndicator butuh scrollable agar pull-to-refresh tetap aktif
       // di empty state.
       return RefreshIndicator(
+        color: colors.primary,
+        backgroundColor: colors.surface,
         onRefresh: () => _load(showFullSpinner: false),
-        child: ListView(
+        child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const SizedBox(height: 120),
-            EmptyState(
-              icon: Icons.inbox_outlined,
-              title: 'Belum ada laporan',
-              message: tab == ReportsTab.semua
-                  ? null
-                  : 'Belum ada laporan di tab ini.',
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.inbox_outlined,
+                title: 'Belum ada laporan',
+                message: tab == ReportsTab.semua
+                    ? null
+                    : 'Belum ada laporan di tab ini.',
+              ),
             ),
           ],
         ),
@@ -264,6 +311,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     }
 
     return RefreshIndicator(
+      color: colors.primary,
+      backgroundColor: colors.surface,
       onRefresh: () => _load(showFullSpinner: false),
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
@@ -274,18 +323,18 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           itemBuilder: (context, index) {
             if (index == items.length) {
               return Padding(
-                padding: EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
                 child: Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.of(context).primary,
-                  ),
+                  child: CircularProgressIndicator(color: colors.primary),
                 ),
               );
             }
             final r = items[index];
             return Reveal(
               key: ValueKey(r.photoHeroTag),
-              delay: Duration(milliseconds: index.clamp(0, 5) * 45),
+              delay: disableAnimations
+                  ? Duration.zero
+                  : Duration(milliseconds: index.clamp(0, 5) * 45),
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: ReportCard(
@@ -304,6 +353,15 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           },
         ),
       ),
+    );
+  }
+
+  ButtonStyle _primaryButtonStyle(BuildContext context) {
+    final colors = AppColors.of(context);
+    return ElevatedButton.styleFrom(
+      backgroundColor: colors.primary,
+      foregroundColor: colors.onPrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
 

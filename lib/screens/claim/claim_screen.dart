@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/claim.dart';
+import '../../models/conversation.dart';
 import '../../models/lost_report.dart';
 import '../../models/found_report.dart';
 import '../../utils/api_error.dart';
@@ -12,6 +13,9 @@ import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/app_surface.dart';
 import '../../widgets/figcraft_components.dart';
+import '../auth/auth_provider.dart';
+import '../chat/chat_screen.dart';
+import 'claim_detail_screen.dart';
 
 class ClaimScreen extends StatefulWidget {
   final FoundReport? foundReport;
@@ -123,11 +127,15 @@ class _ClaimScreenState extends State<ClaimScreen> {
       return;
     }
 
+    final formRoute = ModalRoute.of(context);
+    final currentUserId = context.read<AuthProvider?>()?.user?.id;
+
     setState(() {
       _isSubmitting = true;
       _error = null;
     });
 
+    final Claim createdClaim;
     try {
       final claim = Claim(
         lostReportId: widget.foundReport != null
@@ -144,29 +152,99 @@ class _ClaimScreenState extends State<ClaimScreen> {
         status: ClaimStatus.pending,
       );
 
-      await _apiClient.createClaim(claim);
-
-      if (mounted) {
-        AppSnackBar.success(context, 'Claim berhasil diajukan!');
-        Navigator.of(context).pop(true);
-      }
+      createdClaim = await _apiClient.createClaim(claim);
     } on DioException catch (e) {
       final msg = apiErrorMessage(e);
-      if (mounted) {
-        setState(() => _error = msg);
-        AppSnackBar.error(context, msg);
-      }
+      if (!mounted || formRoute?.isActive == false) return;
+      setState(() {
+        _error = msg;
+        _isSubmitting = false;
+      });
+      AppSnackBar.error(context, msg);
+      return;
     } catch (e) {
       const msg = 'Gagal mengajukan claim. Silakan coba lagi.';
-      if (mounted) {
-        setState(() => _error = msg);
-        AppSnackBar.error(context, msg);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
+      if (!mounted || formRoute?.isActive == false) return;
+      setState(() {
+        _error = msg;
+        _isSubmitting = false;
+      });
+      AppSnackBar.error(context, msg);
+      return;
     }
+
+    if (!mounted || formRoute?.isActive == false) return;
+
+    // Claim sudah tersimpan. Kegagalan membuka chat tidak boleh membuat
+    // pengajuan terlihat gagal; pengguna tetap diarahkan ke detail claim.
+    Conversation? conversation;
+    try {
+      conversation = await _apiClient.createConversation(
+        claimId: createdClaim.id,
+        currentUserId: currentUserId,
+      );
+    } catch (e) {
+      conversation = null;
+    }
+
+    // State form tetap mounted selama animasi Back.
+    if (!mounted || formRoute?.isActive == false) return;
+
+    final navigator = Navigator.of(context);
+    final detailClaim = _withTargetFallback(createdClaim);
+
+    AppSnackBar.success(context, 'Claim berhasil diajukan!');
+    navigator.pushReplacement(
+      MaterialPageRoute(builder: (_) => ClaimDetailScreen(claim: detailClaim)),
+      result: true,
+    );
+
+    if (conversation != null) {
+      final chatConversation = conversation;
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            conversationId: chatConversation.id,
+            otherUser: chatConversation.otherUser,
+            claimId: chatConversation.claimId ?? createdClaim.id,
+            reportContext: chatConversation.reportContext,
+            canSend: chatConversation.canSend,
+            readonlyReason: chatConversation.readonlyReason,
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Lengkapi relasi laporan target dari data layar bila respons API minim.
+  Claim _withTargetFallback(Claim claim) {
+    final foundReport = claim.foundReport ?? widget.foundReport;
+    final lostReport = claim.lostReport ?? widget.lostReport;
+    if (identical(foundReport, claim.foundReport) &&
+        identical(lostReport, claim.lostReport)) {
+      return claim;
+    }
+    return Claim(
+      id: claim.id,
+      lostReportId: claim.lostReportId,
+      foundReportId: claim.foundReportId,
+      claimantId: claim.claimantId,
+      status: claim.status,
+      reason: claim.reason,
+      acceptedAt: claim.acceptedAt,
+      closedReason: claim.closedReason,
+      counterpartWhatsapp: claim.counterpartWhatsapp,
+      closedBy: claim.closedBy,
+      adminNote: claim.adminNote,
+      proofOfTransferPhotoUrl: claim.proofOfTransferPhotoUrl,
+      transferredAt: claim.transferredAt,
+      transferredBy: claim.transferredBy,
+      lostReport: lostReport,
+      foundReport: foundReport,
+      claimant: claim.claimant,
+      createdAt: claim.createdAt,
+      updatedAt: claim.updatedAt,
+    );
   }
 
   @override

@@ -1,9 +1,10 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'dart:async';
 
-String formatLocationName({
-  String? buildingName,
-  String? detail,
-}) {
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:campus_lostfound_mobile/services/location_service.dart';
+
+String formatLocationName({String? buildingName, String? detail}) {
   if (buildingName != null && buildingName.isNotEmpty) {
     if (detail != null && detail.isNotEmpty) {
       return '$buildingName, $detail';
@@ -20,6 +21,71 @@ bool isValidCoordinates(double? lat, double? lng) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const locationChannel = MethodChannel('lyokone/location');
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(locationChannel, null);
+  });
+
+  group('LocationService', () {
+    test('accepts limited location permission', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(locationChannel, (call) async {
+            switch (call.method) {
+              case 'serviceEnabled':
+                return 1;
+              case 'hasPermission':
+                return 3;
+              case 'getLocation':
+                return <String, dynamic>{
+                  'latitude': -7.05,
+                  'longitude': 110.43,
+                };
+              default:
+                throw PlatformException(
+                  code: 'unexpected',
+                  message: call.method,
+                );
+            }
+          });
+
+      final location = await LocationService().getCurrentLocation();
+
+      expect(location?.latitude, -7.05);
+      expect(location?.longitude, 110.43);
+    });
+
+    test('times out when plugin location lookup does not complete', () async {
+      final pendingLocation = Completer<dynamic>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(locationChannel, (call) async {
+            switch (call.method) {
+              case 'serviceEnabled':
+                return 1;
+              case 'hasPermission':
+                return 3;
+              case 'getLocation':
+                return pendingLocation.future;
+              default:
+                throw PlatformException(
+                  code: 'unexpected',
+                  message: call.method,
+                );
+            }
+          });
+
+      await expectLater(
+        LocationService(locationTimeout: const Duration(milliseconds: 20))
+            .getCurrentLocation(),
+        throwsA(isA<TimeoutException>()),
+      );
+      pendingLocation.complete(null);
+    });
+  });
+
   group('Location Name Formatting', () {
     test('building + detail returns "Building, detail"', () {
       expect(
@@ -44,21 +110,12 @@ void main() {
         formatLocationName(buildingName: null, detail: 'Ruang 201'),
         'Ruang 201',
       );
-      expect(
-        formatLocationName(buildingName: '', detail: 'Kantin'),
-        'Kantin',
-      );
+      expect(formatLocationName(buildingName: '', detail: 'Kantin'), 'Kantin');
     });
 
     test('no building and no detail returns empty string', () {
-      expect(
-        formatLocationName(buildingName: null, detail: null),
-        '',
-      );
-      expect(
-        formatLocationName(buildingName: '', detail: ''),
-        '',
-      );
+      expect(formatLocationName(buildingName: null, detail: null), '');
+      expect(formatLocationName(buildingName: '', detail: ''), '');
     });
   });
 
