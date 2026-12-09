@@ -33,20 +33,22 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
   bool _isOpeningChat = false;
   int _claimRequestVersion = 0;
   int? _actionRequestVersion;
-  String? _counterpartWhatsapp;
+  late String? _counterpartWhatsapp = widget.claim.counterpartWhatsapp;
 
   Claim get claim => _claim;
 
   @override
   void initState() {
     super.initState();
-    _reloadClaim();
+    _reloadClaim(clearWhatsapp: false);
   }
 
-  int _beginClaimRequest() {
+  int _beginClaimRequest({bool clearWhatsapp = true}) {
     final requestVersion = ++_claimRequestVersion;
-    if (_counterpartWhatsapp != null) {
-      setState(() => _counterpartWhatsapp = null);
+    if (clearWhatsapp && _counterpartWhatsapp != null) {
+      setState(() {
+        _counterpartWhatsapp = null;
+      });
     }
     return requestVersion;
   }
@@ -81,8 +83,8 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
     });
   }
 
-  Future<void> _reloadClaim() async {
-    final requestVersion = _beginClaimRequest();
+  Future<void> _reloadClaim({bool clearWhatsapp = true}) async {
+    final requestVersion = _beginClaimRequest(clearWhatsapp: clearWhatsapp);
     final Claim fresh;
     try {
       fresh = await _apiClient.getClaim(claim.id);
@@ -160,6 +162,10 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
     final title = (claim.targetsFound ? found?.title : lost?.title) ?? 'Barang';
     final code = claim.targetsFound ? found?.code : lost?.code;
     final createdAt = claim.createdAt ?? DateTime.now();
+    final showWhatsapp =
+        (claim.status == ClaimStatus.pending ||
+            claim.status == ClaimStatus.accepted) &&
+        _counterpartWhatsapp?.trim().isNotEmpty == true;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 180);
@@ -283,7 +289,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
             alignment: Alignment.topCenter,
             duration: duration,
             curve: Curves.easeOutCubic,
-            child: _counterpartWhatsapp != null
+            child: showWhatsapp
                 ? Reveal(
                     child: OutlinedButton.icon(
                       onPressed: () => _openWhatsApp(title, code),
