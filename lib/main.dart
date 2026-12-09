@@ -135,7 +135,7 @@ class CampusLostFoundApp extends StatelessWidget {
       ],
       child: Consumer<ThemeController>(
         builder: (context, theme, child) => MaterialApp(
-          title: 'Campus Lost & Found',
+          title: 'Lost&Found',
           debugShowCheckedModeBanner: false,
           navigatorKey: navigatorKey,
           navigatorObservers: [notificationRouteObserver, mainTabRouteObserver],

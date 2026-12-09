@@ -247,7 +247,7 @@ class FcmService implements AuthSessionLifecycle {
     final session = _session;
     router.showForeground(
       target: target!,
-      title: message.notification?.title ?? 'Lost & Found',
+      title: message.notification?.title ?? 'Lost&Found',
       body: message.notification?.body ?? '',
       isCurrentSession: () => _isCurrentSession(session),
     );
