@@ -129,35 +129,16 @@ class _MainTabScreenState extends State<MainTabScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Sembunyikan navigasi saat keyboard membuka area input Cari.
-    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
-    final bottomClearance = keyboardOpen
-        ? 0.0
-        : MediaQuery.paddingOf(context).bottom +
-              AppBottomNav.height +
-              AppBottomNav.bottomGap +
-              12;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final unreadCount = context.watch<UnreadBadgeNotifier>().count;
 
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          _buildTabs(disableAnimations, bottomClearance),
-          if (!keyboardOpen)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: AppBottomNav(
-                selectedIndex: _currentIndex,
-                unreadCount: unreadCount,
-                onSelect: _selectTab,
-                onReport: () => openReportForm(context),
-              ),
-            ),
-        ],
+    return _KeyboardAwareTabLayout(
+      buildTabs: (clearance) => _buildTabs(disableAnimations, clearance),
+      navigation: AppBottomNav(
+        selectedIndex: _currentIndex,
+        unreadCount: unreadCount,
+        onSelect: _selectTab,
+        onReport: () => openReportForm(context),
       ),
     );
   }
@@ -213,4 +194,56 @@ class _MainTabScreenState extends State<MainTabScreen>
           ],
         ),
       );
+}
+
+class _KeyboardAwareTabLayout extends StatefulWidget {
+  const _KeyboardAwareTabLayout({
+    required this.buildTabs,
+    required this.navigation,
+  });
+
+  final Widget Function(double bottomClearance) buildTabs;
+  final Widget navigation;
+
+  @override
+  State<_KeyboardAwareTabLayout> createState() =>
+      _KeyboardAwareTabLayoutState();
+}
+
+class _KeyboardAwareTabLayoutState extends State<_KeyboardAwareTabLayout> {
+  Widget? _tabs;
+  double? _bottomClearance;
+
+  @override
+  void didUpdateWidget(covariant _KeyboardAwareTabLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _tabs = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final bottomClearance = keyboardOpen
+        ? 0.0
+        : MediaQuery.paddingOf(context).bottom +
+              AppBottomNav.height +
+              AppBottomNav.bottomGap +
+              12;
+    // A new keyboard height only changes layout until the clearance changes.
+    if (_bottomClearance != bottomClearance) {
+      _bottomClearance = bottomClearance;
+      _tabs = null;
+    }
+
+    return Scaffold(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          _tabs ??= widget.buildTabs(bottomClearance),
+          if (!keyboardOpen)
+            Positioned(left: 0, right: 0, bottom: 0, child: widget.navigation),
+        ],
+      ),
+    );
+  }
 }

@@ -498,29 +498,85 @@ void main() {
       await _pumpShell(tester);
       await _tapSlot(tester, 'Cari');
       final field = find.byType(TextField);
-      await tester.tap(field);
-      await tester.pumpAndSettle();
-      tester.view.viewInsets = const FakeViewPadding(bottom: 270);
-      tester.view.padding = const FakeViewPadding(top: 20);
-      await tester.pumpAndSettle();
-      expect(_nav, findsNothing);
-      expect(tester.getBottomRight(field).dy, lessThan(_size.height - 270));
-      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
       await tester.enterText(field, 'Dompet');
-      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       final results = find.byType(ListView);
-      expect(tester.getRect(results).bottom, _size.height - 270);
+      const closedClearance =
+          _safeBottom + AppBottomNav.height + AppBottomNav.bottomGap + 12;
       expect(
         tester.widget<ListView>(results).padding,
-        const EdgeInsets.all(16),
+        const EdgeInsets.fromLTRB(16, 16, 16, closedClearance),
       );
 
+      const tabWidgets = {
+        IndexedStack,
+        HomeScreen,
+        SearchScreen,
+        ConversationListScreen,
+        ProfilScreen,
+      };
+      final builds = <Type, int>{};
+      var mainTabBuilds = 0;
+      final previousHook = debugOnRebuildDirtyWidget;
+      addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
+      debugOnRebuildDirtyWidget = (element, _) {
+        final type = element.widget.runtimeType;
+        if (tabWidgets.contains(type)) {
+          builds.update(type, (count) => count + 1, ifAbsent: () => 1);
+        }
+        if (element.widget is MainTabScreen) mainTabBuilds++;
+      };
+
+      void expectTabBuildsAtMost(int limit, double inset) {
+        for (final tab in tabWidgets) {
+          expect(
+            builds[tab] ?? 0,
+            lessThanOrEqualTo(limit),
+            reason: '$tab at keyboard inset $inset dp',
+          );
+        }
+      }
+
+      const insets = [10.0, 40.0, 140.0, 270.0, 140.0, 40.0, 10.0];
+      for (final (frame, inset) in insets.indexed) {
+        builds.clear();
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        tester.view.padding = FakeViewPadding(
+          top: 20,
+          bottom: inset < _safeBottom ? _safeBottom - inset : 0,
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(_nav, findsNothing);
+        expect(
+          tester.getRect(results).bottom,
+          _size.height - inset - tester.view.padding.bottom,
+        );
+        expect(
+          tester.widget<ListView>(results).padding,
+          const EdgeInsets.all(16),
+        );
+        expectTabBuildsAtMost(frame == 0 ? 1 : 0, inset);
+      }
+      expect(
+        tester.getBottomRight(field).dy,
+        lessThan(_size.height - _safeBottom),
+      );
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+
+      builds.clear();
       tester.view.resetViewInsets();
       tester.view.padding = tester.view.viewPadding;
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 16));
+      expectTabBuildsAtMost(1, 0);
       expect(_nav, findsOneWidget);
       expect(tester.getRect(results).bottom, _size.height);
+      expect(
+        tester.widget<ListView>(results).padding,
+        const EdgeInsets.fromLTRB(16, 16, 16, closedClearance),
+      );
+      expect(mainTabBuilds, 0);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
       expect(tester.widget<TextField>(field).controller!.text, 'Dompet');
     },
   );
