@@ -86,6 +86,7 @@ android {
 
     buildTypes {
         release {
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Use debug signing without key.properties for local release verification only.
             signingConfig = releaseSigningConfig ?: signingConfigs.getByName("debug")
         }
