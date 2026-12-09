@@ -162,7 +162,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final user = context.watch<AuthProvider>().user;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final hasSavedWhatsApp = (user?.whatsapp ?? '').trim().isNotEmpty;
-    final hasDraftWhatsApp = _whatsappController.text.trim().isNotEmpty;
 
     if (user == null) {
       return Scaffold(
@@ -210,9 +209,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   TextField(
                     controller: _whatsappController,
                     enabled: !_isSavingWa,
-                    onChanged: (_) {
-                      setState(() {});
-                    },
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
                       labelText: 'No. WhatsApp',
@@ -257,35 +253,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: AppSurface(
               borderRadius: BorderRadius.circular(20),
               clipBehavior: Clip.antiAlias,
-              child: SwitchListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                value: _waVisible,
-                onChanged: _isSavingWa || !hasSavedWhatsApp || !hasDraftWhatsApp
-                    ? null
-                    : _toggleWaVisibility,
-                title: Text(
-                  'Tampilkan nomor WhatsApp',
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colors.text,
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _whatsappController,
+                builder: (context, draft, _) => SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
                   ),
-                ),
-                subtitle: Text(
-                  'Nomor tampil ke lawan klaim setelah klaim diterima.',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colors.textSecondary,
+                  value: _waVisible,
+                  onChanged:
+                      _isSavingWa ||
+                          !hasSavedWhatsApp ||
+                          draft.text.trim().isEmpty
+                      ? null
+                      : _toggleWaVisibility,
+                  title: Text(
+                    'Tampilkan nomor WhatsApp',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colors.text,
+                    ),
                   ),
+                  subtitle: Text(
+                    'Nomor tampil ke lawan klaim setelah klaim diterima.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  secondary: _isSavingWa
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
                 ),
-                secondary: _isSavingWa
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : null,
               ),
             ),
           ),
