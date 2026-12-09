@@ -481,7 +481,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// Kartu laporan bersama (Home / Search / Laporan Saya) — Design.md §5.6.
+/// Kartu laporan bersama untuk Pencarian dan Laporan Saya.
 class ReportCard extends StatefulWidget {
   final String title;
   final bool isLost;
@@ -574,31 +574,12 @@ class _ReportCardState extends State<ReportCard> {
                       ],
                       const SizedBox(height: 4),
                       ReportTypeLabel(isLost: widget.isLost),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.location_on_outlined,
-                            size: 14,
-                            color: AppColors.of(context).textSecondary,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              widget.locationName ?? 'Lokasi tidak diketahui',
-                              style: Theme.of(context).textTheme.bodySmall,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (widget.createdAt != null) ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              formatDate(widget.createdAt!),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ],
+                      ReportCardMetadata(
+                        location: widget.locationName,
+                        timeLabel: widget.createdAt == null
+                            ? null
+                            : formatDate(widget.createdAt!),
+                        topSpacing: 6,
                       ),
                     ],
                   ),

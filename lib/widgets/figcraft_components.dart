@@ -89,6 +89,57 @@ class ReportKindBadge extends StatelessWidget {
   );
 }
 
+class ReportCardMetadata extends StatelessWidget {
+  const ReportCardMetadata({
+    super.key,
+    required this.location,
+    required this.timeLabel,
+    this.topSpacing = 4,
+    this.fontSize,
+  });
+
+  final String? location;
+  final String? timeLabel;
+  final double topSpacing;
+  final double? fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final location = this.location?.trim() ?? '';
+    final time = timeLabel?.trim() ?? '';
+    if (location.isEmpty && time.isEmpty) return const SizedBox.shrink();
+
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: AppColors.of(context).textSecondary,
+      fontSize: fontSize,
+    );
+    return Padding(
+      padding: EdgeInsets.only(top: topSpacing),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (location.isNotEmpty)
+            Text(
+              location,
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          if (location.isNotEmpty && time.isNotEmpty) const SizedBox(height: 4),
+          if (time.isNotEmpty)
+            Text(
+              time,
+              style: style?.copyWith(fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Data comes from the existing report response, including the original photo.
 class FeedReportCard extends StatefulWidget {
   final String title;
@@ -96,14 +147,14 @@ class FeedReportCard extends StatefulWidget {
   final bool featured;
   final String? photoUrl;
   final String? location;
-  final DateTime createdAt;
+  final DateTime? createdAt;
   final VoidCallback onTap;
   final Object? heroTag;
   const FeedReportCard({
     super.key,
     required this.title,
     required this.isLost,
-    required this.createdAt,
+    this.createdAt,
     required this.onTap,
     this.featured = false,
     this.photoUrl,
@@ -209,13 +260,12 @@ class _FeedReportCardState extends State<FeedReportCard> {
                             color: AppColors.of(context).text,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${widget.location?.trim().isNotEmpty == true ? widget.location : 'Lokasi tidak diketahui'} · ${timeAgo(widget.createdAt)}',
-                          style: TextStyle(
-                            fontSize: widget.featured ? 13 : 12,
-                            color: AppColors.of(context).textSecondary,
-                          ),
+                        ReportCardMetadata(
+                          location: widget.location,
+                          timeLabel: widget.createdAt == null
+                              ? null
+                              : timeAgo(widget.createdAt!),
+                          fontSize: widget.featured ? 13 : null,
                         ),
                       ],
                     ),
