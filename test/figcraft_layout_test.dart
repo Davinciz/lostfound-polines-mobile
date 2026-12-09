@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
@@ -21,6 +22,7 @@ import 'package:campus_lostfound_mobile/models/user.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_screen.dart';
 import 'package:campus_lostfound_mobile/screens/home/home_screen.dart';
+import 'package:campus_lostfound_mobile/screens/home/search_screen.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_detail_screen.dart';
 import 'package:campus_lostfound_mobile/screens/laporan/report_form_screen.dart';
 import 'package:campus_lostfound_mobile/screens/profil/edit_profile_screen.dart';
@@ -1406,6 +1408,173 @@ void main() {
     expect(find.byType(Hero), findsNothing);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('Report card metadata fits Home and Search at 360 dp ($mode)', (
+      tester,
+    ) async {
+      const viewport = Size(360, 800);
+      const title = 'Dompet kulit merah';
+      const location = 'Laboratorium Telekomunikasi';
+      final createdAt = DateTime.now().subtract(
+        const Duration(days: 4, hours: 12),
+      );
+      final api = ApiClient();
+      api.dio.interceptors.clear();
+      api.dio.httpClientAdapter = FakeHttpClientAdapter((request, handler) {
+        final reports = switch (request.path) {
+          '/lost-reports' => [
+            {
+              'id': 'dompet',
+              'title': title,
+              'location_name': location,
+              'created_at': createdAt.toUtc().toIso8601String(),
+              'status': 'pending',
+            },
+            {
+              'id': 'kunci',
+              'title': 'Kunci',
+              'created_at': createdAt
+                  .subtract(const Duration(days: 1))
+                  .toUtc()
+                  .toIso8601String(),
+              'status': 'pending',
+            },
+          ],
+          '/found-reports' => [],
+          _ => throw StateError('Unexpected request: ${request.path}'),
+        };
+        handler.resolve(
+          Response(requestOptions: request, data: {'data': reports}),
+        );
+      });
+
+      void expectMetadata(Finder card, String time) {
+        final locationText = find.descendant(
+          of: card,
+          matching: find.text(location),
+        );
+        final timeText = find.descendant(of: card, matching: find.text(time));
+        final titleText = find.descendant(of: card, matching: find.text(title));
+        expect(locationText, findsOneWidget);
+        expect(timeText, findsOneWidget);
+        expect(
+          find.descendant(of: card, matching: find.textContaining('·')),
+          findsNothing,
+        );
+        final locationRect = tester.getRect(locationText);
+        final timeRect = tester.getRect(timeText);
+        final titleRect = tester.getRect(titleText);
+        final cardRect = tester.getRect(card);
+        expect(locationRect.top, greaterThan(titleRect.bottom));
+        expect(timeRect.top - locationRect.bottom, closeTo(4, 0.01));
+        expect(timeRect.left, locationRect.left);
+        final titleStyle = tester.widget<Text>(titleText).style!;
+        for (final text in [locationText, timeText]) {
+          final widget = tester.widget<Text>(text);
+          expect(widget.maxLines, 1);
+          expect(widget.overflow, TextOverflow.ellipsis);
+          expect(widget.style!.fontSize, lessThan(titleStyle.fontSize!));
+          final rect = tester.getRect(text);
+          expect(rect.intersect(cardRect), rect);
+          final foreground = widget.style!.color!.computeLuminance();
+          final backgrounds = mode == ThemeMode.light
+              ? [const Color(0xFFFFFFFF)]
+              : [const Color(0xFF222226), const Color(0xFF1A1A1E)];
+          for (final color in backgrounds) {
+            final background = color.computeLuminance();
+            final ratio = foreground > background
+                ? (foreground + 0.05) / (background + 0.05)
+                : (background + 0.05) / (foreground + 0.05);
+            expect(ratio, greaterThanOrEqualTo(4.5));
+          }
+        }
+        expect(
+          tester.widget<Text>(timeText).style!.fontWeight,
+          FontWeight.w600,
+        );
+        expect(tester.takeException(), isNull);
+      }
+
+      await pump(
+        tester,
+        const HomeScreen(),
+        viewport,
+        apiClient: api,
+        themeMode: mode,
+        disableAnimations: true,
+      );
+      final feedCards = find.byType(FeedReportCard);
+      expect(feedCards, findsNWidgets(2));
+      final first = tester.getRect(feedCards.first);
+      final second = tester.getRect(feedCards.last);
+      expect(first.width, 148);
+      expect(second.width, first.width);
+      expect(first.top, second.top);
+      expect(second.left - first.right, 16);
+      final titleRect = tester.getRect(find.text(title));
+      expect(titleRect.height, closeTo(2 * 16 * 1.28, 2));
+      expectMetadata(feedCards.first, '4 hari lalu');
+
+      await pump(
+        tester,
+        const SearchScreen(),
+        viewport,
+        apiClient: api,
+        themeMode: mode,
+        disableAnimations: true,
+      );
+      final searchCards = find.byType(ReportCard);
+      expect(searchCards, findsNWidgets(2));
+      expect(tester.getSize(searchCards.first).width, 328);
+      expectMetadata(
+        searchCards.first,
+        DateFormat('dd MMM yyyy', 'id_ID').format(createdAt),
+      );
+    });
+  }
+
+  testWidgets('Report metadata uses no space for missing values', (
+    tester,
+  ) async {
+    const location = 'Laboratorium Telekomunikasi';
+    const time = '4 hari lalu';
+    for (final (locationInput, timeInput, visible) in [
+      (location, null, location),
+      (' \t ', time, time),
+      (null, '', null),
+      ('', ' \n ', null),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: ReportCardMetadata(
+                location: locationInput,
+                timeLabel: timeInput,
+              ),
+            ),
+          ),
+        ),
+      );
+      final metadata = find.byType(ReportCardMetadata);
+      final text = find.descendant(of: metadata, matching: find.byType(Text));
+      if (visible == null) {
+        expect(text, findsNothing);
+        expect(tester.getSize(metadata), Size.zero);
+      } else {
+        expect(text, findsOneWidget);
+        expect(tester.widget<Text>(text).data, visible);
+        expect(
+          tester.getSize(metadata).height - tester.getSize(text).height,
+          4,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('Feed cards wrap long titles and keep taps', (tester) async {
