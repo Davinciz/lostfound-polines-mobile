@@ -127,7 +127,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
       return;
     }
 
-    // Opsional: widget test bisa berjalan tanpa AuthProvider.
+    final formRoute = ModalRoute.of(context);
     final currentUserId = context.read<AuthProvider?>()?.user?.id;
 
     setState(() {
@@ -155,7 +155,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
       createdClaim = await _apiClient.createClaim(claim);
     } on DioException catch (e) {
       final msg = apiErrorMessage(e);
-      if (!mounted) return;
+      if (!mounted || formRoute?.isActive == false) return;
       setState(() {
         _error = msg;
         _isSubmitting = false;
@@ -164,7 +164,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
       return;
     } catch (e) {
       const msg = 'Gagal mengajukan claim. Silakan coba lagi.';
-      if (!mounted) return;
+      if (!mounted || formRoute?.isActive == false) return;
       setState(() {
         _error = msg;
         _isSubmitting = false;
@@ -173,7 +173,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
       return;
     }
 
-    if (!mounted) return;
+    if (!mounted || formRoute?.isActive == false) return;
 
     // Claim sudah tersimpan. Kegagalan membuka chat tidak boleh membuat
     // pengajuan terlihat gagal; pengguna tetap diarahkan ke detail claim.
@@ -187,7 +187,8 @@ class _ClaimScreenState extends State<ClaimScreen> {
       conversation = null;
     }
 
-    if (!mounted) return;
+    // State form tetap mounted selama animasi Back.
+    if (!mounted || formRoute?.isActive == false) return;
 
     final navigator = Navigator.of(context);
     final detailClaim = _withTargetFallback(createdClaim);
