@@ -105,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _greetingGap = 8.0;
   static const _sectionGap = 16.0;
   static const _gridGap = 16.0;
+  static const _latestLimit = 10;
 
   late final ApiClient _apiClient = context.read<ApiClient>();
 
@@ -140,7 +141,10 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      final response = await _apiClient.getLostReports(status: 'pending');
+      final response = await _apiClient.getLostReports(
+        status: 'pending',
+        perPage: _latestLimit,
+      );
       if (mounted) {
         setState(() {
           _lostReports = response.data;
@@ -164,7 +168,10 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      final response = await _apiClient.getFoundReports(status: 'pending');
+      final response = await _apiClient.getFoundReports(
+        status: 'pending',
+        perPage: _latestLimit,
+      );
       if (mounted) {
         setState(() {
           _foundReports = response.data;
@@ -197,17 +204,15 @@ class _HomeScreenState extends State<HomeScreen> {
           .where((r) => r.status.toJson() == 'pending')
           .map(_HomeItem.fromFound),
     ];
-    all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    all.sort((a, b) {
+      final newest = b.createdAt.compareTo(a.createdAt);
+      return newest != 0 ? newest : a.photoHeroTag.compareTo(b.photoHeroTag);
+    });
 
-    switch (_filter) {
-      case 'lost':
-        return all.where((i) => i.isLost).toList();
-      case 'found':
-        return all.where((i) => !i.isLost).toList();
-      case 'all':
-      default:
-        return all;
-    }
+    return all
+        .where((item) => _filter == 'all' || (_filter == 'lost') == item.isLost)
+        .take(_latestLimit)
+        .toList();
   }
 
   void _openDetail(BuildContext context, _HomeItem item) {
@@ -232,6 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final firstName = displayFirstName(authProvider?.user?.name);
     final headlineStyle = Theme.of(context).textTheme.headlineLarge
         ?.copyWith(height: 1.25, letterSpacing: -0.5);
+    final items = _items;
 
     return Scaffold(
       body: SafeArea(
@@ -294,7 +300,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 SliverToBoxAdapter(
                   child: Reveal(child: _buildErrorBanner(context)),
                 ),
-              _buildBody(),
+              _buildBody(items),
+              if (widget.onOpenSearch != null && items.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      24,
+                      _sectionGap,
+                      24,
+                      math.max(38, widget.bottomNavigationClearance),
+                    ),
+                    child: OutlinedButton(
+                      onPressed: widget.onOpenSearch,
+                      child: const Text('Lihat semua'),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -456,8 +477,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBody() {
-    final items = _items;
+  Widget _buildBody(List<_HomeItem> items) {
     if (items.isEmpty) {
       if (_isAnyLoading) {
         return SliverToBoxAdapter(
@@ -504,7 +524,9 @@ class _HomeScreenState extends State<HomeScreen> {
         24,
         _sectionGap,
         24,
-        math.max(38, widget.bottomNavigationClearance),
+        widget.onOpenSearch == null
+            ? math.max(38, widget.bottomNavigationClearance)
+            : 0,
       ),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, row) {
