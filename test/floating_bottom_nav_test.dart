@@ -508,14 +508,6 @@ void main() {
         const EdgeInsets.fromLTRB(16, 16, 16, closedClearance),
       );
 
-      final builds = <Type>[];
-      var mainTabBuilds = 0;
-      final previousHook = debugOnRebuildDirtyWidget;
-      addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
-      debugOnRebuildDirtyWidget = (element, _) {
-        builds.add(element.widget.runtimeType);
-        if (element.widget is MainTabScreen) mainTabBuilds++;
-      };
       const tabWidgets = {
         IndexedStack,
         HomeScreen,
@@ -523,6 +515,27 @@ void main() {
         ConversationListScreen,
         ProfilScreen,
       };
+      final builds = <Type, int>{};
+      var mainTabBuilds = 0;
+      final previousHook = debugOnRebuildDirtyWidget;
+      addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
+      debugOnRebuildDirtyWidget = (element, _) {
+        final type = element.widget.runtimeType;
+        if (tabWidgets.contains(type)) {
+          builds.update(type, (count) => count + 1, ifAbsent: () => 1);
+        }
+        if (element.widget is MainTabScreen) mainTabBuilds++;
+      };
+
+      void expectTabBuildsAtMost(int limit, double inset) {
+        for (final tab in tabWidgets) {
+          expect(
+            builds[tab] ?? 0,
+            lessThanOrEqualTo(limit),
+            reason: '$tab at keyboard inset $inset dp',
+          );
+        }
+      }
 
       const insets = [10.0, 40.0, 140.0, 270.0, 140.0, 40.0, 10.0];
       for (final (frame, inset) in insets.indexed) {
@@ -542,13 +555,7 @@ void main() {
           tester.widget<ListView>(results).padding,
           const EdgeInsets.all(16),
         );
-        if (frame > 0) {
-          expect(
-            builds.where(tabWidgets.contains),
-            isEmpty,
-            reason: 'Frame $frame, keyboard inset $inset dp',
-          );
-        }
+        expectTabBuildsAtMost(frame == 0 ? 1 : 0, inset);
       }
       expect(
         tester.getBottomRight(field).dy,
@@ -556,9 +563,11 @@ void main() {
       );
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
 
+      builds.clear();
       tester.view.resetViewInsets();
       tester.view.padding = tester.view.viewPadding;
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 16));
+      expectTabBuildsAtMost(1, 0);
       expect(_nav, findsOneWidget);
       expect(tester.getRect(results).bottom, _size.height);
       expect(
