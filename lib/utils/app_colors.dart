@@ -178,7 +178,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   static const dark = AppPalette(
     bg: Color(0xFF0A0A0A),
-    surface: Color(0xFF141414),
+    surface: Color(0xFF1A1A1E),
     primary: Color(0xFFF5C400),
     primaryDark: Color(0xFFD9A600),
     onPrimary: Color(0xFF111111),
@@ -187,7 +187,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     text: Color(0xFFF5F5F5),
     textSecondary: Color(0xFFA3A3A3),
     navInactive: Color(0xFF737373),
-    border: Color(0xFF262626),
+    border: Color(0xFF34343B),
     photoPlaceholder: Color(0xFF1F1F1F),
     success: Color(0xFF4ADE80),
     successSoft: Color(0xFF12271C),
