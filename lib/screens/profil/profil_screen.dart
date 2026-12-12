@@ -16,7 +16,7 @@ import 'settings_screen.dart';
 import 'info_screens.dart';
 
 /// Profil Screen Compact (1 layar tanpa scroll berlebih).
-class ProfilScreen extends StatelessWidget {
+class ProfilScreen extends StatefulWidget {
   final bool isActive;
   final double bottomNavigationClearance;
 
@@ -26,7 +26,30 @@ class ProfilScreen extends StatelessWidget {
     this.bottomNavigationClearance = 0,
   });
 
-  Future<void> _logout(BuildContext context, AuthProvider authProvider) async {
+  @override
+  State<ProfilScreen> createState() => _ProfilScreenState();
+}
+
+class _ProfilScreenState extends State<ProfilScreen> {
+  bool _logoutPending = false;
+
+  Future<void> _confirmLogout(AuthProvider authProvider) async {
+    if (_logoutPending || authProvider.isLoggingOut) return;
+    setState(() {
+      _logoutPending = true;
+    });
+    try {
+      await _logout(authProvider);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _logoutPending = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _logout(AuthProvider authProvider) async {
     final colors = AppColors.of(context);
     final textTheme = Theme.of(context).textTheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -70,22 +93,24 @@ class ProfilScreen extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !mounted || authProvider.isLoggingOut) return;
 
     const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
     Future<void> logout;
     try {
       logout = authProvider.logoutWithGoogle(
-        GoogleSignInService(serverClientId),
+        context.read<GoogleSignInService?>() ??
+            GoogleSignInService(serverClientId),
       );
     } catch (_) {
       logout = authProvider.logout();
     }
     await logout;
-    if (context.mounted && !authProvider.isAuthenticated) {
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => const AuthScreen()));
+    if (mounted && !authProvider.isAuthenticated) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+        (_) => false,
+      );
     }
   }
 
@@ -113,6 +138,7 @@ class ProfilScreen extends StatelessWidget {
       body: Consumer<AuthProvider>(
         builder: (context, authProvider, _) {
           final user = authProvider.user;
+          final actionsDisabled = _logoutPending || authProvider.isLoggingOut;
 
           if (user == null) {
             return Center(
@@ -130,7 +156,7 @@ class ProfilScreen extends StatelessWidget {
           final nim = user.nim ?? '';
 
           return SafeArea(
-            bottom: bottomNavigationClearance == 0,
+            bottom: widget.bottomNavigationClearance == 0,
             child: SingleChildScrollView(
               // Clearance nav + 8 dp supaya tombol "Keluar" dan footer tetap
               // terlihat penuh di atas Floating Bottom Nav Bar.
@@ -138,9 +164,9 @@ class ProfilScreen extends StatelessWidget {
                 16,
                 16,
                 16,
-                bottomNavigationClearance == 0
+                widget.bottomNavigationClearance == 0
                     ? 16
-                    : bottomNavigationClearance + 8,
+                    : widget.bottomNavigationClearance + 8,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -155,7 +181,7 @@ class ProfilScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Reveal(
-                    enabled: isActive,
+                    enabled: widget.isActive,
                     child: Container(
                       padding: const EdgeInsets.all(20),
                       decoration: AppTheme.surfaceDecoration(
@@ -210,11 +236,14 @@ class ProfilScreen extends StatelessWidget {
                           const SizedBox(height: 16),
                           Center(
                             child: OutlinedButton.icon(
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const EditProfileScreen(),
-                                ),
-                              ),
+                              onPressed: actionsDisabled
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const EditProfileScreen(),
+                                      ),
+                                    ),
                               icon: const Icon(Icons.tune_rounded, size: 16),
                               label: const Text('Edit Profil'),
                               style: _actionButtonStyle(
@@ -230,7 +259,7 @@ class ProfilScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Reveal(
-                    enabled: isActive,
+                    enabled: widget.isActive,
                     delay: const Duration(milliseconds: 60),
                     child: AppSurface(
                       borderRadius: BorderRadius.circular(20),
@@ -242,55 +271,65 @@ class ProfilScreen extends StatelessWidget {
                             title: 'Laporan Saya',
                             subtitle:
                                 'Barang hilang & temuan yang kamu laporkan',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const MyReportsScreen(),
-                              ),
-                            ),
+                            onTap: actionsDisabled
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const MyReportsScreen(),
+                                    ),
+                                  ),
                           ),
                           const Divider(height: 1, indent: 72, endIndent: 16),
                           _MenuTile(
                             icon: Icons.verified_user_outlined,
                             title: 'Claim Saya',
                             subtitle: 'Pantau proses klaim barangmu',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const MyClaimsScreen(),
-                              ),
-                            ),
+                            onTap: actionsDisabled
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const MyClaimsScreen(),
+                                    ),
+                                  ),
                           ),
                           const Divider(height: 1, indent: 72, endIndent: 16),
                           _MenuTile(
                             icon: Icons.settings_outlined,
                             title: 'Pengaturan',
                             subtitle: 'Tema, notifikasi, dan preferensi akun',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const SettingsScreen(),
-                              ),
-                            ),
+                            onTap: actionsDisabled
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const SettingsScreen(),
+                                    ),
+                                  ),
                           ),
                           const Divider(height: 1, indent: 72, endIndent: 16),
                           _MenuTile(
                             icon: Icons.help_outline_rounded,
                             title: 'Bantuan',
                             subtitle: 'Pusat bantuan & FAQ kampus',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const HelpScreen(),
-                              ),
-                            ),
+                            onTap: actionsDisabled
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const HelpScreen(),
+                                    ),
+                                  ),
                           ),
                           const Divider(height: 1, indent: 72, endIndent: 16),
                           _MenuTile(
                             icon: Icons.info_outline_rounded,
                             title: 'Tentang Aplikasi',
                             subtitle: 'Versi 1.0.0 · Lost&Found',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const AboutScreen(),
-                              ),
-                            ),
+                            onTap: actionsDisabled
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const AboutScreen(),
+                                    ),
+                                  ),
                           ),
                         ],
                       ),
@@ -298,14 +337,16 @@ class ProfilScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Reveal(
-                    enabled: isActive,
+                    enabled: widget.isActive,
                     delay: const Duration(milliseconds: 120),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Center(
                           child: OutlinedButton.icon(
-                            onPressed: () => _logout(context, authProvider),
+                            onPressed: actionsDisabled
+                                ? null
+                                : () => _confirmLogout(authProvider),
                             icon: const Icon(Icons.logout_rounded, size: 18),
                             label: const Text('Keluar'),
                             style: _actionButtonStyle(
@@ -341,7 +382,7 @@ class _MenuTile extends StatefulWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _MenuTile({
     required this.icon,
@@ -378,6 +419,7 @@ class _MenuTileState extends State<_MenuTile> {
           });
         },
         child: ListTile(
+          enabled: widget.onTap != null,
           dense: true,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,

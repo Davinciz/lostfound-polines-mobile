@@ -170,7 +170,6 @@ class AuthProvider extends ChangeNotifier {
       _invalidateSession();
       _user = null;
       _isLoading = false;
-      notifyListeners();
       cleanup = Future<void>.value();
     } else {
       cleanup = Future.wait<void>([
@@ -178,6 +177,7 @@ class AuthProvider extends ChangeNotifier {
           Future<void>.sync(lifecycle.endSession),
       ]);
     }
+    notifyListeners();
     unawaited(() async {
       try {
         try {
