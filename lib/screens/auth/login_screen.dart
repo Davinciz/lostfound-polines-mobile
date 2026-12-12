@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
@@ -21,6 +22,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _pressed = false;
 
   Future<void> _signInWithGoogle() async {
+    if (_isLoading) return;
     setState(() {
       _isLoading = true;
       _pressed = false;
@@ -49,7 +51,9 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } on DioException catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLoading = false;
+      });
 
       final statusCode = e.response?.statusCode;
       final data = e.response?.data;
@@ -74,12 +78,14 @@ class _LoginScreenState extends State<LoginScreen> {
       } else if (e.type == DioExceptionType.connectionError) {
         AppSnackBar.error(context, 'Tidak dapat terhubung ke server.');
       } else {
-        AppSnackBar.error(context, authProvider.error ?? 'Login gagal');
+        AppSnackBar.error(context, apiErrorMessage(e));
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
-      AppSnackBar.error(context, 'Login gagal: ${e.toString()}');
+      setState(() {
+        _isLoading = false;
+      });
+      AppSnackBar.error(context, apiErrorMessage(e));
     }
   }
 

@@ -108,7 +108,7 @@ class AuthProvider extends ChangeNotifier {
         }
       }
     } catch (e) {
-      if (revision == _authRevision) _error = e.toString();
+      if (revision == _authRevision) _error = _getErrorMessage(e);
     } finally {
       if (revision == _authRevision) {
         _isLoading = false;
@@ -235,12 +235,7 @@ class AuthProvider extends ChangeNotifier {
     unawaited(_logout(localOnly: true, storageCleared: storageCleared));
   }
 
-  String _getErrorMessage(dynamic e) {
-    if (e is Exception) {
-      return e.toString();
-    }
-    return 'Terjadi kesalahan. Silakan coba lagi.';
-  }
+  String _getErrorMessage(Object e) => apiErrorMessage(e);
 }
 
 class AuthScoped extends InheritedWidget {
