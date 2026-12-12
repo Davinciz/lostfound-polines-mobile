@@ -216,9 +216,11 @@ class AuthProvider extends ChangeNotifier {
     final previousUserId = _user?.id;
     if (_user?.id != user.id) {
       _authRevision++;
+      _isLoading = false;
     }
     if (previousUserId != null && previousUserId != user.id) {
       _invalidateSession();
+      unawaited(_apiClient.discardChatPhotos());
     }
     _isLoggingOut = false;
     _user = user;

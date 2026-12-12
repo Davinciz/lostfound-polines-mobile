@@ -1,4 +1,5 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -27,7 +28,7 @@ class ChatMessagePhoto extends StatefulWidget {
 }
 
 class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
-  late Future<ChatImageAccess?> _access;
+  late Future<Uint8List?> _access;
 
   @override
   void initState() {
@@ -46,9 +47,9 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
     }
   }
 
-  Future<ChatImageAccess?> _loadAccess() async {
+  Future<Uint8List?> _loadAccess() async {
     if (!_isActive(context.read<AuthProvider>())) return null;
-    return context.read<ApiClient>().chatImageAccess(
+    return context.read<ApiClient>().getChatPhoto(
       widget.messageId,
       widget.imageUrl,
     );
@@ -72,23 +73,23 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
       aspectRatio: 4 / 3,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: FutureBuilder<ChatImageAccess?>(
+        child: FutureBuilder<Uint8List?>(
           future: _access,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const _PhotoPlaceholder(loading: true);
             }
-            final access = snapshot.data;
-            if (access == null) return const _PhotoPlaceholder();
+            final bytes = snapshot.data;
+            if (bytes == null) return const _PhotoPlaceholder();
             return Semantics(
               button: true,
               label: 'Buka foto',
               child: GestureDetector(
-                onTap: () => _showViewer(context, access, tag, isActive),
+                onTap: () => _showViewer(context, bytes, tag, isActive),
                 child: _photoHero(
                   context,
                   tag,
-                  _networkPhoto(access, fit: BoxFit.cover),
+                  _photo(bytes, fit: BoxFit.cover),
                   isActive: isActive,
                 ),
               ),
@@ -101,7 +102,7 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
 
   void _showViewer(
     BuildContext context,
-    ChatImageAccess access,
+    Uint8List bytes,
     String tag,
     bool Function(AuthProvider) isActive,
   ) {
@@ -128,7 +129,7 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
                       child: _photoHero(
                         context,
                         tag,
-                        _networkPhoto(access, fit: BoxFit.contain),
+                        _photo(bytes, fit: BoxFit.contain),
                         isActive: isActive,
                       ),
                     ),
@@ -162,14 +163,11 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
     );
   }
 
-  Widget _networkPhoto(ChatImageAccess access, {required BoxFit fit}) {
-    return CachedNetworkImage(
-      imageUrl: access.url,
-      httpHeaders: access.headers,
-      cacheKey: access.cacheKey,
+  Widget _photo(Uint8List bytes, {required BoxFit fit}) {
+    return Image.memory(
+      bytes,
       fit: fit,
-      placeholder: (_, _) => const _PhotoPlaceholder(loading: true),
-      errorWidget: (_, _, _) => const _PhotoPlaceholder(),
+      errorBuilder: (_, _, _) => const _PhotoPlaceholder(),
     );
   }
 }

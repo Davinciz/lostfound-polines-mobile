@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../models/auth_response.dart';
 import '../models/lost_report.dart';
@@ -22,7 +24,7 @@ class FcmAuth {
   final String _token;
 }
 
-const _fixedFcmAuth = 'fixedFcmAuth';
+const _fixedAuth = 'fixedAuth';
 const _skipSessionExpiry = 'skipSessionExpiry';
 const _sensitiveRequest = 'sensitiveRequest';
 
@@ -41,11 +43,7 @@ Future<void> _mutateAuthStorage(Future<void> Function() mutation) {
   return operation;
 }
 
-typedef ChatImageAccess = ({
-  String url,
-  Map<String, String> headers,
-  String cacheKey,
-});
+typedef ChatImageAccess = ({String url, Map<String, String> headers});
 
 class ApiClient {
   static const String baseUrl = String.fromEnvironment(
@@ -56,8 +54,7 @@ class ApiClient {
   final Dio _dio;
   final FlutterSecureStorage _storage;
   final VoidCallback? onSessionExpired;
-  String? _chatImageToken;
-  String? _chatImageCacheScope;
+  CancelToken _chatPhotoRequests = CancelToken();
 
   // Expose dio for services that need it (e.g., UploadService)
   Dio get dio => _dio;
@@ -75,7 +72,9 @@ class ApiClient {
           },
         ),
       ) {
-    _dio.interceptors.add(AuthInterceptor(_storage, onSessionExpired));
+    _dio.interceptors.add(
+      AuthInterceptor(_storage, onSessionExpired, discardChatPhotos),
+    );
     if (kDebugMode) {
       // ponytail: log network only in debug; never print request headers.
       _dio.interceptors.add(
@@ -103,6 +102,9 @@ class ApiClient {
     final data = AuthResponse.fromJson(response.data);
     await _mutateAuthStorage(() async {
       beforeSavingSession?.call(data.user);
+      if (await _storage.read(key: 'auth_token') != null) {
+        await discardChatPhotos();
+      }
       await _storage.write(key: 'auth_token', value: data.token);
       await _storage.write(key: 'user', value: jsonEncode(data.user.toJson()));
       AuthInterceptor.resetLogoutFlag();
@@ -123,7 +125,7 @@ class ApiClient {
   Options _fcmOptions(FcmAuth? auth, {bool cleanup = false}) => Options(
     headers: auth == null ? null : {'Authorization': 'Bearer ${auth._token}'},
     extra: {
-      _fixedFcmAuth: auth != null,
+      _fixedAuth: auth != null,
       _skipSessionExpiry: cleanup,
       _sensitiveRequest: true,
     },
@@ -418,19 +420,51 @@ class ApiClient {
 
     final token = await _storage.read(key: 'auth_token');
     if (token == null || token.isEmpty) return null;
-    if (_chatImageToken != token) {
-      _chatImageToken = token;
-      final random = Random.secure();
-      _chatImageCacheScope = List.generate(
-        16,
-        (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-      ).join();
-    }
     return (
       url: endpoint.toString(),
       headers: {'Authorization': 'Bearer $token'},
-      cacheKey: 'chat-$_chatImageCacheScope:$messageId',
     );
+  }
+
+  Future<Uint8List?> getChatPhoto(String messageId, String imageUrl) async {
+    final session = _chatPhotoRequests;
+    await _authStorageWrite;
+    if (session.isCancelled) return null;
+    final access = await chatImageAccess(messageId, imageUrl);
+    if (access == null || session.isCancelled) return null;
+
+    final response = await _dio.get<Uint8List>(
+      access.url,
+      cancelToken: session,
+      options: Options(
+        headers: access.headers,
+        responseType: ResponseType.bytes,
+        followRedirects: false,
+        extra: {_fixedAuth: true, _sensitiveRequest: true},
+      ),
+    );
+    if (session.isCancelled) return null;
+    return response.data;
+  }
+
+  Future<void> discardChatPhotos() async {
+    _chatPhotoRequests.cancel();
+    _chatPhotoRequests = CancelToken();
+    try {
+      final cache = PaintingBinding.instance.imageCache;
+      cache.clear();
+      cache.clearLiveImages();
+    } catch (_) {
+      // A headless caller may have no painting binding.
+    }
+
+    try {
+      // Check for the plugin before opening the legacy cache database.
+      await getTemporaryDirectory();
+      await CachedNetworkImageProvider.defaultCacheManager.emptyCache();
+    } catch (_) {
+      // Disk cleanup is best effort if the cache is unavailable.
+    }
   }
 
   Future<void> markConversationRead(String conversationId) async {
@@ -439,11 +473,13 @@ class ApiClient {
 
   // Logout
   Future<void> logout() async {
-    _chatImageToken = null;
-    _chatImageCacheScope = null;
     await _mutateAuthStorage(() async {
-      await _storage.delete(key: 'auth_token');
-      await _storage.delete(key: 'user');
+      try {
+        await _storage.delete(key: 'auth_token');
+        await _storage.delete(key: 'user');
+      } finally {
+        await discardChatPhotos();
+      }
     });
   }
 
@@ -467,18 +503,23 @@ class ApiClient {
 class AuthInterceptor extends Interceptor {
   final FlutterSecureStorage _storage;
   final VoidCallback? _onSessionExpired;
+  final AsyncCallback? _discardChatPhotos;
 
   /// Guard flag — mencegah logout ganda dari request paralel yang sama-sama 401.
   static bool _isHandling401 = false;
 
-  AuthInterceptor(this._storage, this._onSessionExpired);
+  AuthInterceptor(
+    this._storage,
+    this._onSessionExpired, [
+    this._discardChatPhotos,
+  ]);
 
   @override
   void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    if (options.extra[_fixedFcmAuth] == true) {
+    if (options.extra[_fixedAuth] == true) {
       handler.next(options);
       return;
     }
@@ -514,7 +555,12 @@ class AuthInterceptor extends Interceptor {
             await _storage.delete(key: 'auth_token');
             await _storage.delete(key: 'user');
           } finally {
-            expireSession();
+            final cleanup = _discardChatPhotos?.call();
+            try {
+              expireSession();
+            } finally {
+              await cleanup;
+            }
           }
         });
       } catch (_) {
