@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
@@ -12,6 +11,7 @@ import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/app_surface.dart';
 import '../../utils/api_error.dart';
+import '../../utils/time_ago.dart';
 import '../../widgets/claim_actions.dart';
 import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
@@ -236,7 +236,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
               children: [
                 _InfoRow(
                   label: 'Tanggal pengajuan',
-                  value: DateFormat('dd MMMM yyyy, HH:mm').format(createdAt),
+                  value: formatDate(createdAt, withTime: true),
                 ),
                 if (claim.reason.isNotEmpty) ...[
                   const SizedBox(height: 16),
@@ -351,7 +351,7 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                         const SizedBox(height: 8),
                         Text(
                           'Diserahkan pada '
-                          '${DateFormat('dd MMM yyyy, HH:mm').format(claim.transferredAt!)}'
+                          '${formatDate(claim.transferredAt!, withTime: true)}'
                           '${claim.transferredBy?.name != null ? ' · Oleh: ${claim.transferredBy!.name}' : ''}',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
@@ -383,7 +383,10 @@ class _InfoRow extends StatelessWidget {
         Expanded(
           child: Text(label, style: Theme.of(context).textTheme.bodySmall),
         ),
-        Text(value, style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(value, style: Theme.of(context).textTheme.bodyMedium),
+        ),
       ],
     );
   }
