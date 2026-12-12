@@ -1098,31 +1098,37 @@ class _ChatScreenState extends State<ChatScreen>
       body: Column(
         children: [
           if (_claim != null)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 260),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(12),
-                child: ClaimActions(
-                  claim: _claim!,
-                  userId: _currentUserId,
-                  api: _apiClient,
-                  onReloaded: _applyClaim,
+            _HideWhileKeyboardOpen(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 260),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(12),
+                  child: ClaimActions(
+                    claim: _claim!,
+                    userId: _currentUserId,
+                    api: _apiClient,
+                    onReloaded: _applyClaim,
+                  ),
                 ),
               ),
             ),
           if (_claimError != null)
-            ListTile(
-              title: Text(_claimError!),
-              trailing: IconButton(
-                tooltip: 'Muat ulang claim',
-                onPressed: _loadClaim,
-                icon: const Icon(Icons.refresh),
+            _HideWhileKeyboardOpen(
+              child: ListTile(
+                title: Text(_claimError!),
+                trailing: IconButton(
+                  tooltip: 'Muat ulang claim',
+                  onPressed: _loadClaim,
+                  icon: const Icon(Icons.refresh),
+                ),
               ),
             ),
           if (_reportContext != null)
-            ChatReportReferenceCard(
-              reference: _reportContext!,
-              onTap: _openingReport ? null : _openReport,
+            _HideWhileKeyboardOpen(
+              child: ChatReportReferenceCard(
+                reference: _reportContext!,
+                onTap: _openingReport ? null : _openReport,
+              ),
             ),
           Expanded(
             child: _isLoading
@@ -1240,7 +1246,8 @@ class _ChatScreenState extends State<ChatScreen>
                               child: TextField(
                                 controller: _messageController,
                                 focusNode: _messageFocus,
-                                maxLines: null,
+                                minLines: 1,
+                                maxLines: 5,
                                 maxLength: _maxMessageLength,
                                 decoration: InputDecoration(
                                   hintText: _draftPhoto == null
@@ -1394,6 +1401,21 @@ class _ChatScreenState extends State<ChatScreen>
     _messageFocus.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+}
+
+class _HideWhileKeyboardOpen extends StatelessWidget {
+  const _HideWhileKeyboardOpen({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Visibility(
+      visible: MediaQuery.viewInsetsOf(context).bottom == 0,
+      maintainState: true,
+      child: child,
+    );
   }
 }
 

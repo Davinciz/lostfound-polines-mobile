@@ -119,6 +119,8 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
                           const SizedBox(height: 2),
                           Text(
                             reference.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
@@ -128,6 +130,8 @@ class _ChatReportReferenceCardState extends State<ChatReportReferenceCard> {
                             reference.location?.trim().isNotEmpty == true
                                 ? reference.location!
                                 : 'Lokasi tidak diketahui',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.of(context).textSecondary,

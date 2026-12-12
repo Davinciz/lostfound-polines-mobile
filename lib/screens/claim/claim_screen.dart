@@ -497,6 +497,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
       children: [
         DropdownButtonFormField<dynamic>(
           initialValue: _selectedReport,
+          isExpanded: true,
           decoration: InputDecoration(
             hintText:
                 'Pilih laporan ${widget.foundReport != null ? 'hilang' : 'temuan'}',
@@ -509,7 +510,11 @@ class _ClaimScreenState extends State<ClaimScreen> {
             final dateStr = DateFormat('dd MMM yyyy').format(date);
             return DropdownMenuItem<dynamic>(
               value: r,
-              child: Text('$title • $dateStr', overflow: TextOverflow.ellipsis),
+              child: Text(
+                '$title • $dateStr',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             );
           }).toList(),
           onChanged: (v) {

@@ -21,7 +21,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _waVisible;
-  bool _locationPermission = true;
   bool _isSavingWa = false;
 
   static const _themeLabels = {
@@ -125,7 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         titleSpacing: 0,
       ),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,25 +176,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 8),
                     _CardContainer(
                       children: [
-                        _SettingsTile(
+                        const _SettingsTile(
                           icon: Icons.near_me_outlined,
                           title: 'Izin Lokasi',
-                          subtitle: 'Bantu deteksi lokasi barang di area kampus Polines secara akurat',
-                          trailing: Transform.scale(
-                            scale: 0.85,
-                            child: Switch(
-                              value: _locationPermission,
-                              onChanged: (val) {
-                                setState(() {
-                                  _locationPermission = val;
-                                });
-                                AppSnackBar.info(
-                                  context,
-                                  'Izin lokasi diminta saat kamu memilih titik lokasi laporan.',
-                                );
-                              },
-                            ),
-                          ),
+                          subtitle: 'Kelola izin lokasi Lost&Found di pengaturan perangkat.',
                         ),
                         Divider(
                           height: 1,
