@@ -68,6 +68,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> checkAuth() async {
+    if (_isLoading || _isLoggingOut || _isReplacingSession) return;
     final revision = _authRevision;
     User? cachedUser;
     _isLoading = true;
@@ -77,15 +78,20 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final isAuth = await _apiClient.isAuthenticated();
+      if (revision != _authRevision) return;
       if (!isAuth) {
-        if (revision == _authRevision) _user = null;
+        _user = null;
         return;
       }
       cachedUser = await _apiClient.getCachedUser();
+      if (revision != _authRevision) return;
       final user = await _apiClient.me();
-      if (revision == _authRevision) {
-        _user = cachedUser ?? user;
-        if (cachedUser == null) await _apiClient.saveCachedUser(user);
+      if (revision != _authRevision) return;
+      _user = user;
+      try {
+        await saveUserForSession(user, revision);
+      } catch (_) {
+        // Keep the server profile if the offline cache cannot be written.
       }
     } on DioException catch (e) {
       if (revision == _authRevision) {
