@@ -219,6 +219,34 @@ Future<void> _pumpLost(WidgetTester tester, ApiClient api) => _pumpClaim(
 );
 
 void main() {
+  testWidgets('long own-report title fits in closed and open dropdown', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    final reportId = List.filled(25, 'Judul panjang').join(' ');
+    final ownReport = _lost(reportId, 'me');
+    final api = _FakeApiClient({
+      1: [ownReport],
+    }, 1);
+    await _pumpFound(tester, api);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    final dropdown = find.byType(DropdownButtonFormField<dynamic>);
+    await tester.ensureVisible(dropdown);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    final option = find.textContaining(ownReport.title).last;
+    expect(tester.widget<Text>(option).overflow, TextOverflow.ellipsis);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+
+    expect(tester.state<FormFieldState<dynamic>>(dropdown).value, ownReport);
+    expect(tester.takeException(), isNull);
+  });
+
   group('ClaimScreen form validators', () {
     String? reasonValidator(String? value) {
       final v = value?.trim() ?? '';
