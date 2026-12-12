@@ -20,7 +20,32 @@ class _GoogleSignIn extends GoogleSignInService {
   Future<String?> signIn() async => 'fixture-google-id';
 }
 
+class _BrokenGoogleSignIn extends GoogleSignInService {
+  _BrokenGoogleSignIn() : super('fixture');
+
+  @override
+  Future<String?> signIn() async => throw StateError('SDK detail');
+}
+
 void main() {
+  testWidgets('unexpected Google errors show a safe message', (tester) async {
+    final auth = AuthProvider(ApiClient());
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          Provider<GoogleSignInService>.value(value: _BrokenGoogleSignIn()),
+        ],
+        child: const MaterialApp(home: Scaffold(body: LoginScreen())),
+      ),
+    );
+    await tester.tap(find.text('Masuk dengan Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Terjadi kesalahan. Silakan coba lagi.'), findsOneWidget);
+    expect(find.textContaining('SDK detail'), findsNothing);
+  });
+
   const errors = <int?, String>{
     422: 'Gunakan akun Google @mhs.polines.ac.id, @dsn.polines.ac.id, atau @polines.ac.id',
     403: 'Akun diblokir: Akun dinonaktifkan',

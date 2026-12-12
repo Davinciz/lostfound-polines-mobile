@@ -6,7 +6,8 @@ import 'package:intl/intl.dart';
 /// main.dart. Untuk nilai >= 7 hari memakai tanggal ringkas (mis. "12 Okt 2026").
 String timeAgo(DateTime time, {DateTime? now}) {
   final ref = now ?? DateTime.now();
-  final diff = ref.difference(time);
+  final local = time.toLocal();
+  final diff = ref.difference(local);
 
   if (diff.isNegative) return 'Baru saja';
   if (diff.inSeconds < 60) return 'Baru saja';
@@ -16,9 +17,9 @@ String timeAgo(DateTime time, {DateTime? now}) {
   if (diff.inDays < 7) return '${diff.inDays} hari lalu';
 
   try {
-    return DateFormat('d MMM y', 'id_ID').format(time);
+    return DateFormat('d MMM y', 'id_ID').format(local);
   } catch (_) {
-    return DateFormat('d MMM y').format(time);
+    return DateFormat('d MMM y').format(local);
   }
 }
 

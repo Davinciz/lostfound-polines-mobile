@@ -11,6 +11,8 @@ import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/chat/chat_screen.dart';
 import 'package:campus_lostfound_mobile/services/chat_service.dart';
 import 'package:campus_lostfound_mobile/services/unread_badge_notifier.dart';
+import 'package:campus_lostfound_mobile/widgets/chat_report_reference.dart';
+import 'package:campus_lostfound_mobile/widgets/claim_actions.dart';
 import 'package:campus_lostfound_mobile/widgets/quick_reply_chips.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -197,6 +199,7 @@ class _Fixture {
     String other = 'claimant',
     bool canSend = true,
     bool withClaim = false,
+    ConversationReport? reportContext,
     bool acknowledgeSubscription = true,
   }) async {
     pusher.install(tester);
@@ -223,6 +226,7 @@ class _Fixture {
             conversationId: _conversation,
             otherUser: User(id: other, name: 'Lawan chat'),
             claimId: withClaim ? 'claim-1' : null,
+            reportContext: reportContext,
             canSend: canSend,
           ),
         ),
@@ -272,6 +276,76 @@ DioException _rejected(int status, {String? reason}) {
 }
 
 void main() {
+  testWidgets('chat keeps messages visible with a long draft and keyboard', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    final title = List.filled(20, 'Judul laporan').join(' ');
+    final location = List.filled(20, 'Lokasi barang').join(' ');
+    final api = _Api()
+      ..messageRequests.add(
+        Future.value([
+          ChatMessage.fromJson(
+            _message('visible', text: 'Pesan tetap terlihat'),
+          ),
+        ]),
+      );
+    await _Fixture(api, _PusherHarness()).open(
+      tester,
+      withClaim: true,
+      reportContext: ConversationReport(
+        id: 'report-1',
+        isLost: false,
+        title: title,
+        location: location,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ClaimActions), findsOneWidget);
+    expect(tester.widget<Text>(find.text(title)).maxLines, 2);
+    expect(tester.widget<Text>(find.text(location)).maxLines, 1);
+
+    final previousHook = debugOnRebuildDirtyWidget;
+    addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
+    var chatBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      previousHook?.call(element, builtOnce);
+      if (element.widget is ChatScreen) chatBuilds++;
+    };
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    final draft = List.filled(35, 'Draft chat yang panjang').join('\n');
+    await tester.enterText(_composer, draft);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ClaimActions), findsNothing);
+    expect(find.byType(ChatReportReferenceCard), findsNothing);
+    final messages = find.byType(ListView);
+    final message = find.text('Pesan tetap terlihat');
+    expect(tester.getSize(messages).height, greaterThan(60));
+    expect(
+      tester.getRect(messages).contains(tester.getCenter(message)),
+      isTrue,
+    );
+    expect(tester.getBottomLeft(_composer).dy, lessThanOrEqualTo(500));
+    expect(tester.widget<TextField>(_composer).controller!.text, draft);
+
+    chatBuilds = 0;
+    for (final inset in [290.0, 295.0, 300.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      await tester.pump();
+    }
+    expect(chatBuilds, 0);
+
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatReportReferenceCard), findsOneWidget);
+    expect(find.byType(ClaimActions), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('typing send requires subscription acknowledgment', (
     tester,
   ) async {

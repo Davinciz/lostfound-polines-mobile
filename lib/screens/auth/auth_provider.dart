@@ -24,6 +24,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void>? _logoutFuture;
   bool _isLoggingOut = false;
   bool _isReplacingSession = false;
+  bool _disposed = false;
   int _authRevision = 0;
   Future<void> _profileCacheWrite = Future<void>.value();
 
@@ -68,6 +69,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> checkAuth() async {
+    if (_isLoading || _isLoggingOut || _isReplacingSession) return;
     final revision = _authRevision;
     User? cachedUser;
     _isLoading = true;
@@ -77,15 +79,20 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final isAuth = await _apiClient.isAuthenticated();
+      if (revision != _authRevision) return;
       if (!isAuth) {
-        if (revision == _authRevision) _user = null;
+        _user = null;
         return;
       }
       cachedUser = await _apiClient.getCachedUser();
+      if (revision != _authRevision) return;
       final user = await _apiClient.me();
-      if (revision == _authRevision) {
-        _user = cachedUser ?? user;
-        if (cachedUser == null) await _apiClient.saveCachedUser(user);
+      if (revision != _authRevision) return;
+      _user = user;
+      try {
+        await saveUserForSession(user, revision);
+      } catch (_) {
+        // Keep the server profile if the offline cache cannot be written.
       }
     } on DioException catch (e) {
       if (revision == _authRevision) {
@@ -102,7 +109,7 @@ class AuthProvider extends ChangeNotifier {
         }
       }
     } catch (e) {
-      if (revision == _authRevision) _error = e.toString();
+      if (revision == _authRevision) _error = _getErrorMessage(e);
     } finally {
       if (revision == _authRevision) {
         _isLoading = false;
@@ -164,7 +171,6 @@ class AuthProvider extends ChangeNotifier {
       _invalidateSession();
       _user = null;
       _isLoading = false;
-      notifyListeners();
       cleanup = Future<void>.value();
     } else {
       cleanup = Future.wait<void>([
@@ -172,6 +178,7 @@ class AuthProvider extends ChangeNotifier {
           Future<void>.sync(lifecycle.endSession),
       ]);
     }
+    notifyListeners();
     unawaited(() async {
       try {
         try {
@@ -197,7 +204,7 @@ class AuthProvider extends ChangeNotifier {
           _user = null;
           _isLoading = false;
           _isLoggingOut = false;
-          notifyListeners();
+          if (!_disposed) notifyListeners();
         }
         _logoutFuture = null;
         completion.complete();
@@ -210,9 +217,11 @@ class AuthProvider extends ChangeNotifier {
     final previousUserId = _user?.id;
     if (_user?.id != user.id) {
       _authRevision++;
+      _isLoading = false;
     }
     if (previousUserId != null && previousUserId != user.id) {
       _invalidateSession();
+      unawaited(_apiClient.discardChatPhotos());
     }
     _isLoggingOut = false;
     _user = user;
@@ -229,11 +238,12 @@ class AuthProvider extends ChangeNotifier {
     unawaited(_logout(localOnly: true, storageCleared: storageCleared));
   }
 
-  String _getErrorMessage(dynamic e) {
-    if (e is Exception) {
-      return e.toString();
-    }
-    return 'Terjadi kesalahan. Silakan coba lagi.';
+  String _getErrorMessage(Object e) => apiErrorMessage(e);
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 

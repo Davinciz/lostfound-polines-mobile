@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
@@ -11,8 +13,11 @@ import 'package:campus_lostfound_mobile/services/notification_router.dart';
 import 'package:campus_lostfound_mobile/services/unread_badge_notifier.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+
+import 'support/fake_http_client_adapter.dart';
 
 class _Api extends ApiClient {
   final List<Object?> meOutcomes;
@@ -20,6 +25,7 @@ class _Api extends ApiClient {
   int meCalls = 0;
   bool tokenExists = true;
   bool logoutCalled = false;
+  User? savedUser;
 
   _Api({
     this.meOutcomes = const [],
@@ -44,7 +50,9 @@ class _Api extends ApiClient {
   }
 
   @override
-  Future<void> saveCachedUser(User user) async {}
+  Future<void> saveCachedUser(User user) async {
+    savedUser = user;
+  }
 
   @override
   Future<PaginatedResponse<LostReport>> getLostReports({
@@ -94,6 +102,8 @@ DioException _unauthorized() => DioException(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('offline startup retains cached login and token', () async {
     final api = _Api(meOutcomes: [_networkError()]);
     final auth = AuthProvider(api);
@@ -115,11 +125,89 @@ void main() {
     await auth.checkAuth();
 
     expect(auth.isAuthenticated, isTrue);
-    expect(auth.user?.id, 'cached-user');
+    expect(auth.user?.id, 'server-user');
+    expect(api.savedUser, same(auth.user));
     expect(auth.hasNetworkError, isFalse);
     expect(auth.isLoading, isFalse);
     expect(api.meCalls, 1);
     expect(api.logoutCalled, isFalse);
+  });
+
+  test(
+    'successful /users/me replaces stale fields in secure storage',
+    () async {
+      final api = ApiClient();
+      final auth = AuthProvider(api);
+      addTearDown(auth.dispose);
+      FlutterSecureStorage.setMockInitialValues({'auth_token': 'session-a'});
+      await api.saveCachedUser(User(id: 'a', name: 'Cached name'));
+      api.dio.httpClientAdapter = FakeHttpClientAdapter((request, handler) {
+        expect(request.path, '/users/me');
+        handler.resolve(
+          Response(
+            requestOptions: request,
+            data: {'id': 'a', 'name': 'Fresh name'},
+          ),
+        );
+      });
+
+      await auth.checkAuth();
+
+      expect(auth.user?.name, 'Fresh name');
+      expect((await api.getCachedUser())?.name, 'Fresh name');
+    },
+  );
+
+  test('a stale /users/me response cannot replace the new account', () async {
+    final api = ApiClient();
+    final auth = AuthProvider(api);
+    addTearDown(auth.dispose);
+    FlutterSecureStorage.setMockInitialValues({'auth_token': 'session-a'});
+    await api.saveCachedUser(User(id: 'a', name: 'Cached name'));
+    final started = Completer<void>();
+    final release = Completer<void>();
+    api.dio.httpClientAdapter = FakeHttpClientAdapter((request, handler) async {
+      switch (request.path) {
+        case '/users/me':
+          started.complete();
+          await release.future;
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              data: {'id': 'a', 'name': 'Late server name'},
+            ),
+          );
+        case '/auth/google':
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              data: {
+                'token': 'session-b',
+                'user': {'id': 'b'},
+              },
+            ),
+          );
+        default:
+          fail('Unexpected request ${request.path}');
+      }
+    });
+
+    final validation = auth.checkAuth();
+    await started.future;
+    await auth.googleLogin('google-fixture');
+    release.complete();
+    await validation;
+
+    expect(auth.user?.id, 'b');
+    expect((await api.getCachedUser())?.id, 'b');
+    expect(auth.isLoading, isFalse);
+  });
+
+  test('unexpected auth failure uses an Indonesian fallback', () async {
+    final auth = AuthProvider(_Api(meOutcomes: [StateError('internal data')]));
+    addTearDown(auth.dispose);
+    await auth.checkAuth();
+    expect(auth.error, 'Terjadi kesalahan. Silakan coba lagi.');
   });
 
   test('401 from session validation logs out and removes token', () async {

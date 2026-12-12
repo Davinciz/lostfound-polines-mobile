@@ -50,9 +50,9 @@ class SearchCriteria {
   bool matchesDate(DateTime date) {
     final range = dateRange;
     if (range == null) return true;
-    final d = DateTime(date.year, date.month, date.day);
-    final start = DateTime(range.start.year, range.start.month, range.start.day);
-    final end = DateTime(range.end.year, range.end.month, range.end.day);
+    final d = DateUtils.dateOnly(date.toLocal());
+    final start = DateUtils.dateOnly(range.start.toLocal());
+    final end = DateUtils.dateOnly(range.end.toLocal());
     return !d.isBefore(start) && !d.isAfter(end);
   }
 }

@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
@@ -9,6 +8,7 @@ import '../../models/conversation.dart';
 import '../../models/lost_report.dart';
 import '../../models/found_report.dart';
 import '../../utils/api_error.dart';
+import '../../utils/time_ago.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../../widgets/app_surface.dart';
@@ -497,6 +497,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
       children: [
         DropdownButtonFormField<dynamic>(
           initialValue: _selectedReport,
+          isExpanded: true,
           decoration: InputDecoration(
             hintText:
                 'Pilih laporan ${widget.foundReport != null ? 'hilang' : 'temuan'}',
@@ -506,10 +507,14 @@ class _ClaimScreenState extends State<ClaimScreen> {
             final date = r is LostReport
                 ? r.lostDate
                 : (r as FoundReport).foundDate;
-            final dateStr = DateFormat('dd MMM yyyy').format(date);
+            final dateStr = formatDate(date);
             return DropdownMenuItem<dynamic>(
               value: r,
-              child: Text('$title • $dateStr', overflow: TextOverflow.ellipsis),
+              child: Text(
+                '$title • $dateStr',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             );
           }).toList(),
           onChanged: (v) {
@@ -555,7 +560,7 @@ class _ClaimScreenState extends State<ClaimScreen> {
       leading: Icon(Icons.check_circle, color: AppColors.of(context).success),
       title: Text(title),
       subtitle: Text(
-        DateFormat('dd MMM yyyy').format(date),
+        formatDate(date),
         style: Theme.of(context).textTheme.bodySmall,
       ),
     );

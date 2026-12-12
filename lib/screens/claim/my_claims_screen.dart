@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../models/claim.dart';
 import '../../utils/api_error.dart';
+import '../../utils/time_ago.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/widgets.dart';
@@ -211,8 +211,7 @@ class _ClaimCardState extends State<_ClaimCard> {
     final photos = claim.targetsFound ? found?.photoUrls : lost?.photoUrls;
     final photo = photos?.isNotEmpty == true ? photos!.first : null;
     final title = (claim.targetsFound ? found?.title : lost?.title) ?? 'Barang';
-    final date = DateFormat('dd MMM yyyy')
-        .format(claim.createdAt ?? DateTime.now());
+    final date = formatDate(claim.createdAt ?? DateTime.now());
 
     return AnimatedScale(
       scale: _pressed && !disableAnimations ? 0.98 : 1,
