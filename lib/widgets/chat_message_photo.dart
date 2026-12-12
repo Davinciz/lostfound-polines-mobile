@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -28,12 +26,12 @@ class ChatMessagePhoto extends StatefulWidget {
 }
 
 class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
-  late Future<Uint8List?> _access;
+  late Future<Uint8List?> _photoBytes;
 
   @override
   void initState() {
     super.initState();
-    _access = _loadAccess();
+    _photoBytes = _loadPhoto();
   }
 
   @override
@@ -43,11 +41,11 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
         oldWidget.messageId != widget.messageId ||
         oldWidget.accountId != widget.accountId ||
         oldWidget.sessionRevision != widget.sessionRevision) {
-      _access = _loadAccess();
+      _photoBytes = _loadPhoto();
     }
   }
 
-  Future<Uint8List?> _loadAccess() async {
+  Future<Uint8List?> _loadPhoto() async {
     if (!_isActive(context.read<AuthProvider>())) return null;
     return context.read<ApiClient>().getChatPhoto(
       widget.messageId,
@@ -74,7 +72,7 @@ class _ChatMessagePhotoState extends State<ChatMessagePhoto> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: FutureBuilder<Uint8List?>(
-          future: _access,
+          future: _photoBytes,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const _PhotoPlaceholder(loading: true);

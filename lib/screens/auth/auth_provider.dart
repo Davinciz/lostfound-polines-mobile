@@ -24,6 +24,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void>? _logoutFuture;
   bool _isLoggingOut = false;
   bool _isReplacingSession = false;
+  bool _disposed = false;
   int _authRevision = 0;
   Future<void> _profileCacheWrite = Future<void>.value();
 
@@ -203,7 +204,7 @@ class AuthProvider extends ChangeNotifier {
           _user = null;
           _isLoading = false;
           _isLoggingOut = false;
-          notifyListeners();
+          if (!_disposed) notifyListeners();
         }
         _logoutFuture = null;
         completion.complete();
@@ -238,6 +239,12 @@ class AuthProvider extends ChangeNotifier {
   }
 
   String _getErrorMessage(Object e) => apiErrorMessage(e);
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }
 
 class AuthScoped extends InheritedWidget {

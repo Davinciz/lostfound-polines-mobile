@@ -1028,7 +1028,7 @@ class _ChatScreenState extends State<ChatScreen>
         _messageRowId(message): index,
     };
 
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: AppBar(
         actions: [
           if (_claim != null)
@@ -1313,6 +1313,7 @@ class _ChatScreenState extends State<ChatScreen>
         ],
       ),
     );
+    return _ChatKeyboardState(child: scaffold);
   }
 
   Widget _buildDraftPreview(Duration entranceDuration) {
@@ -1404,6 +1405,33 @@ class _ChatScreenState extends State<ChatScreen>
   }
 }
 
+class _ChatKeyboardState extends StatelessWidget {
+  const _ChatKeyboardState({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ChatKeyboardVisibility(
+      keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
+      child: child,
+    );
+  }
+}
+
+class _ChatKeyboardVisibility extends InheritedWidget {
+  const _ChatKeyboardVisibility({
+    required this.keyboardOpen,
+    required super.child,
+  });
+
+  final bool keyboardOpen;
+
+  @override
+  bool updateShouldNotify(_ChatKeyboardVisibility oldWidget) =>
+      oldWidget.keyboardOpen != keyboardOpen;
+}
+
 class _HideWhileKeyboardOpen extends StatelessWidget {
   const _HideWhileKeyboardOpen({required this.child});
 
@@ -1411,8 +1439,10 @@ class _HideWhileKeyboardOpen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final visibility = context
+        .dependOnInheritedWidgetOfExactType<_ChatKeyboardVisibility>()!;
     return Visibility(
-      visible: MediaQuery.viewInsetsOf(context).bottom == 0,
+      visible: !visibility.keyboardOpen,
       maintainState: true,
       child: child,
     );

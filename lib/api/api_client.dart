@@ -459,8 +459,12 @@ class ApiClient {
     }
 
     try {
-      // Check for the plugin before opening the legacy cache database.
-      await getTemporaryDirectory();
+      final temporary = await getTemporaryDirectory();
+      // Avoid creating the default cache for installations that never used it.
+      final cacheDirectory = Directory(
+        '${temporary.path}${Platform.pathSeparator}libCachedImageData',
+      );
+      if (!cacheDirectory.existsSync()) return;
       await CachedNetworkImageProvider.defaultCacheManager.emptyCache();
     } catch (_) {
       // Disk cleanup is best effort if the cache is unavailable.
