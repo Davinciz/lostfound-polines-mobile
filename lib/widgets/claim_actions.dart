@@ -162,6 +162,9 @@ class _ClaimActionsState extends State<ClaimActions> {
     final claimant = claim.isClaimant(widget.userId);
     final receiver = claim.isReceiver(widget.userId);
     if (!claimant && !receiver) return const SizedBox.shrink();
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
     final pending = claim.status == ClaimStatus.pending;
     final accepted = claim.status == ClaimStatus.accepted;
     final String hint;
@@ -190,23 +193,39 @@ class _ClaimActionsState extends State<ClaimActions> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.neutralSoft,
-            borderRadius: BorderRadius.circular(12),
+        AnimatedSize(
+          alignment: Alignment.topLeft,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.of(context).neutralSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: AnimatedSwitcher(
+              duration: duration,
+              layoutBuilder: (currentChild, _) => currentChild!,
+              child: Text(hint, key: ValueKey(hint)),
+            ),
           ),
-          child: Text(hint),
         ),
         if (pending && receiver) ...[
           const SizedBox(height: 8),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.success),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.of(context).success,
+              foregroundColor: Theme.of(context).colorScheme.onTertiary,
+            ),
             onPressed: _busy ? null : () => _confirm('accept'),
             child: Text(claim.targetsFound ? 'Cocok' : 'Ya, ini barang saya'),
           ),
           OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.of(context).danger,
+            ),
             onPressed: _busy ? null : () => _confirm('reject'),
             child: Text(
               claim.targetsFound ? 'Tidak cocok' : 'Bukan barang saya',
@@ -222,7 +241,9 @@ class _ClaimActionsState extends State<ClaimActions> {
         ],
         if (claimant && (pending || accepted))
           OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.of(context).danger,
+            ),
             onPressed: _busy ? null : () => _confirm('withdraw'),
             child: const Text('Batalkan Claim'),
           ),
@@ -264,7 +285,17 @@ class _ClaimTransferDialogState extends State<ClaimTransferDialog> {
           const Text('Upload foto bukti serah terima. Wajib 1 foto.'),
           if (_photo != null) ...[
             const SizedBox(height: 12),
-            Image.file(_photo!, height: 160, fit: BoxFit.contain),
+            TweenAnimationBuilder<double>(
+              key: ValueKey(_photo!.path),
+              tween: Tween(begin: 0.92, end: 1.0),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              builder: (_, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Image.file(_photo!, height: 160, fit: BoxFit.contain),
+            ),
           ],
           OutlinedButton.icon(
             onPressed: _picking ? null : _pick,

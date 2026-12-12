@@ -422,13 +422,15 @@ class _Api extends ApiClient {
   }
 
   @override
-  Future<AuthResponse> googleLogin(String idToken) async {
+  Future<AuthResponse> googleLogin(
+    String idToken, {
+    void Function(User)? beforeSavingSession,
+  }) async {
     loginCalls++;
+    final user = User(id: idToken);
+    beforeSavingSession?.call(user);
     snapshot = FcmAuth('dummy-auth-$idToken');
-    return AuthResponse(
-      user: User(id: idToken),
-      token: 'dummy-auth',
-    );
+    return AuthResponse(user: user, token: 'dummy-auth');
   }
 }
 

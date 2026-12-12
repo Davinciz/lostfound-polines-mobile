@@ -1,20 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:campus_lostfound_mobile/api/api_client.dart';
+import 'package:campus_lostfound_mobile/models/chat_message.dart';
+import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/models/found_report.dart';
 import 'package:campus_lostfound_mobile/models/lost_report.dart';
 import 'package:campus_lostfound_mobile/models/claim.dart';
+import 'package:campus_lostfound_mobile/models/user.dart';
+import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
+import 'package:campus_lostfound_mobile/screens/chat/chat_screen.dart';
+import 'package:campus_lostfound_mobile/screens/claim/claim_detail_screen.dart';
 import 'package:campus_lostfound_mobile/screens/claim/claim_screen.dart';
+import 'package:campus_lostfound_mobile/services/chat_service.dart';
 
 class _FakeApiClient extends ApiClient {
   final List<dynamic> calls = [];
   final Map<int, List<dynamic>> pages;
   final int lastPage;
   Claim? lastClaimSubmitted;
+  final List<Map<String, dynamic>> conversationCalls = [];
+  Conversation? conversation;
+  Object? conversationError;
+  final Future<void>? conversationReady;
+  int claimLookups = 0;
+  int messagesRequested = 0;
 
-  _FakeApiClient(this.pages, this.lastPage);
+  _FakeApiClient(
+    this.pages,
+    this.lastPage, {
+    this.conversationError,
+    this.conversationReady,
+  });
 
   @override
   Future<PaginatedResponse<LostReport>> getLostReports({
@@ -30,7 +50,7 @@ class _FakeApiClient extends ApiClient {
       'page': page,
       'perPage': perPage,
       'mine': mine,
-      'status': status
+      'status': status,
     });
     final data = pages[page]?.whereType<LostReport>().toList() ?? [];
     return PaginatedResponse<LostReport>(
@@ -55,7 +75,7 @@ class _FakeApiClient extends ApiClient {
       'page': page,
       'perPage': perPage,
       'mine': mine,
-      'status': status
+      'status': status,
     });
     final data = pages[page]?.whereType<FoundReport>().toList() ?? [];
     return PaginatedResponse<FoundReport>(
@@ -77,6 +97,62 @@ class _FakeApiClient extends ApiClient {
       status: ClaimStatus.pending,
     );
   }
+
+  @override
+  Future<Conversation> createConversation({
+    String? claimId,
+    String? otherUserId,
+    String? lostReportId,
+    String? foundReportId,
+    String? currentUserId,
+  }) async {
+    conversationCalls.add({
+      'claimId': claimId,
+      'otherUserId': otherUserId,
+      'lostReportId': lostReportId,
+      'foundReportId': foundReportId,
+      'currentUserId': currentUserId,
+    });
+    final error = conversationError;
+    if (error != null) throw error;
+    final ready = conversationReady;
+    if (ready != null) await ready;
+    return conversation ??
+        Conversation(
+          id: 'conv-1',
+          claimId: claimId,
+          otherUser: User(id: 'penemu', name: 'Penemu'),
+          unreadCount: 0,
+          createdAt: DateTime(2024, 1, 2),
+          updatedAt: DateTime(2024, 1, 2),
+        );
+  }
+
+  @override
+  Future<Claim> getClaim(String id) async {
+    claimLookups++;
+    return Claim(
+      id: id,
+      lostReportId: lastClaimSubmitted?.lostReportId,
+      foundReportId: lastClaimSubmitted?.foundReportId,
+      claimantId: 'me',
+      status: ClaimStatus.pending,
+      reason: lastClaimSubmitted?.reason ?? 'alasan pengajuan',
+    );
+  }
+
+  @override
+  Future<List<ChatMessage>> getMessages(
+    String conversationId, {
+    int limit = 50,
+    String? beforeId,
+  }) async {
+    messagesRequested++;
+    return const [];
+  }
+
+  @override
+  Future<void> markConversationRead(String conversationId) async {}
 }
 
 LostReport _lost(String id, String reporterId, {String status = 'pending'}) =>
@@ -95,8 +171,7 @@ LostReport _lost(String id, String reporterId, {String status = 'pending'}) =>
       updatedAt: DateTime(2024, 1, 2),
     );
 
-FoundReport _found(String id, String reporterId,
-        {String status = 'pending'}) =>
+FoundReport _found(String id, String reporterId, {String status = 'pending'}) =>
     FoundReport(
       id: id,
       reporterId: reporterId,
@@ -112,29 +187,66 @@ FoundReport _found(String id, String reporterId,
       updatedAt: DateTime(2024, 1, 2),
     );
 
-Future<void> _pumpFound(WidgetTester tester, ApiClient api) async {
+Future<void> _pumpClaim(WidgetTester tester, ApiClient api, Widget home) async {
   await tester.pumpWidget(
-    Provider<ApiClient>.value(
-      value: api,
-      child: MaterialApp(
-          home: ClaimScreen.forFoundReport(_found('fr-1', 'penemu'))),
+    MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: api),
+        Provider<ChatService>(
+          create: (_) => ChatService(api),
+          dispose: (_, service) => service.dispose(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(api)..updateUser(User(id: 'me')),
+        ),
+      ],
+      child: MaterialApp(home: home),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpLost(WidgetTester tester, ApiClient api) async {
-  await tester.pumpWidget(
-    Provider<ApiClient>.value(
-      value: api,
-      child:
-          MaterialApp(home: ClaimScreen.forLostReport(_lost('lr-1', 'pemilik'))),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
+Future<void> _pumpFound(WidgetTester tester, ApiClient api) => _pumpClaim(
+  tester,
+  api,
+  ClaimScreen.forFoundReport(_found('fr-1', 'penemu')),
+);
+
+Future<void> _pumpLost(WidgetTester tester, ApiClient api) => _pumpClaim(
+  tester,
+  api,
+  ClaimScreen.forLostReport(_lost('lr-1', 'pemilik')),
+);
 
 void main() {
+  testWidgets('long own-report title fits in closed and open dropdown', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    final reportId = List.filled(25, 'Judul panjang').join(' ');
+    final ownReport = _lost(reportId, 'me');
+    final api = _FakeApiClient({
+      1: [ownReport],
+    }, 1);
+    await _pumpFound(tester, api);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    final dropdown = find.byType(DropdownButtonFormField<dynamic>);
+    await tester.ensureVisible(dropdown);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    final option = find.textContaining(ownReport.title).last;
+    expect(tester.widget<Text>(option).overflow, TextOverflow.ellipsis);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+
+    expect(tester.state<FormFieldState<dynamic>>(dropdown).value, ownReport);
+    expect(tester.takeException(), isNull);
+  });
+
   group('ClaimScreen form validators', () {
     String? reasonValidator(String? value) {
       final v = value?.trim() ?? '';
@@ -155,21 +267,26 @@ void main() {
     });
 
     test('alasan >= 10 karakter diterima', () {
-      expect(reasonValidator(' Barang ini milik saya, ciri-cirinya cocok '),
-          isNull);
+      expect(
+        reasonValidator(' Barang ini milik saya, ciri-cirinya cocok '),
+        isNull,
+      );
     });
   });
 
   group('ClaimScreen target laporan temuan (switch OFF)', () {
-    testWidgets('tidak request daftar laporan, payload hanya found_report_id',
-        (tester) async {
+    testWidgets('tidak request daftar laporan, payload hanya found_report_id', (
+      tester,
+    ) async {
       final api = _FakeApiClient({}, 0);
       await _pumpFound(tester, api);
 
       expect(api.calls, isEmpty);
 
       await tester.enterText(
-          find.byType(TextFormField), 'Ini barang saya, ada goresan');
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
       await tester.tap(find.text('Kirim Pengajuan Claim'));
       await tester.pumpAndSettle();
 
@@ -201,7 +318,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.byType(TextFormField), 'Ini barang saya, ada goresan');
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
       await tester.tap(find.text('Kirim Pengajuan Claim'));
       await tester.pumpAndSettle();
 
@@ -220,17 +339,22 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.byType(TextFormField), 'Ini barang saya, ada goresan');
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
       await tester.tap(find.text('Kirim Pengajuan Claim'));
       await tester.pumpAndSettle();
 
       expect(api.lastClaimSubmitted, isNull);
-      expect(find.text('Wajib pilih laporan atau matikan tautan'),
-          findsOneWidget);
+      expect(
+        find.text('Wajib pilih laporan atau matikan tautan'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('daftar kosong -> pesan info, tombol kirim tetap aktif',
-        (tester) async {
+    testWidgets('daftar kosong -> pesan info, tombol kirim tetap aktif', (
+      tester,
+    ) async {
       final api = _FakeApiClient({1: const []}, 1);
       await _pumpFound(tester, api);
 
@@ -238,26 +362,31 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-          find.text('Kamu belum punya laporan hilang berstatus pending.'),
-          findsOneWidget);
+        find.text('Kamu belum punya laporan hilang berstatus pending.'),
+        findsOneWidget,
+      );
 
       // Tombol kirim aktif (switch bisa dimatikan)
       final button = tester.widget<ElevatedButton>(
-          find.widgetWithText(ElevatedButton, 'Kirim Pengajuan Claim'));
+        find.widgetWithText(ElevatedButton, 'Kirim Pengajuan Claim'),
+      );
       expect(button.onPressed, isNotNull);
     });
   });
 
   group('ClaimScreen target laporan hilang', () {
-    testWidgets('payload hanya lost_report_id, switch memuat laporan temuan',
-        (tester) async {
+    testWidgets('payload hanya lost_report_id, switch memuat laporan temuan', (
+      tester,
+    ) async {
       final api = _FakeApiClient({}, 0);
       await _pumpLost(tester, api);
 
       expect(api.calls, isEmpty);
 
       await tester.enterText(
-          find.byType(TextFormField), 'Saya menemukan barang ini');
+        find.byType(TextFormField),
+        'Saya menemukan barang ini',
+      );
       await tester.tap(find.text('Kirim Pengajuan Claim'));
       await tester.pumpAndSettle();
 
@@ -279,6 +408,116 @@ void main() {
       expect(api.calls.first['type'], 'found');
       expect(api.calls.first['mine'], isTrue);
       expect(api.calls.first['status'], 'pending');
+    });
+  });
+
+  group('ClaimScreen redirect setelah submit berhasil', () {
+    testWidgets('buka ChatScreen, lalu Back kembali ke ClaimDetailScreen', (
+      tester,
+    ) async {
+      final api = _FakeApiClient({}, 0);
+      await _pumpFound(tester, api);
+
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
+      await tester.tap(find.text('Kirim Pengajuan Claim'));
+      await tester.pumpAndSettle();
+
+      expect(api.conversationCalls, hasLength(1));
+      expect(api.conversationCalls.single['claimId'], 'claim-1');
+      expect(api.conversationCalls.single['currentUserId'], 'me');
+      expect(find.text('Claim berhasil diajukan!'), findsOneWidget);
+
+      // ChatScreen di atas ClaimDetailScreen, form ClaimScreen sudah keluar.
+      expect(find.byType(ChatScreen), findsOneWidget);
+      expect(
+        tester.widget<ChatScreen>(find.byType(ChatScreen)).conversationId,
+        'conv-1',
+      );
+      expect(
+        find.byType(ClaimDetailScreen, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.byType(ClaimScreen, skipOffstage: false), findsNothing);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChatScreen), findsNothing);
+      expect(find.byType(ClaimDetailScreen), findsOneWidget);
+      expect(find.byType(ClaimScreen, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('createConversation gagal tetap ke ClaimDetailScreen', (
+      tester,
+    ) async {
+      final api = _FakeApiClient(
+        {},
+        0,
+        conversationError: Exception('pusher down'),
+      );
+      await _pumpFound(tester, api);
+
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
+      await tester.tap(find.text('Kirim Pengajuan Claim'));
+      await tester.pumpAndSettle();
+
+      expect(api.conversationCalls, hasLength(1));
+      expect(api.conversationCalls.single['claimId'], 'claim-1');
+
+      // Claim sukses tetap diumumkan, tanpa pesan gagal.
+      expect(find.text('Claim berhasil diajukan!'), findsOneWidget);
+      expect(
+        find.text('Gagal mengajukan claim. Silakan coba lagi.'),
+        findsNothing,
+      );
+
+      expect(find.byType(ChatScreen), findsNothing);
+      expect(find.byType(ClaimDetailScreen), findsOneWidget);
+      expect(find.byType(ClaimScreen, skipOffstage: false), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('respons chat saat animasi Back tidak mengganti halaman asal', (
+      tester,
+    ) async {
+      final pending = Completer<void>();
+      final api = _FakeApiClient({}, 0, conversationReady: pending.future);
+      await _pumpClaim(
+        tester,
+        api,
+        const Scaffold(body: Text('Laporan temuan')),
+      );
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      final route = MaterialPageRoute<bool>(
+        builder: (_) => ClaimScreen.forFoundReport(_found('fr-1', 'penemu')),
+      );
+      unawaited(navigator.push(route));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Ini barang saya, ada goresan',
+      );
+      await tester.tap(find.text('Kirim Pengajuan Claim'));
+      await tester.pump();
+      expect(api.conversationCalls, hasLength(1));
+
+      final formContext = tester.element(find.byType(ClaimScreen));
+      navigator.pop();
+      expect(formContext.mounted, isTrue);
+      expect(route.isActive, isFalse);
+      pending.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Laporan temuan'), findsOneWidget);
+      expect(find.byType(ClaimDetailScreen, skipOffstage: false), findsNothing);
+      expect(find.byType(ChatScreen, skipOffstage: false), findsNothing);
     });
   });
 }

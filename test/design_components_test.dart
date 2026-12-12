@@ -138,7 +138,7 @@ void main() {
       expect(find.text('LST-261015-0001'), findsOneWidget);
     });
 
-    testWidgets('lokasi kosong -> placeholder jelas', (tester) async {
+    testWidgets('lokasi kosong hanya menampilkan tanggal', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -146,6 +146,7 @@ void main() {
               title: 'Kunci',
               isLost: false,
               status: FoundStatus.returned,
+              createdAt: DateTime(2026, 1, 9),
               onTap: () {},
             ),
           ),
@@ -153,7 +154,8 @@ void main() {
       );
 
       expect(find.text('Kunci'), findsOneWidget);
-      expect(find.text('Lokasi tidak diketahui'), findsOneWidget);
+      expect(find.text('Lokasi tidak diketahui'), findsNothing);
+      expect(find.text('09 Jan 2026'), findsOneWidget);
     });
   });
 }

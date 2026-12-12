@@ -119,6 +119,8 @@ class NotificationRouter {
                 otherUser: conversation.otherUser,
                 reportContext: conversation.reportContext,
                 claimId: conversation.claimId,
+                canSend: conversation.canSend,
+                readonlyReason: conversation.readonlyReason,
               );
       }
       if (generation != _navigationGeneration ||
@@ -167,55 +169,144 @@ class NotificationRouter {
     final overlay = navigatorKey.currentState?.overlay;
     if (overlay == null) return;
     dismissBanner();
-    _banner = OverlayEntry(
+    late final OverlayEntry entry;
+    bool dismissCurrentBanner() {
+      if (!identical(_banner, entry)) return false;
+      dismissBanner();
+      return true;
+    }
+
+    entry = OverlayEntry(
       builder: (context) => Positioned(
         top: 0,
-        left: 12,
-        right: 12,
+        left: 0,
+        right: 0,
         child: SafeArea(
-          child: Material(
-            color: AppColors.surface,
-            shadowColor: AppColors.scrim,
-            elevation: 8,
-            borderRadius: BorderRadius.circular(12),
-            clipBehavior: Clip.antiAlias,
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Dismissible(
+              key: ObjectKey(entry),
+              direction: DismissDirection.up,
+              movementDuration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              resizeDuration: null,
+              onDismissed: (_) => dismissCurrentBanner(),
+              child: _ForegroundBanner(
+                destination: target.destination,
+                title: title,
+                body: body,
+                onClose: dismissCurrentBanner,
+                onOpen: () {
+                  if (dismissCurrentBanner()) {
+                    unawaited(open(target, isCurrentSession: isCurrentSession));
+                  }
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(entry);
+    _banner = entry;
+    _bannerTimer = Timer(const Duration(seconds: 4), dismissCurrentBanner);
+  }
+
+  void dismissBanner() {
+    final entry = _banner;
+    _banner = null;
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
+    entry?.remove();
+    entry?.dispose();
+  }
+}
+
+class _ForegroundBanner extends StatelessWidget {
+  const _ForegroundBanner({
+    required this.destination,
+    required this.title,
+    required this.body,
+    required this.onClose,
+    required this.onOpen,
+  });
+
+  final NotificationDestination destination;
+  final String title;
+  final String body;
+  final VoidCallback onClose;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final isChat = destination == NotificationDestination.chat;
+    return Material(
+      color: colors.surface,
+      shadowColor: AppColors.scrim,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.border),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
             child: InkWell(
-              onTap: () {
-                dismissBanner();
-                unawaited(open(target, isCurrentSession: isCurrentSession));
-              },
+              onTap: onOpen,
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.notifications_outlined,
-                      color: AppColors.primary,
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: isChat
+                            ? colors.accentYellow.withValues(alpha: 0.22)
+                            : colors.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        isChat
+                            ? Icons.chat_bubble_outline_rounded
+                            : Icons.assignment_turned_in_outlined,
+                        size: 22,
+                        color: isChat ? colors.text : colors.textSecondary,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.text,
-                              fontWeight: FontWeight.w700,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.text,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          Text(
-                            body,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            Text(
+                              body,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.textSecondary,
+                                fontSize: 13,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -223,17 +314,19 @@ class NotificationRouter {
               ),
             ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: IconButton(
+              tooltip: 'Tutup notifikasi',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              visualDensity: VisualDensity.standard,
+              onPressed: onClose,
+              icon: const Icon(Icons.close_rounded),
+              color: colors.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
-    overlay.insert(_banner!);
-    _bannerTimer = Timer(const Duration(seconds: 4), dismissBanner);
-  }
-
-  void dismissBanner() {
-    _bannerTimer?.cancel();
-    _bannerTimer = null;
-    _banner?.remove();
-    _banner = null;
   }
 }

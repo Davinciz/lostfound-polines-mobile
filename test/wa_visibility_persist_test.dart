@@ -13,6 +13,7 @@ import 'package:campus_lostfound_mobile/models/user.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/profil/edit_profile_screen.dart';
 import 'package:campus_lostfound_mobile/screens/profil/settings_screen.dart';
+import 'package:campus_lostfound_mobile/services/theme_controller.dart';
 
 const _storageChannel = MethodChannel(
   'plugins.it_nomads.com/flutter_secure_storage',
@@ -211,6 +212,7 @@ Future<void> _seedUser(User user) async {
 Widget _host(Widget screen, ApiClient apiClient, AuthProvider auth) {
   return MultiProvider(
     providers: [
+      ChangeNotifierProvider(create: (_) => ThemeController()),
       Provider<ApiClient>.value(value: apiClient),
       ChangeNotifierProvider<AuthProvider>.value(value: auth),
     ],
@@ -246,12 +248,56 @@ void main() {
     _blockedUserWriteFinished = null;
     SharedPreferences.setMockInitialValues({});
     _mockSecureStorage();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => null,
+        );
   });
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_storageChannel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          null,
+        );
   });
+
+  for (final size in [const Size(360, 800), const Size(800, 360)]) {
+    testWidgets('Settings scrolls at double text size in $size', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final api = _apiClient();
+      final auth = AuthProvider(api)..updateUser(_user(waVisible: false));
+      addTearDown(auth.dispose);
+      await tester.pumpWidget(_host(const SettingsScreen(), api, auth));
+      await tester.pumpAndSettle();
+      final location = find.widgetWithText(ListTile, 'Izin Lokasi');
+      await tester.ensureVisible(location);
+      expect(tester.widget<ListTile>(location).onTap, isNull);
+      expect(
+        find.descendant(of: location, matching: find.byType(Switch)),
+        findsNothing,
+      );
+      expect(find.textContaining('pengaturan perangkat'), findsOneWidget);
+
+      final end = find.text('Versi Aplikasi');
+      await tester.dragUntilVisible(
+        end.hitTestable(),
+        find.byType(SingleChildScrollView),
+        const Offset(0, -150),
+      );
+      expect(end.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   group('wa_visible tersimpan setelah toggle', () {
     testWidgets('EditProfileScreen: nilai bertahan saat dibuka ulang', (
@@ -372,12 +418,25 @@ void main() {
       await tester.pumpWidget(_host(const EditProfileScreen(), api, auth));
       await tester.pump();
 
-      await tester.enterText(_whatsAppField(), '');
-      await tester.pump();
-      final waSwitch = tester.widget<SwitchListTile>(
-        find.byType(SwitchListTile),
-      );
-      expect(waSwitch.onChanged, isNull);
+      final toggle = find.byType(SwitchListTile);
+      expect(tester.widget<SwitchListTile>(toggle).onChanged, isNotNull);
+      await tester.showKeyboard(_whatsAppField());
+      await tester.pumpAndSettle();
+      var profileBuilds = 0;
+      final previousHook = debugOnRebuildDirtyWidget;
+      addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is EditProfileScreen) profileBuilds++;
+      };
+      for (final draft in ['', '081000000001', '  ']) {
+        await tester.enterText(_whatsAppField(), draft);
+        await tester.pump();
+        expect(
+          tester.widget<SwitchListTile>(toggle).onChanged != null,
+          draft.trim().isNotEmpty,
+        );
+      }
+      expect(profileBuilds, 0);
       await tester.tap(find.text('Simpan nomor WhatsApp'));
       await tester.pumpAndSettle();
 

@@ -82,7 +82,7 @@ class LostReport {
       description: json['description'] as String? ?? '',
       category: json['category'] as String? ?? 'lainnya',
       lostDate: json['lost_date'] != null
-          ? DateTime.parse(json['lost_date'] as String)
+          ? DateTime.parse(json['lost_date'] as String).toLocal()
           : DateTime.now(),
       latitude: parseDouble(json['latitude']) ?? 0.0,
       longitude: parseDouble(json['longitude']) ?? 0.0,
@@ -99,9 +99,9 @@ class LostReport {
           ? User.fromJson(json['reporter'] as Map<String, dynamic>)
           : null,
       createdAt:
-          json['created_at'] != null ? DateTime.parse(json['created_at'] as String) : DateTime.now(),
+          json['created_at'] != null ? DateTime.parse(json['created_at'] as String).toLocal() : DateTime.now(),
       updatedAt:
-          json['updated_at'] != null ? DateTime.parse(json['updated_at'] as String) : DateTime.now(),
+          json['updated_at'] != null ? DateTime.parse(json['updated_at'] as String).toLocal() : DateTime.now(),
     );
   }
 

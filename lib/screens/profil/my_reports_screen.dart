@@ -1,12 +1,18 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../../api/api_client.dart';
 import '../../models/found_report.dart';
 import '../../models/lost_report.dart';
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/report_filters.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/figcraft_components.dart';
+import '../../widgets/network_error_state.dart';
 import '../laporan/found_report_detail_screen.dart';
 import '../laporan/lost_report_detail_screen.dart';
 
@@ -36,29 +42,33 @@ class _MyReport {
     this.foundReport,
   });
 
+  String get photoHeroTag => isLost
+      ? 'report-photo-lost-${lostReport!.id}'
+      : 'report-photo-found-${foundReport!.id}';
+
   factory _MyReport.fromLost(LostReport r) => _MyReport(
-        isLost: true,
-        title: r.title,
-        code: r.code,
-        category: r.category,
-        locationName: r.locationName,
-        photoUrls: r.photoUrls,
-        createdAt: r.createdAt,
-        status: r.status.toJson(),
-        lostReport: r,
-      );
+    isLost: true,
+    title: r.title,
+    code: r.code,
+    category: r.category,
+    locationName: r.locationName,
+    photoUrls: r.photoUrls,
+    createdAt: r.createdAt,
+    status: r.status.toJson(),
+    lostReport: r,
+  );
 
   factory _MyReport.fromFound(FoundReport r) => _MyReport(
-        isLost: false,
-        title: r.title,
-        code: r.code,
-        category: r.category,
-        locationName: r.locationName,
-        photoUrls: r.photoUrls,
-        createdAt: r.createdAt,
-        status: r.status.toJson(),
-        foundReport: r,
-      );
+    isLost: false,
+    title: r.title,
+    code: r.code,
+    category: r.category,
+    locationName: r.locationName,
+    photoUrls: r.photoUrls,
+    createdAt: r.createdAt,
+    status: r.status.toJson(),
+    foundReport: r,
+  );
 }
 
 class MyReportsScreen extends StatefulWidget {
@@ -69,12 +79,12 @@ class MyReportsScreen extends StatefulWidget {
 }
 
 class _MyReportsScreenState extends State<MyReportsScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient = context.read<ApiClient>();
 
   List<_MyReport> _all = [];
   bool _isLoading = true;
   bool _isLoadingMore = false;
-  String? _error;
+  Object? _error;
   int _page = 1;
   int _lastPage = 1;
 
@@ -116,7 +126,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        if (_all.isEmpty) _error = e.toString();
+        if (_all.isEmpty) _error = e;
       });
       if (_all.isNotEmpty) {
         AppSnackBar.error(context, 'Gagal memuat ulang laporan');
@@ -163,16 +173,37 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return DefaultTabController(
       length: 3,
+      animationDuration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
       child: Scaffold(
+        backgroundColor: colors.bg,
         appBar: AppBar(
-          title: const Text('Laporan Saya'),
-          bottom: const TabBar(
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textSecondary,
-            indicatorColor: AppColors.primary,
-            tabs: [
+          backgroundColor: colors.bg,
+          foregroundColor: colors.text,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            'Laporan Saya',
+            style: textTheme.titleLarge?.copyWith(
+              color: colors.text,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          bottom: TabBar(
+            labelColor: colors.primary,
+            unselectedLabelColor: colors.textSecondary,
+            indicatorColor: colors.primary,
+            dividerColor: colors.border,
+            labelStyle: textTheme.labelLarge,
+            unselectedLabelStyle: textTheme.labelMedium,
+            tabs: const [
               Tab(text: 'Semua'),
               Tab(text: 'Aktif'),
               Tab(text: 'Selesai'),
@@ -185,60 +216,94 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   }
 
   Widget _buildBody() {
+    final colors = AppColors.of(context);
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
+      return Center(child: CircularProgressIndicator(color: colors.primary));
     }
 
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, size: 64, color: AppColors.danger),
-              const SizedBox(height: 16),
-              Text('Terjadi kesalahan',
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Text(_error!,
-                  style: Theme.of(context).textTheme.bodySmall,
-                  textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _load, child: const Text('Coba Lagi')),
-            ],
+      if (isNetworkError(_error!)) {
+        return NetworkErrorState(onRetry: _load);
+      }
+      final textTheme = Theme.of(context).textTheme;
+      return CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: AppTheme.surfaceDecoration(
+                    context,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.error_outline, size: 56, color: colors.danger),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Server bermasalah',
+                        style: textTheme.titleMedium?.copyWith(
+                          color: colors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        apiErrorMessage(_error!),
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton(
+                        style: _primaryButtonStyle(context),
+                        onPressed: _load,
+                        child: const Text('Coba Lagi'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       );
     }
 
     return TabBarView(
-      children: [
-        for (final tab in ReportsTab.values) _buildTab(tab),
-      ],
+      children: [for (final tab in ReportsTab.values) _buildTab(tab)],
     );
   }
 
   Widget _buildTab(ReportsTab tab) {
+    final colors = AppColors.of(context);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final items = _forTab(tab);
 
     if (items.isEmpty) {
       // RefreshIndicator butuh scrollable agar pull-to-refresh tetap aktif
       // di empty state.
       return RefreshIndicator(
+        color: colors.primary,
+        backgroundColor: colors.surface,
         onRefresh: () => _load(showFullSpinner: false),
-        child: ListView(
+        child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const SizedBox(height: 120),
-            EmptyState(
-              icon: Icons.inbox_outlined,
-              title: 'Belum ada laporan',
-              message: tab == ReportsTab.semua
-                  ? null
-                  : 'Belum ada laporan di tab ini.',
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.inbox_outlined,
+                title: 'Belum ada laporan',
+                message: tab == ReportsTab.semua
+                    ? null
+                    : 'Belum ada laporan di tab ini.',
+              ),
             ),
           ],
         ),
@@ -246,6 +311,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     }
 
     return RefreshIndicator(
+      color: colors.primary,
+      backgroundColor: colors.surface,
       onRefresh: () => _load(showFullSpinner: false),
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
@@ -255,25 +322,32 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           itemCount: items.length + (_isLoadingMore ? 1 : 0),
           itemBuilder: (context, index) {
             if (index == items.length) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
+              return Padding(
+                padding: const EdgeInsets.all(16),
                 child: Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
+                  child: CircularProgressIndicator(color: colors.primary),
                 ),
               );
             }
             final r = items[index];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: ReportCard(
-                title: r.title,
-                isLost: r.isLost,
-                status: r.status,
-                locationName: r.locationName,
-                createdAt: r.createdAt,
-                photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
-                code: r.code,
-                onTap: () => _openDetail(r),
+            return Reveal(
+              key: ValueKey(r.photoHeroTag),
+              delay: disableAnimations
+                  ? Duration.zero
+                  : Duration(milliseconds: index.clamp(0, 5) * 45),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: ReportCard(
+                  title: r.title,
+                  isLost: r.isLost,
+                  status: r.status,
+                  locationName: r.locationName,
+                  createdAt: r.createdAt,
+                  photoUrl: r.photoUrls.isNotEmpty ? r.photoUrls.first : null,
+                  code: r.code,
+                  heroTag: r.photoHeroTag,
+                  onTap: () => _openDetail(r),
+                ),
               ),
             );
           },
@@ -282,10 +356,20 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     );
   }
 
+  ButtonStyle _primaryButtonStyle(BuildContext context) {
+    final colors = AppColors.of(context);
+    return ElevatedButton.styleFrom(
+      backgroundColor: colors.primary,
+      foregroundColor: colors.onPrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+  }
+
   void _openDetail(_MyReport r) {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: RouteSettings(arguments: r.photoHeroTag),
         builder: (_) => r.isLost
             ? LostReportDetailScreen(report: r.lostReport!)
             : FoundReportDetailScreen(report: r.foundReport!),

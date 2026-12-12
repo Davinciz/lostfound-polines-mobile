@@ -7,6 +7,7 @@ import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/screens/claim/claim_detail_screen.dart';
 import 'package:campus_lostfound_mobile/screens/chat/chat_screen.dart';
 import 'package:campus_lostfound_mobile/services/chat_service.dart';
+import 'package:campus_lostfound_mobile/services/unread_badge_notifier.dart';
 import 'package:campus_lostfound_mobile/services/whatsapp_service.dart';
 import 'package:campus_lostfound_mobile/widgets/claim_actions.dart';
 import 'package:dio/dio.dart';
@@ -66,12 +67,18 @@ Future<void> pumpClaim(
   String user = 'receiver',
 }) async {
   final auth = AuthProvider(api)..updateUser(User(id: user, name: user));
+  final unreadBadge = UnreadBadgeNotifier(
+    loadConversations: () async => const [],
+    isSessionActive: () => auth.isAuthenticated && !auth.isLoggingOut,
+  );
+  addTearDown(unreadBadge.dispose);
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         Provider<ApiClient>.value(value: api),
         Provider<ChatService>.value(value: ChatService(api)),
         ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider<UnreadBadgeNotifier>.value(value: unreadBadge),
       ],
       child: MaterialApp(
         home: ClaimDetailScreen(claim: initial ?? indexClaim()),
@@ -101,21 +108,75 @@ void main() {
     expect(find.text('WhatsApp'), findsOneWidget);
   });
 
-  testWidgets('null response and non-accepted status hide WhatsApp', (
+  for (final (label, status, phone, visible) in [
+    ('pending with a number', ClaimStatus.pending, '6281000000001', true),
+    ('pending with null', ClaimStatus.pending, null, false),
+    ('pending with an empty number', ClaimStatus.pending, '', false),
+    ('pending with whitespace', ClaimStatus.pending, ' \t ', false),
+    ('accepted with a number', ClaimStatus.accepted, '6281000000001', true),
+    ('accepted with null', ClaimStatus.accepted, null, false),
+    ('returned with a number', ClaimStatus.returned, '6281000000001', false),
+    ('rejected with a number', ClaimStatus.rejected, '6281000000001', false),
+    ('withdrawn with a number', ClaimStatus.withdrawn, '6281000000001', false),
+  ]) {
+    testWidgets('WhatsApp visibility for $label', (tester) async {
+      final visibility = visible ? findsOneWidget : findsNothing;
+      final api = fakeApi((request, handler) {
+        handler.resolve(
+          Response(
+            requestOptions: request,
+            data: claimResponse(status: status.name, phone: phone),
+          ),
+        );
+      });
+      await pumpClaim(
+        tester,
+        api,
+        initial: Claim(
+          id: 'claim-wa',
+          status: status,
+          reason: 'Data awal',
+          counterpartWhatsapp: phone,
+        ),
+      );
+      expect(find.text('WhatsApp'), visibility);
+      await tester.pumpAndSettle();
+      expect(find.text('Dompet biru'), findsOneWidget);
+      expect(find.text('WhatsApp'), visibility);
+    });
+  }
+
+  testWidgets('pending claim shows WhatsApp while initial GET is held', (
     tester,
   ) async {
-    for (final response in [
-      claimResponse(phone: null),
-      claimResponse(status: 'pending', phone: null),
-    ]) {
-      final api = fakeApi((request, handler) {
-        handler.resolve(Response(requestOptions: request, data: response));
-      });
-      await pumpClaim(tester, api);
-      await tester.pumpAndSettle();
-      expect(find.text('WhatsApp'), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-    }
+    final refreshSeen = Completer<void>();
+    final releaseRefresh = Completer<void>();
+    final api = fakeApi((request, handler) async {
+      expect(request.method, 'GET');
+      expect(request.path, '/claims/claim-wa');
+      refreshSeen.complete();
+      await releaseRefresh.future;
+      handler.resolve(
+        Response(
+          requestOptions: request,
+          data: claimResponse(status: 'pending', phone: null),
+        ),
+      );
+    });
+
+    await pumpClaim(
+      tester,
+      api,
+      initial: Claim.fromJson(claimResponse(status: 'pending')),
+    );
+    expect(find.text('WhatsApp'), findsOneWidget);
+    await _pumpUntil(tester, () => refreshSeen.isCompleted);
+    expect(find.text('WhatsApp'), findsOneWidget);
+
+    releaseRefresh.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('WhatsApp'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('failed initial refresh hides number from a stale snapshot', (
@@ -127,7 +188,7 @@ void main() {
       ),
     );
     await pumpClaim(tester, api, initial: Claim.fromJson(claimResponse()));
-    expect(find.text('WhatsApp'), findsNothing);
+    expect(find.text('WhatsApp'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('Dompet biru'), findsOneWidget);
     expect(find.text('FND-261109-0001'), findsOneWidget);

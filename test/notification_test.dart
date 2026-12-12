@@ -10,6 +10,7 @@ import 'package:campus_lostfound_mobile/models/user.dart';
 import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:campus_lostfound_mobile/services/fcm_service.dart';
 import 'package:campus_lostfound_mobile/services/notification_router.dart';
+import 'package:campus_lostfound_mobile/services/unread_badge_notifier.dart';
 
 const _claimTypes = [
   'claim_new',
@@ -114,22 +115,35 @@ void main() {
     late _Messaging messaging;
     late _Router router;
     late FcmService service;
+    late UnreadBadgeNotifier unreadBadgeNotifier;
+    var unreadLoadCount = 0;
 
     setUp(() {
       api = _Api();
       auth = _Auth(api);
       messaging = _Messaging();
       router = _Router(api, auth);
+      unreadLoadCount = 0;
+      unreadBadgeNotifier = UnreadBadgeNotifier(
+        loadConversations: () async {
+          unreadLoadCount++;
+          return [];
+        },
+        isSessionActive: () =>
+            auth.isAuthenticated && !auth.isLoggingOut,
+      );
       service = FcmService(
         apiClient: api,
         auth: auth,
         router: router,
+        unreadBadgeNotifier: unreadBadgeNotifier,
         messaging: messaging,
       );
       auth.attachSessionLifecycle(service);
     });
     tearDown(() async {
       service.dispose();
+      unreadBadgeNotifier.dispose();
       await messaging.close();
       auth.dispose();
     });
@@ -276,6 +290,18 @@ void main() {
       messaging.opened.add(_chat('ignored-chat'));
       await _flush();
       expect(router.openedIds, isEmpty);
+    });
+
+    test('foreground chat notification refreshes the unread badge', () async {
+      service.initialize();
+      messaging.initial.complete(null);
+      auth.updateUser(User(id: 'user-1'));
+      service.authenticatedScreenReady();
+
+      messaging.foreground.add(_chat('chat-1'));
+      await _flush();
+
+      expect(unreadLoadCount, 1);
     });
   });
 }

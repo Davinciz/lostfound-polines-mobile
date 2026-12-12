@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -12,11 +13,23 @@ import 'screens/auth/auth_screen.dart';
 import 'services/chat_service.dart';
 import 'services/fcm_service.dart';
 import 'services/notification_router.dart';
+import 'services/theme_controller.dart';
+import 'services/unread_badge_notifier.dart';
 import 'utils/app_theme.dart';
 import 'screens/auth/intro_screen.dart';
+import 'screens/home/main_tab_screen.dart';
 
 /// Global navigator key — dipakai AuthInterceptor untuk navigasi tanpa context.
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+UnreadBadgeNotifier createUnreadBadgeNotifier(
+  ApiClient apiClient,
+  AuthProvider authProvider,
+) => UnreadBadgeNotifier(
+  loadConversations: () => apiClient.getConversations(archived: false),
+  isSessionActive: () =>
+      authProvider.isAuthenticated && !authProvider.isLoggingOut,
+);
 
 // Top-level function untuk background FCM handler
 @pragma('vm:entry-point')
@@ -32,7 +45,7 @@ void _handleSessionExpired() {
 
   // Reset AuthProvider state
   try {
-    context.read<AuthProvider>().forceLogout();
+    context.read<AuthProvider>().forceLogout(storageCleared: true);
   } catch (_) {}
 
   // Navigasi ke AuthScreen, hapus seluruh stack
@@ -64,24 +77,47 @@ void main() async {
   }
 
   final apiClient = ApiClient(onSessionExpired: _handleSessionExpired);
-  runApp(CampusLostFoundApp(apiClient: apiClient));
+  final themeMode = await ThemeController.loadMode();
+  runApp(CampusLostFoundApp(apiClient: apiClient, initialThemeMode: themeMode));
 }
 
 class CampusLostFoundApp extends StatelessWidget {
   final ApiClient apiClient;
+  final ThemeMode initialThemeMode;
 
-  const CampusLostFoundApp({super.key, required this.apiClient});
+  const CampusLostFoundApp({
+    super.key,
+    required this.apiClient,
+    this.initialThemeMode = ThemeMode.system,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(
+          create: (_) => ThemeController(initialThemeMode),
+        ),
         Provider<ApiClient>.value(value: apiClient),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(apiClient),
         ),
+        ChangeNotifierProvider<UnreadBadgeNotifier>(
+          create: (context) => createUnreadBadgeNotifier(
+            apiClient,
+            context.read<AuthProvider>(),
+          ),
+        ),
         Provider<ChatService>(
-          create: (_) => ChatService(apiClient),
+          create: (context) {
+            final auth = context.read<AuthProvider>();
+            final chat = ChatService(
+              apiClient,
+              isSessionActive: () => auth.isSessionActive(auth.sessionRevision),
+            );
+            auth.attachSessionLifecycle(chat);
+            return chat;
+          },
           dispose: (_, service) => service.dispose(),
         ),
         Provider<FcmService>(
@@ -91,6 +127,7 @@ class CampusLostFoundApp extends StatelessWidget {
             final fcmService = FcmService(
               apiClient: apiClient,
               auth: auth,
+              unreadBadgeNotifier: context.read<UnreadBadgeNotifier>(),
               router: NotificationRouter(
                 navigatorKey: navigatorKey,
                 apiClient: apiClient,
@@ -104,13 +141,22 @@ class CampusLostFoundApp extends StatelessWidget {
           dispose: (_, service) => service.dispose(),
         ),
       ],
-      child: MaterialApp(
-        title: 'Campus Lost & Found',
-        debugShowCheckedModeBanner: false,
-        navigatorKey: navigatorKey,
-        navigatorObservers: [notificationRouteObserver],
-        theme: AppTheme.lightTheme,
-        home: const IntroScreen(),
+      child: Consumer<ThemeController>(
+        builder: (context, theme, child) => MaterialApp(
+          title: 'Lost&Found',
+          debugShowCheckedModeBanner: false,
+          navigatorKey: navigatorKey,
+          navigatorObservers: [notificationRouteObserver, mainTabRouteObserver],
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: theme.mode,
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: Theme.of(context).appBarTheme.systemOverlayStyle!,
+            child: child!,
+          ),
+          home: child,
+        ),
+        child: const IntroScreen(),
       ),
     );
   }

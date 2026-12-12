@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:campus_lostfound_mobile/models/conversation.dart';
 import 'package:campus_lostfound_mobile/models/chat_message.dart';
+import 'package:campus_lostfound_mobile/models/message_read_event.dart';
 import 'package:campus_lostfound_mobile/services/message_store.dart';
 
 ChatMessage _msg(
@@ -65,8 +66,7 @@ void main() {
         'updated_at': '2026-10-18T08:00:00Z',
       };
 
-      final conversation =
-          Conversation.fromJson(json, currentUserId: 'me');
+      final conversation = Conversation.fromJson(json, currentUserId: 'me');
 
       expect(conversation.id, 'conv-1');
       expect(conversation.otherUser.id, 'them');
@@ -91,6 +91,28 @@ void main() {
       expect(conversation.lastMessage, isNull);
       expect(conversation.unreadCount, 0);
       expect(conversation.otherUser.name, 'Unknown');
+      expect(conversation.canSend, isTrue);
+      expect(conversation.readonlyReason, isNull);
+    });
+
+    test('parses read-only fields and tolerates older response shapes', () {
+      final closed = Conversation.fromJson({
+        'id': 'closed',
+        'can_send': false,
+        'readonly_reason': 'claim_closed',
+      });
+      final blocked = Conversation.fromJson({
+        'id': 'blocked',
+        'can_send': false,
+        'readonly_reason': 'user_blocked',
+      });
+
+      expect(closed.canSend, isFalse);
+      expect(closed.readonlyReason, 'claim_closed');
+      expect(blocked.canSend, isFalse);
+      expect(blocked.readonlyReason, 'user_blocked');
+      expect(Conversation.fromJson({'id': 'old'}).canSend, isTrue);
+      expect(Conversation.fromJson({'id': 'old'}).readonlyReason, isNull);
     });
   });
 
@@ -228,6 +250,144 @@ void main() {
       final now = DateTime.now();
       store.updateReadAt('m1', now);
       expect(store.sorted.single.readAt, isNotNull);
+    });
+
+    test('MessageRead event updates listed messages for another reader', () {
+      final store = MessageStore();
+      store.merge([_msg('m1'), _msg('m2'), _msg('m3')]);
+      final readAt = DateTime.parse('2026-11-23T08:30:00Z').toLocal();
+      final event = MessageReadEvent(
+        conversationId: 'conv-1',
+        readerId: 'user-2',
+        messageIds: ['m1', 'm3'],
+        readAt: readAt,
+      );
+
+      expect(store.applyReadEvent(event, currentUserId: 'user-1'), isTrue);
+      expect(store.sorted[0].readAt, readAt);
+      expect(store.sorted[1].readAt, isNull);
+      expect(store.sorted[2].readAt, readAt);
+    });
+
+    test('MessageRead event from current user is ignored', () {
+      final store = MessageStore();
+      store.merge([_msg('m1')]);
+      final event = MessageReadEvent(
+        conversationId: 'conv-1',
+        readerId: 'user-1',
+        messageIds: ['m1'],
+        readAt: DateTime.now(),
+      );
+
+      expect(store.applyReadEvent(event, currentUserId: 'user-1'), isFalse);
+      expect(store.sorted.single.readAt, isNull);
+    });
+
+    test(
+      'queued receipts apply only to own messages and survive older pages',
+      () {
+        final store = MessageStore();
+        final readAt = DateTime.parse('2026-11-23T08:30:00Z');
+        final mine = _msg('mine', senderId: 'user-1');
+        final peer = _msg('peer', senderId: 'user-2');
+        final receipt = MessageReadEvent(
+          conversationId: 'conv-1',
+          readerId: 'user-2',
+          messageIds: ['mine', 'peer'],
+          readAt: readAt,
+        );
+
+        store.applyReadEvent(receipt, currentUserId: 'user-1');
+        store.merge([mine, peer]);
+        store.addPage([mine, peer]);
+
+        final byId = {for (final message in store.sorted) message.id: message};
+        expect(byId['mine']?.readAt, readAt);
+        expect(byId['peer']?.readAt, isNull);
+      },
+    );
+
+    test('clear also removes receipts for messages that never arrived', () {
+      final store = MessageStore();
+      store.applyReadEvent(
+        MessageReadEvent(
+          conversationId: 'conv-1',
+          readerId: 'user-2',
+          messageIds: ['m1'],
+          readAt: DateTime.now(),
+        ),
+        currentUserId: 'user-1',
+      );
+
+      store.clear();
+      store.merge([_msg('m1', senderId: 'user-1')]);
+
+      expect(store.sorted.single.readAt, isNull);
+    });
+
+    test('parses MessageRead event payload', () {
+      final event = MessageReadEvent.parsePayload(
+        '{"conversation_id":"conv-1","reader_id":"user-2",'
+        '"message_ids":["m1","m2"],"read_at":"2026-11-23T08:30:00Z"}',
+      );
+
+      expect(event.conversationId, 'conv-1');
+      expect(event.readerId, 'user-2');
+      expect(event.messageIds, ['m1', 'm2']);
+      expect(event.readAt.isUtc, isFalse);
+    });
+
+    test('local messages sort above newer server messages', () {
+      final store = MessageStore();
+      store.merge([
+        _msg('server', createdAt: '2026-10-18T09:00:00Z'),
+        ChatMessage(
+          id: 'local-uuid',
+          conversationId: 'conv-1',
+          senderId: 'user-1',
+          message: 'pending',
+          createdAt: DateTime.parse('2026-10-18T08:00:00Z').toLocal(),
+          updatedAt: DateTime.parse('2026-10-18T08:00:00Z').toLocal(),
+          deliveryStatus: MessageDeliveryStatus.sending,
+        ),
+      ]);
+
+      expect(store.sortedDesc.first.id, 'local-uuid');
+    });
+
+    test('self MessageSent replaces the oldest identical pending local', () {
+      final store = MessageStore();
+      ChatMessage local(String id, String createdAt) => ChatMessage(
+        id: 'local-$id',
+        conversationId: 'conv-1',
+        senderId: 'user-1',
+        message: 'sama',
+        createdAt: DateTime.parse(createdAt).toLocal(),
+        updatedAt: DateTime.parse(createdAt).toLocal(),
+        deliveryStatus: MessageDeliveryStatus.sending,
+      );
+      store.merge([
+        _msg('server-1', text: 'sama', senderId: 'user-1'),
+        local('oldest', '2026-10-18T08:00:00Z'),
+        local('newer', '2026-10-18T08:01:00Z'),
+      ]);
+
+      expect(
+        store.mergeIncomingMessage(
+          _msg('server-1', text: 'sama', senderId: 'user-1'),
+          currentUserId: 'user-1',
+        ),
+        isTrue,
+      );
+
+      expect(store.contains('local-oldest'), isFalse);
+      expect(store.contains('local-newer'), isTrue);
+      expect(store.contains('server-1'), isTrue);
+      store.mergeIncomingMessage(
+        _msg('server-1', text: 'sama', senderId: 'user-1'),
+        currentUserId: 'user-1',
+      );
+      expect(store.length, 2);
     });
   });
 }

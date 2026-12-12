@@ -3,8 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/api_error.dart';
 import '../../utils/widgets.dart';
+import '../../widgets/app_surface.dart';
+import '../../widgets/figcraft_components.dart';
 import '../auth/auth_provider.dart';
 
 /// Edit Profil (Design.md §5.18).
@@ -121,89 +124,177 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  AppBar _appBar(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return AppBar(
+      backgroundColor: colors.bg,
+      foregroundColor: colors.text,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      title: Text(
+        'Edit Profil',
+        style: textTheme.titleLarge?.copyWith(
+          color: colors.text,
+          fontSize: 22,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  /// Tombol primary ber-radius 12 dp; Gelap kuning + teks hitam.
+  ButtonStyle _primaryButtonStyle(BuildContext context) {
+    final colors = AppColors.of(context);
+    return FilledButton.styleFrom(
+      backgroundColor: colors.primary,
+      foregroundColor: colors.onPrimary,
+      minimumSize: const Size(0, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     final user = context.watch<AuthProvider>().user;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final hasSavedWhatsApp = (user?.whatsapp ?? '').trim().isNotEmpty;
-    final hasDraftWhatsApp = _whatsappController.text.trim().isNotEmpty;
 
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Edit Profil')),
-        body: const Center(child: Text('Tidak ada data pengguna')),
+        backgroundColor: colors.bg,
+        appBar: _appBar(context),
+        body: Center(
+          child: Text(
+            'Tidak ada data pengguna',
+            style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
+          ),
+        ),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit Profil')),
+      backgroundColor: colors.bg,
+      appBar: _appBar(context),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
-          Center(child: InitialsAvatar(name: user.name, size: 88)),
+          Reveal(
+            child: Center(child: InitialsAvatar(name: user.name, size: 88)),
+          ),
           const SizedBox(height: 24),
-          // TODO(ui-gap): ubah foto profil menunggu endpoint update profil.
-          _ReadOnlyField(label: 'Nama Lengkap', value: user.name),
-          if ((user.nim ?? '').isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _ReadOnlyField(label: 'NIM', value: user.nim),
-          ],
-          const SizedBox(height: 12),
-          TextField(
-            controller: _whatsappController,
-            enabled: !_isSavingWa,
-            onChanged: (_) {
-              setState(() {});
-            },
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'No. WhatsApp',
-              hintText: 'Contoh: 08xxxxxxxxxx',
-              helperText:
-                  'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
+          Reveal(
+            delay: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 60),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: AppTheme.surfaceDecoration(
+                context,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // TODO(ui-gap): ubah foto profil menunggu endpoint update profil.
+                  _ReadOnlyField(label: 'Nama Lengkap', value: user.name),
+                  if ((user.nim ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _ReadOnlyField(label: 'NIM', value: user.nim),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _whatsappController,
+                    enabled: !_isSavingWa,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'No. WhatsApp',
+                      hintText: 'Contoh: 08xxxxxxxxxx',
+                      helperText: 'Isi 8–15 angka. Kosongkan jika ingin menghapus nomor.',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    style: _primaryButtonStyle(context),
+                    onPressed: _isSavingWa ? null : _saveWhatsApp,
+                    child: _isSavingWa
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              // Kontras di atas background disabled dua tema.
+                              color: colors.neutral,
+                            ),
+                          )
+                        : const Text('Simpan nomor WhatsApp'),
+                  ),
+                  const SizedBox(height: 12),
+                  _ReadOnlyField(label: 'Email', value: user.email),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Email terikat akun Google SSO dan tidak dapat diubah.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _isSavingWa ? null : _saveWhatsApp,
-            child: _isSavingWa
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Simpan nomor WhatsApp'),
-          ),
-          const SizedBox(height: 12),
-          _ReadOnlyField(label: 'Email', value: user.email),
-          const SizedBox(height: 8),
-          const Text(
-            'Email terikat akun Google SSO dan tidak dapat diubah.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 16),
-          Card(
-            child: SwitchListTile(
-              value: _waVisible,
-              onChanged: _isSavingWa || !hasSavedWhatsApp || !hasDraftWhatsApp
-                  ? null
-                  : _toggleWaVisibility,
-              title: const Text('Tampilkan nomor WhatsApp'),
-              subtitle: const Text(
-                'Nomor tampil ke lawan klaim setelah klaim diterima.',
+          Reveal(
+            delay: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
+            child: AppSurface(
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _whatsappController,
+                builder: (context, draft, _) => SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  value: _waVisible,
+                  onChanged:
+                      _isSavingWa ||
+                          !hasSavedWhatsApp ||
+                          draft.text.trim().isEmpty
+                      ? null
+                      : _toggleWaVisibility,
+                  title: Text(
+                    'Tampilkan nomor WhatsApp',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colors.text,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Nomor tampil ke lawan klaim setelah klaim diterima.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  secondary: _isSavingWa
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
+                ),
               ),
-              secondary: _isSavingWa
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : null,
             ),
           ),
-          const SizedBox(height: 8),
-          const Text(
+          const SizedBox(height: 12),
+          Text(
             'Nama, NIM, dan foto profil belum dapat diubah dari aplikasi.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
           ),
         ],
       ),
@@ -211,7 +302,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 }
 
-/// Field hanya-baca dengan gaya input disabled.
+/// Field hanya-baca dengan gaya input terkunci (bisa dibaca, tidak bisa diubah).
 class _ReadOnlyField extends StatelessWidget {
   final String label;
   final String? value;
@@ -220,11 +311,22 @@ class _ReadOnlyField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final labelStyle = textTheme.labelMedium?.copyWith(
+      color: colors.textSecondary,
+    );
     return TextFormField(
       initialValue: (value ?? '').trim().isEmpty ? '-' : value!,
       readOnly: true,
-      enabled: false,
-      decoration: InputDecoration(labelText: label),
+      style: textTheme.bodyMedium?.copyWith(color: colors.text),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: labelStyle,
+        floatingLabelStyle: labelStyle,
+        filled: true,
+        fillColor: colors.neutralSoft,
+      ),
     );
   }
 }

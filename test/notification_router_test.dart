@@ -15,6 +15,7 @@ import 'package:campus_lostfound_mobile/screens/chat/chat_screen.dart';
 import 'package:campus_lostfound_mobile/screens/claim/claim_detail_screen.dart';
 import 'package:campus_lostfound_mobile/services/chat_service.dart';
 import 'package:campus_lostfound_mobile/services/notification_router.dart';
+import 'package:campus_lostfound_mobile/utils/app_theme.dart';
 
 void main() {
   late _Api api;
@@ -33,7 +34,10 @@ void main() {
     auth.dispose();
   });
 
-  Future<void> mount(WidgetTester tester) async {
+  Future<void> mount(
+    WidgetTester tester, {
+    ThemeMode themeMode = ThemeMode.light,
+  }) async {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -47,9 +51,27 @@ void main() {
         child: MaterialApp(
           navigatorKey: key,
           navigatorObservers: [notificationRouteObserver],
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
           home: const Scaffold(body: Text('Beranda test')),
         ),
       ),
+    );
+  }
+
+  const claimTarget = NotificationTarget(
+    NotificationDestination.claim,
+    'claim-1',
+  );
+  const chatTarget = NotificationTarget(NotificationDestination.chat, 'chat-1');
+
+  void showBanner(String title, {NotificationTarget target = claimTarget}) {
+    router.showForeground(
+      target: target,
+      title: title,
+      body: 'Isi banner',
+      isCurrentSession: () => true,
     );
   }
 
@@ -229,20 +251,163 @@ void main() {
 
   testWidgets('tapping banner opens target and removes banner', (tester) async {
     await mount(tester);
-    router.showForeground(
-      target: const NotificationTarget(
-        NotificationDestination.claim,
-        'claim-1',
-      ),
-      title: 'Buka claim',
-      body: 'Isi banner',
-      isCurrentSession: () => true,
-    );
+    api.pending = Completer<Claim>();
+    showBanner('Buka claim');
     await tester.pump();
     await tester.tap(find.text('Buka claim'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Buka claim'), findsNothing);
+    expect(api.requestedClaim, 'claim-1');
+    expect(find.byType(ClaimDetailScreen), findsNothing);
+
+    api.pending!.complete(
+      Claim(id: 'claim-1', status: ClaimStatus.pending, reason: 'Test'),
+    );
+    await tester.pumpAndSettle();
     expect(find.byType(ClaimDetailScreen), findsOneWidget);
+  });
+
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('${mode.name} banner uses theme and category styles', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.padding = const FakeViewPadding(top: 24);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetPadding);
+      await mount(tester, themeMode: mode);
+
+      final material = find.descendant(
+        of: find.byType(Dismissible),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Material && widget.shape is RoundedRectangleBorder,
+        ),
+      );
+      Color? iconTint(IconData icon) {
+        final tile = find.ancestor(
+          of: find.byIcon(icon),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container && widget.decoration is BoxDecoration,
+          ),
+        );
+        expect(tester.getSize(tile), const Size(40, 40));
+        return (tester.widget<Container>(tile).decoration as BoxDecoration)
+            .color;
+      }
+
+      showBanner('Pesan baru', target: chatTarget);
+      await tester.pump();
+      final chatTint = iconTint(Icons.chat_bubble_outline_rounded);
+      final banner = tester.widget<Material>(material);
+      final shape = banner.shape! as RoundedRectangleBorder;
+      final dark = mode == ThemeMode.dark;
+      expect(banner.color, Color(dark ? 0xFF1A1A1E : 0xFFFFFFFF));
+      expect(shape.side.color, Color(dark ? 0xFF34343B : 0xFFE2E8F0));
+      expect(shape.side.width, 1);
+      expect(shape.borderRadius, BorderRadius.circular(14));
+      final rect = tester.getRect(material);
+      expect(rect.top, 32);
+      expect(rect.left, 16);
+      expect(tester.getSize(find.byType(Overlay).first).width - rect.right, 16);
+      final title = tester.widget<Text>(find.text('Pesan baru'));
+      final body = tester.widget<Text>(find.text('Isi banner'));
+      expect(title.style!.fontSize, 14);
+      expect(title.style!.fontWeight, FontWeight.w700);
+      expect(body.style!.fontSize, 13);
+      expect(body.maxLines, 2);
+
+      showBanner('Klaim baru');
+      await tester.pump();
+      expect(iconTint(Icons.assignment_turned_in_outlined), isNot(chatTint));
+      router.dismissBanner();
+      await tester.pump();
+    });
+  }
+
+  testWidgets('close button has a 48 dp target and does not open a claim', (
+    tester,
+  ) async {
+    await mount(tester);
+    showBanner('Tutup klaim');
+    await tester.pump();
+    final close = find.byTooltip('Tutup notifikasi');
+    expect(tester.getSize(close).width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.text('Tutup klaim'), findsNothing);
+    expect(api.requestedClaim, isNull);
+  });
+
+  testWidgets('swipe up dismisses without opening a claim', (tester) async {
+    await mount(tester);
+    showBanner('Geser klaim');
+    await tester.pump();
+    await tester.fling(find.text('Geser klaim'), const Offset(0, -100), 800);
+    await tester.pumpAndSettle();
+    expect(find.text('Geser klaim'), findsNothing);
+    expect(api.requestedClaim, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tapping chat banner opens the requested conversation', (
+    tester,
+  ) async {
+    api.conversations = [
+      Conversation(
+        id: 'chat-1',
+        otherUser: User(id: 'them'),
+        unreadCount: 0,
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      ),
+    ];
+    await mount(tester);
+    showBanner('Buka chat', target: chatTarget);
+    await tester.pump();
+    await tester.tap(find.text('Buka chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Buka chat'), findsNothing);
+    expect(
+      tester.widget<ChatScreen>(find.byType(ChatScreen)).conversationId,
+      'chat-1',
+    );
+    key.currentState!.pop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('old banner callbacks and timer leave replacement intact', (
+    tester,
+  ) async {
+    await mount(tester);
+    showBanner('Banner lama');
+    await tester.pump();
+    final oldSwipe = tester
+        .widget<Dismissible>(find.byType(Dismissible))
+        .onDismissed!;
+    final oldClose = tester
+        .widget<IconButton>(find.byType(IconButton))
+        .onPressed!;
+    await tester.pump(const Duration(seconds: 3));
+
+    showBanner('Banner sebelum frame');
+    showBanner('Banner baru');
+    oldSwipe(DismissDirection.up);
+    oldClose();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Banner lama'), findsNothing);
+    expect(find.text('Banner sebelum frame'), findsNothing);
+    expect(find.text('Banner baru'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byType(Dismissible), findsNothing);
+    router.dismissBanner();
+    expect(tester.takeException(), isNull);
   });
 }
 
@@ -275,7 +440,13 @@ class _Api extends ApiClient {
 class _Chat extends ChatService {
   _Chat(super.apiClient);
   @override
-  Future<void> subscribe(String conversationId) async {}
+  Future<void> subscribe(
+    String conversationId, {
+    required Object owner,
+  }) async {}
   @override
-  Future<void> unsubscribe(String conversationId) async {}
+  Future<void> unsubscribe(
+    String conversationId, {
+    required Object owner,
+  }) async {}
 }

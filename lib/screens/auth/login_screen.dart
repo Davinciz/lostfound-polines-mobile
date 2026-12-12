@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../utils/api_error.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/widgets.dart';
 import '../auth/auth_provider.dart';
@@ -18,23 +19,27 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
-  late final GoogleSignInService _googleSignInService;
-
-  @override
-  void initState() {
-    super.initState();
-    const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
-    _googleSignInService = GoogleSignInService(serverClientId);
-  }
+  bool _pressed = false;
 
   Future<void> _signInWithGoogle() async {
-    setState(() => _isLoading = true);
+    if (_isLoading) return;
+    setState(() {
+      _isLoading = true;
+      _pressed = false;
+    });
     final authProvider = context.read<AuthProvider>();
 
     try {
-      final idToken = await _googleSignInService.signIn();
+      const serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+      final googleSignIn =
+          context.read<GoogleSignInService?>() ??
+          GoogleSignInService(serverClientId);
+      final idToken = await googleSignIn.signIn();
+      if (!mounted) return;
       if (idToken == null) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+        });
         return;
       }
 
@@ -46,7 +51,9 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } on DioException catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLoading = false;
+      });
 
       final statusCode = e.response?.statusCode;
       final data = e.response?.data;
@@ -71,44 +78,73 @@ class _LoginScreenState extends State<LoginScreen> {
       } else if (e.type == DioExceptionType.connectionError) {
         AppSnackBar.error(context, 'Tidak dapat terhubung ke server.');
       } else {
-        AppSnackBar.error(context, authProvider.error ?? 'Login gagal');
+        AppSnackBar.error(context, apiErrorMessage(e));
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
-      AppSnackBar.error(context, 'Login gagal: ${e.toString()}');
+      setState(() {
+        _isLoading = false;
+      });
+      AppSnackBar.error(context, apiErrorMessage(e));
     }
+  }
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() {
+      _pressed = value;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final switchDuration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ElevatedButton.icon(
-          onPressed: _isLoading ? null : _signInWithGoogle,
-          icon: _isLoading
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.onPrimary,
-                  ),
-                )
-              : SvgPicture.asset(
-                  'assets/images/logo/google-g.svg',
-                  width: 20,
-                  height: 20,
-                  semanticsLabel: 'Google',
+        Listener(
+          onPointerDown: _isLoading ? null : (_) => _setPressed(true),
+          onPointerUp: (_) => _setPressed(false),
+          onPointerCancel: (_) => _setPressed(false),
+          child: AnimatedScale(
+            scale: !disableAnimations && !_isLoading && _pressed ? 0.98 : 1,
+            duration: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
+            curve: Curves.easeOutCubic,
+            child: ElevatedButton.icon(
+              onPressed: _isLoading ? null : _signInWithGoogle,
+              icon: AnimatedSwitcher(
+                duration: switchDuration,
+                child: _isLoading
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.of(context).neutral,
+                        ),
+                      )
+                    : SvgPicture.asset(
+                        'assets/images/logo/google-g.svg',
+                        width: 20,
+                        height: 20,
+                        semanticsLabel: 'Google',
+                      ),
+              ),
+              label: AnimatedSwitcher(
+                duration: switchDuration,
+                child: Text(
+                  _isLoading ? 'Memproses...' : 'Masuk dengan Google',
+                  key: ValueKey(_isLoading),
                 ),
-          label: Text(_isLoading ? 'Memproses...' : 'Masuk dengan Google'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: AppColors.onPrimary,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
+              ),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
             ),
           ),
         ),

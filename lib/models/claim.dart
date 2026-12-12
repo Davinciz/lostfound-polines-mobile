@@ -96,7 +96,7 @@ class Claim {
           ? ClaimStatus.fromJson(json['status'] as String)
           : ClaimStatus.pending,
       reason: json['reason'] as String? ?? '',
-      acceptedAt: DateTime.tryParse(json['accepted_at']?.toString() ?? ''),
+      acceptedAt: DateTime.tryParse(json['accepted_at']?.toString() ?? '')?.toLocal(),
       closedReason: json['closed_reason'] is String
           ? json['closed_reason']
           : null,
@@ -110,7 +110,7 @@ class Claim {
       adminNote: json['admin_note'] as String?,
       proofOfTransferPhotoUrl: json['proof_of_transfer_photo_url'] as String?,
       transferredAt: json['transferred_at'] != null
-          ? DateTime.parse(json['transferred_at'] as String)
+          ? DateTime.parse(json['transferred_at'] as String).toLocal()
           : null,
       transferredBy: json['transferred_by'] is Map
           ? User.fromJson(json['transferred_by'] as Map<String, dynamic>)
@@ -125,10 +125,10 @@ class Claim {
           ? User.fromJson(json['claimant'] as Map<String, dynamic>)
           : null,
       createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String)
+          ? DateTime.parse(json['created_at'] as String).toLocal()
           : DateTime.now(),
       updatedAt: json['updated_at'] != null
-          ? DateTime.parse(json['updated_at'] as String)
+          ? DateTime.parse(json['updated_at'] as String).toLocal()
           : DateTime.now(),
     );
   }

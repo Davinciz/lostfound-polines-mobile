@@ -1,6 +1,8 @@
 import 'package:google_sign_in/google_sign_in.dart';
 
 class GoogleSignInService {
+  static Future<void>? _initFuture;
+
   final String serverClientId;
 
   GoogleSignInService(this.serverClientId) {
@@ -12,18 +14,27 @@ class GoogleSignInService {
     }
   }
 
+  Future<void> _initialize() =>
+      _initFuture ??= GoogleSignIn.instance.initialize(
+        serverClientId: serverClientId,
+      );
+
   Future<String?> signIn() async {
     try {
-      await GoogleSignIn.instance.initialize(serverClientId: serverClientId);
+      await _initialize();
       final account = await GoogleSignIn.instance.authenticate();
-      final auth = account.authentication;
-      return auth.idToken;
-    } catch (e) {
+      return account.authentication.idToken;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          e.code == GoogleSignInExceptionCode.interrupted) {
+        return null;
+      }
       rethrow;
     }
   }
 
   Future<void> signOut() async {
+    await _initialize();
     await GoogleSignIn.instance.signOut();
   }
 }

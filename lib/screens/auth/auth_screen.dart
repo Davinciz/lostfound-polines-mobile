@@ -13,6 +13,8 @@ class AuthScreen extends StatelessWidget {
     body: LayoutBuilder(
       builder: (context, constraints) {
         final topInset = MediaQuery.paddingOf(context).top;
+        final palette = AppColors.of(context);
+        final dark = Theme.of(context).brightness == Brightness.dark;
         return SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -20,9 +22,9 @@ class AuthScreen extends StatelessWidget {
               Container(
                 constraints: BoxConstraints(minHeight: 440 + topInset),
                 padding: EdgeInsets.fromLTRB(32, 227 + topInset, 32, 48),
-                decoration: const BoxDecoration(
-                  color: AppColors.accentYellow,
-                  borderRadius: BorderRadius.vertical(
+                decoration: BoxDecoration(
+                  color: dark ? palette.bg : palette.surface,
+                  borderRadius: const BorderRadius.vertical(
                     bottom: Radius.circular(44),
                   ),
                 ),
@@ -32,9 +34,13 @@ class AuthScreen extends StatelessWidget {
                     children: [
                       const AppLogo(width: 326),
                       const SizedBox(height: 15),
-                      const Text(
+                      Text(
                         'Barang hilang di kampus, kembali ke pemiliknya.',
-                        style: TextStyle(fontSize: 14, height: 1.6),
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.6,
+                          color: palette.text,
+                        ),
                       ),
                     ],
                   ),
@@ -47,20 +53,29 @@ class AuthScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Masuk',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Gunakan akun Google Polines (mhs, dsn, atau polines.ac.id).',
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.6,
-                          color: AppColors.textSecondary,
+                      Reveal(
+                        delay: const Duration(milliseconds: 80),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Masuk',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Gunakan akun Google Polines (mhs, dsn, atau polines.ac.id).',
+                              style: TextStyle(
+                                fontSize: 14,
+                                height: 1.6,
+                                color: AppColors.of(context).textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       SizedBox(
@@ -68,7 +83,10 @@ class AuthScreen extends StatelessWidget {
                             .clamp(32, 180)
                             .toDouble(),
                       ),
-                      const LoginScreen(),
+                      const Reveal(
+                        delay: Duration(milliseconds: 140),
+                        child: LoginScreen(),
+                      ),
                     ],
                   ),
                 ),
