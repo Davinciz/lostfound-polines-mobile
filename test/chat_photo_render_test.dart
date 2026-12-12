@@ -102,10 +102,16 @@ void main() {
             expect(painted(), isTrue);
             expect(observedPaths, ['/api/messages/photo-id/image']);
             expect(hadBearer, [true]);
-            final image = tester.widget<CachedNetworkImage>(
-              find.byType(CachedNetworkImage),
+            final cache = CachedNetworkImageProvider.defaultCacheManager;
+            final oldFile = await cache.putFile(
+              photoUrl,
+              jpeg,
+              key: 'legacy-photo',
             );
-            expect(image.cacheKey, endsWith(':photo-id'));
+            expect(await oldFile.exists(), isTrue);
+            final image = tester.widget<Image>(find.byType(Image)).image;
+            expect(image, isA<MemoryImage>());
+            expect(imageCache.statusForKey(image).live, isTrue);
 
             await tester.tap(find.bySemanticsLabel('Buka foto'));
             await tester.pumpAndSettle();
@@ -116,12 +122,21 @@ void main() {
             auth.updateUser(User(id: 'second-account'));
             await tester.pumpAndSettle();
             expect(find.byType(InteractiveViewer), findsNothing);
-            expect(find.byType(CachedNetworkImage), findsNothing);
+            expect(find.byType(Image), findsNothing);
+            expect(imageCache.statusForKey(image).untracked, isTrue);
+            final cacheDeadline = DateTime.now().add(
+              const Duration(seconds: 5),
+            );
+            while (await oldFile.exists() &&
+                DateTime.now().isBefore(cacheDeadline)) {
+              await Future<void>.delayed(const Duration(milliseconds: 10));
+            }
+            expect(await oldFile.exists(), isFalse);
             await tester.tap(find.byTooltip('Tutup foto'));
             await tester.pumpAndSettle();
-            expect(find.byType(CachedNetworkImage), findsNothing);
+            expect(find.byType(Image), findsNothing);
+            expect(observedPaths, ['/api/messages/photo-id/image']);
             await tester.pumpWidget(const SizedBox.shrink());
-            await CachedNetworkImageProvider.defaultCacheManager.emptyCache();
           } finally {
             await server.close(force: true);
           }

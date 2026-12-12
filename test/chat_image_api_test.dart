@@ -1,13 +1,28 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:campus_lostfound_mobile/api/api_client.dart';
 import 'package:campus_lostfound_mobile/models/chat_message.dart';
 import 'package:campus_lostfound_mobile/models/conversation.dart';
+import 'package:campus_lostfound_mobile/models/user.dart';
+import 'package:campus_lostfound_mobile/screens/auth/auth_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_http_client_adapter.dart';
+
+class _CacheTrackingApi extends ApiClient {
+  _CacheTrackingApi({super.onSessionExpired});
+
+  int purges = 0;
+
+  @override
+  Future<void> discardChatPhotos() async {
+    purges++;
+    await super.discardChatPhotos();
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -93,39 +108,111 @@ void main() {
     },
   );
 
-  test('private photo authorization validates the endpoint and isolates cache keys', () async {
-    FlutterSecureStorage.setMockInitialValues({'auth_token': 'first-account'});
-    final api = ApiClient();
-    api.dio.options.baseUrl = 'https://chat.example.test/api';
-    const url = 'https://chat.example.test/api/messages/photo-id/image';
+  test(
+    'private photo authorization requires the exact endpoint and current token',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_token': 'first-account',
+      });
+      final api = ApiClient();
+      api.dio.options.baseUrl = 'https://chat.example.test/api';
+      const url = 'https://chat.example.test/api/messages/photo-id/image';
 
-    final first = (await api.chatImageAccess('photo-id', url))!;
-    expect(first.url, url);
-    expect(first.headers, {'Authorization': 'Bearer first-account'});
-    expect(first.cacheKey, endsWith(':photo-id'));
-    expect(first.cacheKey, isNot(contains('first-account')));
-    expect(
-      (await api.chatImageAccess('photo-id', url))?.cacheKey,
-      first.cacheKey,
-    );
-    for (final invalidUrl in [
-      'http://chat.example.test/api/messages/photo-id/image',
-      'https://chat.example.test:444/api/messages/photo-id/image',
-      'https://foreign.example.test/api/messages/photo-id/image',
-      'https://chat.example.test.evil.test/api/messages/photo-id/image',
-      'https://chat.example.test/api/messages/other-id/image',
-      '$url?extra=1',
-      '$url#fragment',
-      'https://name@chat.example.test/api/messages/photo-id/image',
-    ]) {
-      expect(await api.chatImageAccess('photo-id', invalidUrl), isNull);
-    }
+      final first = (await api.chatImageAccess('photo-id', url))!;
+      expect(first.url, url);
+      expect(first.headers, {'Authorization': 'Bearer first-account'});
+      for (final invalidUrl in [
+        'http://chat.example.test/api/messages/photo-id/image',
+        'https://chat.example.test:444/api/messages/photo-id/image',
+        'https://foreign.example.test/api/messages/photo-id/image',
+        'https://chat.example.test.evil.test/api/messages/photo-id/image',
+        'https://chat.example.test/api/messages/other-id/image',
+        '$url?extra=1',
+        '$url#fragment',
+        'https://name@chat.example.test/api/messages/photo-id/image',
+      ]) {
+        expect(await api.chatImageAccess('photo-id', invalidUrl), isNull);
+      }
 
-    await api.logout();
-    expect(await api.chatImageAccess('photo-id', url), isNull);
-    FlutterSecureStorage.setMockInitialValues({'auth_token': 'second-account'});
-    final second = (await api.chatImageAccess('photo-id', url))!;
-    expect(second.headers, {'Authorization': 'Bearer second-account'});
-    expect(second.cacheKey, isNot(first.cacheKey));
-  });
+      await api.logout();
+      expect(await api.chatImageAccess('photo-id', url), isNull);
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_token': 'second-account',
+      });
+      final second = (await api.chatImageAccess('photo-id', url))!;
+      expect(second.headers, {'Authorization': 'Bearer second-account'});
+    },
+  );
+
+  for (final transition in ['logout', '401', 'new Google account']) {
+    test('$transition purges photos and cancels prior downloads', () async {
+      AuthInterceptor.resetLogoutFlag();
+      FlutterSecureStorage.setMockInitialValues({'auth_token': 'session-a'});
+      late AuthProvider auth;
+      final api = _CacheTrackingApi(
+        onSessionExpired: () => auth.forceLogout(storageCleared: true),
+      );
+      auth = AuthProvider(api)..updateUser(User(id: 'a'));
+      addTearDown(auth.dispose);
+      final activeRequest = Completer<void>();
+      final lateResponse = Completer<void>();
+      const path = '/messages/photo-id/image';
+      final url = '${api.dio.options.baseUrl}$path';
+      api.dio.httpClientAdapter = FakeHttpClientAdapter((
+        request,
+        handler,
+      ) async {
+        if (request.uri.path.endsWith(path)) {
+          expect(request.headers['Authorization'], 'Bearer session-a');
+          activeRequest.complete();
+          await lateResponse.future;
+          handler.resolve(Response(requestOptions: request, data: [1, 2, 3]));
+        } else if (request.path == '/auth/google') {
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              data: {
+                'token': 'session-b',
+                'user': {'id': 'b'},
+              },
+            ),
+          );
+        } else {
+          handler.resolve(Response(requestOptions: request, statusCode: 401));
+        }
+      });
+
+      final download = expectLater(
+        api.getChatPhoto('photo-id', url),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.type,
+            'type',
+            DioExceptionType.cancel,
+          ),
+        ),
+      );
+      await activeRequest.future;
+      switch (transition) {
+        case 'logout':
+          await auth.logout();
+        case '401':
+          await expectLater(api.me(), throwsA(isA<DioException>()));
+        case 'new Google account':
+          await auth.googleLogin('google-fixture');
+      }
+      lateResponse.complete();
+      await download;
+      expect(api.purges, 1);
+      if (transition == 'new Google account') {
+        expect(auth.user?.id, 'b');
+        expect((await api.chatImageAccess('photo-id', url))?.headers, {
+          'Authorization': 'Bearer session-b',
+        });
+      } else {
+        expect(auth.isAuthenticated, isFalse);
+        expect(await api.chatImageAccess('photo-id', url), isNull);
+      }
+    });
+  }
 }
