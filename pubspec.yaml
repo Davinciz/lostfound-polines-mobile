@@ -1,0 +1,95 @@
+name: campus_lostfound_mobile
+description: "Campus Lost & Found - Mobile Application"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.2
+
+  # Network & API
+  dio: ^5.4.3+1
+  pretty_dio_logger: ^1.4.0
+
+  # Auth & Storage
+  shared_preferences: ^2.3.3
+  flutter_secure_storage: ^9.2.2
+
+  # Location & Maps
+  location: ^5.0.3
+  flutter_map: ^6.1.0
+  latlong2: ^0.9.1
+
+  # Camera & Image
+  camera: ^0.10.6
+  image_picker: ^1.1.2
+  cached_network_image: ^3.4.0
+  image: ^4.3.0
+  path_provider: ^2.1.4
+
+  # Firebase (FCM only)
+  firebase_core: ^2.32.0
+  firebase_messaging: ^14.7.10
+
+  # Deep linking (WhatsApp)
+  url_launcher: ^6.3.1
+
+  # Real-time chat
+  pusher_channels_flutter: ^2.2.1
+
+  # UI Helpers
+  shimmer: ^3.0.0
+  loading_animations: ^2.2.0
+  flutter_svg: ^2.0.9
+
+  # Utils
+  intl: ^0.19.0
+  uuid: ^4.3.3
+  collection: ^1.18.0
+  google_sign_in: ^7.2.0
+  google_fonts: ^8.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.6
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/logo/lostfound-icon.png"
+  adaptive_icon_background: "#FFFBF0"
+  adaptive_icon_foreground: "assets/images/logo/src/lostfound-icon-adaptive-foreground.png"
+  remove_alpha_ios: true
+
+flutter_native_splash:
+  color: "#FFFFFF"
+  image: "assets/images/logo/lostfound-icon.png"
+  android_12:
+    color: "#FFFFFF"
+    image: "assets/images/logo/src/lostfound-icon-adaptive-foreground.png"
+
+flutter:
+  fonts:
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/images/google_fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/images/google_fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/images/google_fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/images/google_fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/images/google_fonts/
+    - assets/images/logo/
